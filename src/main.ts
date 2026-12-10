@@ -40,10 +40,11 @@ const themeLevels = [
   { name: 'Theme Test', length: 240, speed: 6, sky: 0x09bde5, colors: [0x408ee1,0x408ee1,0x408ee1], stars: 2 }
 ];
 const levels = [{ ...themeLevels[0], name: 'Forest' }];
-const forestBackground = new T.TextureLoader().load(import.meta.env.BASE_URL + 'forest-background.svg');
+const forestBackground = new T.TextureLoader().load(new URL('./forest-background.svg', document.baseURI).href);
 forestBackground.colorSpace = T.SRGBColorSpace;
 const course = new T.Group();
 const chunks = new Map<number, T.Group>();
+const themeCannons: { row: number; theme: number; animate: (time: number) => boolean; fired: boolean }[] = [];
 scene.add(course);
 const tiles=new Set<string>();
 interface Obstacle {
@@ -310,6 +311,7 @@ function buildCourse() {
     });
   }
   chunks.clear();
+  themeCannons.length = 0;
   tiles.clear();
   jumps.clear();
   obstacles.length = 0;
@@ -362,6 +364,11 @@ for (let row = 8; row < length; row += 13) {
 }
 
 
+  for (const [row, theme] of [[72, 1], [144, 2], [204, 0]]) {
+    const cannon = makeThemeCannon(course);
+    cannon.root.position.set(-3.3, 0, -row);
+    themeCannons.push({ row, theme, animate: cannon.animate, fired: false });
+  }
   // Low-poly mountain scenery alongside the forest track.
   for (let i = 0; i < Math.ceil(length / 4) + 4; i++) {
     const side = i % 2 ? 1 : -1;
@@ -460,6 +467,7 @@ function start() {
   ready.hidden = false;
   progress.textContent = '0%';
   for (const chunk of chunks.values()) chunk.visible = true;
+  for (const cannon of themeCannons) { cannon.fired = false; cannon.animate(0); }
   for (const hammer of hammers) hammer.pivot.rotation.z = hammerSwing(0, hammer.row);
   for (const laser of lasers) laser.beam.rotation.z = laserSwing(0, laser.row);
 }
@@ -538,6 +546,14 @@ function frame(now:number) {
     const oldX=x;
     x = target;
     distance += levels[selected].speed * dt;
+    for (const cannon of themeCannons) {
+      const elapsed = (distance - cannon.row) / levels[selected].speed + 1.82;
+      if (elapsed < 0 || elapsed >= 3.03) { cannon.animate(0); continue; }
+      if (cannon.animate(elapsed) && !cannon.fired) {
+        cannon.fired = true;
+        applyTheme(cannon.theme);
+      }
+    }
 
     const row=Math.round(distance),lane=Math.round(x);
     const ground=tiles.has(lane+':'+row);
