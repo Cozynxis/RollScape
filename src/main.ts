@@ -375,8 +375,8 @@ function makeStar(parent:T.Group) {
   part(root,box,trim,0,-.12,0);
   part(root,new T.BoxGeometry(.94,.035,.94),mats[0],0,.006,0);
   const star=new T.Group(); root.add(star);
-  const gray=new T.MeshStandardMaterial({color:0xaeb9bb,roughness:.42,metalness:.18});
-  const edgeMat=new T.LineBasicMaterial({color:0x48d4d6});
+  const gray=new T.MeshStandardMaterial({color:0xb8c5c8,roughness:.38,metalness:.12,flatShading:true});
+  const edgeMat=new T.MeshStandardMaterial({color:0x45d9dc,emissive:0x178b91,emissiveIntensity:.42,roughness:.45});
   const geometry=new T.TetrahedronGeometry(.39);
   const first=new T.Mesh(geometry,gray);
   const second=new T.Mesh(geometry.clone(),gray);
@@ -384,7 +384,18 @@ function makeStar(parent:T.Group) {
   second.rotation.y=Math.PI/2;
   for(const item of [first,second]){
     star.add(item);
-    item.add(new T.LineSegments(new T.EdgesGeometry(item.geometry),edgeMat));
+    const edges=new T.EdgesGeometry(item.geometry);
+    const points=edges.getAttribute('position');
+    for(let i=0;i<points.count;i+=2){
+      const start=new T.Vector3().fromBufferAttribute(points,i);
+      const end=new T.Vector3().fromBufferAttribute(points,i+1);
+      const direction=end.clone().sub(start);
+      const edge=new T.Mesh(new T.CylinderGeometry(.008,.008,direction.length(),6),edgeMat);
+      edge.position.copy(start).add(end).multiplyScalar(.5);
+      edge.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),direction.normalize());
+      item.add(edge);
+    }
+    edges.dispose();
   }
   const shadowCanvas=document.createElement('canvas');
   shadowCanvas.width=shadowCanvas.height=128;
