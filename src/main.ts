@@ -136,7 +136,7 @@ function hammerSwing(time: number, phase = 0) {
 }
 
 function laserSwing(time: number, phase = 0) {
-  return Math.sin(time * 0.95 + phase) * 1.42;
+  return Math.sin(time * 0.95 + phase) * T.MathUtils.degToRad(35);
 }
 
 function makeHammer(lane: number, row: number, parent: T.Group = course) {
@@ -526,11 +526,11 @@ function frame(now:number) {
       if (laser.row < distance - 14 || laser.row > distance + 100) continue;
       const angle = laserSwing(distance / levels[selected].speed, laser.row);
       laser.beam.rotation.z = angle;
-      const dx = x - laser.lane;
-      const dy = y - 0.42;
-      const along = -dx * Math.sin(angle) + dy * Math.cos(angle);
-      const across = dx * Math.cos(angle) + dy * Math.sin(angle);
-      if (Math.abs(distance - laser.row) < 0.40 && along > 0.45 && along < 4.4 && Math.abs(across) < BALL_RADIUS + 0.10) {
+      // Only the solid mechanical base is collidable; the light beam is decorative.
+      const dx = Math.max(Math.abs(x - laser.lane) - 0.47, 0);
+      const dz = Math.max(Math.abs(distance - laser.row) - 0.47, 0);
+      const dy = Math.max(0.02 - y, y - 0.78, 0);
+      if (dx * dx + dy * dy + dz * dz < BALL_RADIUS * BALL_RADIUS) {
         end(false);
         break;
       }
