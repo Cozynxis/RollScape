@@ -202,6 +202,9 @@ function makeLaserTower(parent:T.Group) {
   part(root,box,trim,0,-.12,0);
   part(root,new T.BoxGeometry(.94,.035,.94),mats[0],0,.006,0);
   const tower=new T.Group();root.add(tower);
+  tower.scale.set(1.75,1.95,1.75);
+  const marker=part(root,new T.BoxGeometry(.24,.035,.24),laserRing,0,.045,0);
+  const markerCore=part(root,new T.BoxGeometry(.13,.04,.13),laserCore,0,.065,0);
   const blocks:T.Group[]=[];
   for(let i=0;i<3;i++){
     const block=new T.Group();tower.add(block);blocks.push(block);
@@ -222,6 +225,7 @@ function makeLaserTower(parent:T.Group) {
     const t=((time%3.2)+3.2)%3.2;
     const rise=T.MathUtils.smoothstep(t,0,.65)*(1-T.MathUtils.smoothstep(t,2.6,3.2));
     blocks.forEach((block,i)=>{block.position.y=-.46+(i+1)*.47*rise;block.visible=block.position.y>-.44;});
+    marker.visible=rise<.15; markerCore.visible=marker.visible;
     const power=T.MathUtils.smoothstep(t,.75,.9)*(1-T.MathUtils.smoothstep(t,2.25,2.45));
     const charge=T.MathUtils.smoothstep(t,.25,.75)*(1-T.MathUtils.smoothstep(t,.75,.95));
     tower.position.x=Math.sin(t*35)*charge*.012;
@@ -643,7 +647,7 @@ for (let row = 8; row < length; row += 13) {
     const platform = selected===1?side*2:edge-1;
     cannon.root.position.set(platform, 0.024, -row);
     // Track progression is along world -Z; the cannon beam points along local +Z.
-    cannon.root.rotation.y = Math.PI;
+    cannon.root.rotation.y = selected===1?0:Math.PI;
     for (let offset = -1; offset <= 1; offset++) {
       mesh(box, trim, platform, -0.12, -(row + offset));
       mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], platform, 0.006, -(row + offset));
