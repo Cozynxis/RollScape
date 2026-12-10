@@ -33,12 +33,15 @@ const mats=[0x67cbb0, 0x79d6b9, 0x67cbb0].map(color=>new T.MeshStandardMaterial(
 const box=new T.BoxGeometry(0.995, 0.24, 0.995);
 let length = 220;
 let selected = 0;
-const levels = [
+const themeLevels = [
   { name: 'Emerald Peaks', length: 220, speed: 6, sky: 0x09bde5, colors: [0x408ee1, 0x519ce9, 0x408ee1], stars: 1 },
   { name: 'Sunset Valley', length: 240, speed: 7, sky: 0xf6b78a, colors: [0xd9a35d, 0xe8b776, 0xd9a35d], stars: 2 },
   { name: 'Neon Circuit', length: 260, speed: 8, sky: 0x15151e, colors: [0x17192b, 0x202136, 0x17192b], stars: 3 },
   { name: 'Theme Test', length: 240, speed: 6, sky: 0x09bde5, colors: [0x408ee1,0x408ee1,0x408ee1], stars: 2 }
 ];
+const levels = [{ ...themeLevels[0], name: 'Forest' }];
+const forestBackground = new T.TextureLoader().load(import.meta.env.BASE_URL + 'forest-background.svg');
+forestBackground.colorSpace = T.SRGBColorSpace;
 const course = new T.Group();
 const chunks = new Map<number, T.Group>();
 scene.add(course);
@@ -100,7 +103,7 @@ function makeObstacle(lane: number, row: number) {
   const group = new T.Group();
   group.position.set(lane, 0, -row);
   course.add(group);
-  if (selected === 2 || ((selected === 1 || selected === 3) && row % 36 === 9)) {
+  if (row % 36 === 9) {
     addClassicCube(group);
   } else {
     const { tree } = row % 27 === 0 ? createLargeTree() : row % 18 === 0 ? createMediumTree() : createMiniTree();
@@ -239,7 +242,7 @@ function makeRotatingLaser(lane: number, row: number, parent: T.Group = course) 
 function applyTheme(index: number) {
   activeTheme = index;
   const theme = themes[index];
-  const level = levels[index];
+  const level = themeLevels[index];
   setTreeTheme(theme.tree);
   ballMaterial.color.setHex(theme.ball);
   dark.color.setHex(theme.body);
@@ -249,7 +252,7 @@ function applyTheme(index: number) {
   gemMaterial.color.setHex(theme.gem);
   pulseMaterial.color.setHex(theme.jump);
   pulseMaterial.emissive.setHex(theme.jump);
-  scene.background = new T.Color(level.sky);
+  scene.background = index === 0 ? forestBackground : new T.Color(level.sky);
   scene.fog = new T.Fog(level.sky, 25, 90);
   mats.forEach(mat => mat.color.setHex(level.colors[0]));
   trim.color.setHex(level.colors[0]);
@@ -312,7 +315,7 @@ function buildCourse() {
 }
 for (let row = 20; row < length - 8; row += 32) {
   const lane = row % 64 === 20 ? -1 : 1;
-  if (selected === 2 || selected === 3 || row % 64 === 52) {
+  if (row % 64 === 52) {
     if (tiles.has(lane + ':' + row)) makeRotatingLaser(lane, row);
   } else {
     if (tiles.has('-1:' + row)) makeHammer(-1, row);
@@ -322,11 +325,7 @@ for (let row = 8; row < length; row += 13) {
   if (tiles.has('1:' + row)) gems.push(mesh(new T.OctahedronGeometry(0.23), gemMaterial, 1, 0.55, -row));
 }
 
-for(let i=0;i<60;i++) {
-  const side=i%2?1:-1;
-  const h=4+(i*13%9);
-  mesh(new T.ConeGeometry(2+i%4,h,4),rockMat,side*(7+i%5),-5,-i*4);
-}
+
   for (const child of [...course.children]) {
     const index = Math.floor(-child.position.z / 8);
     let chunk = chunks.get(index);
@@ -497,10 +496,7 @@ function frame(now:number) {
     const oldX=x;
     x = target;
     distance += levels[selected].speed * dt;
-    if (selected === 3) {
-      const nextTheme = Math.floor(distance / 40) % 3;
-      if (nextTheme !== activeTheme) applyTheme(nextTheme);
-    }
+
     const row=Math.round(distance),lane=Math.round(x);
     const ground=tiles.has(lane+':'+row);
     if(row!==prevRow&&jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02)vy=5.5;
@@ -680,7 +676,7 @@ function renderLevels() {
     try { saved = Number(localStorage.getItem('rollscape-best-' + index)) || 0; } catch {}
     const color = '#' + level.colors[0].toString(16).padStart(6,'0');
     const sky = '#' + level.sky.toString(16).padStart(6,'0');
-    card.innerHTML = '<div class="level-art" style="--sky:'+sky+';--tile:'+color+'"><i></i><b></b></div><div class="level-info"><strong>'+level.name+'</strong><span class="rating">'+ '★'.repeat(level.stars) + '☆'.repeat(3-level.stars)+'</span><span class="percent">'+saved+'%</span><small>'+String(index+1).padStart(2,'0')+' / '+String(levels.length).padStart(2,'0')+'</small></div>';
+    card.innerHTML = '<div class="level-art forest-art" style="--sky:'+sky+';--tile:'+color+'"><i></i><b></b></div><div class="level-info"><strong>'+level.name+'</strong><span class="rating">'+ '★'.repeat(level.stars) + '☆'.repeat(3-level.stars)+'</span><span class="percent">'+saved+'%</span><small>'+String(index+1).padStart(2,'0')+' / '+String(levels.length).padStart(2,'0')+'</small></div>';
     card.onclick = () => { void enterLevel(index); };
     list.append(card);
   });
