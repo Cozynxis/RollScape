@@ -44,7 +44,7 @@ themeLevels.push({ ...levels[1], name:'Desert',sky:0xd98639,colors:[0xc49b36,0xe
 const forestBackgroundUrl = new URL('./forest-background.svg', document.baseURI).href;
 const course = new T.Group();
 const chunks = new Map<number, T.Group>();
-const themeCannons: { row: number; theme: number; animate: (time: number) => boolean; fired: boolean }[] = [];
+const themeCannons: { row: number; theme: number; animate: (time: number) => boolean; fired: boolean; beam: T.Group }[] = [];
 scene.add(course);
 const tiles=new Set<string>();
 type SpecialTile = { root: T.Group; lane: number; row: number; dx: number; dz: number; kind: 'move'|'auto'|'fall'|'instant'; age: number; touched: boolean };
@@ -232,7 +232,7 @@ function makeLaserTower(parent:T.Group) {
     beam.visible=power>.01;beam.scale.set(Math.max(.001,power),Math.max(.001,power),Math.max(.001,power));
     return power>.01;
   };
-  animate(0);return {root,animate};
+  animate(0);return {root,animate,beam};
 }
 function makeObstacle(lane: number, row: number) {
   const group = new T.Group();
@@ -447,7 +447,7 @@ function makeThemeCannon(parent: T.Group) {
     return firing;
   };
   animate(0);
-  return { root, animate };
+  return {root,animate,beam};
 }
 
 function makeStar(parent:T.Group) {
@@ -646,12 +646,12 @@ for (let row = 8; row < length; row += 13) {
     const platform = selected===1?side*2:edge-1;
     cannon.root.position.set(platform, 0.024, -row);
     // Track progression is along world -Z; the cannon beam points along local +Z.
-    cannon.root.rotation.y = selected===1?0:Math.PI;
+    cannon.root.rotation.y = 0;
     for (let offset = -1; offset <= 1; offset++) {
       mesh(box, trim, platform, -0.12, -(row + offset));
       mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], platform, 0.006, -(row + offset));
     }
-    themeCannons.push({ row, theme, animate: cannon.animate, fired: false });
+    themeCannons.push({ row, theme, animate: cannon.animate, fired: false, beam: cannon.beam });
   }
   // Low-poly mountain scenery alongside the forest track.
   for (let i = 0; i < Math.ceil(length / 4) + 4; i++) {
@@ -849,9 +849,15 @@ function frame(now:number) {
     for (const cannon of themeCannons) {
       const elapsed = (distance - cannon.row) / levels[selected].speed + (selected===1?1.55:2.65);
       if (elapsed < 0 || elapsed >= (selected===1?3.2:4.5)) { cannon.animate(0); continue; }
-      if (cannon.animate(elapsed) && !cannon.fired) {
+      const firing = cannon.animate(elapsed);
+      if (firing && !cannon.fired) {
         cannon.fired = true;
         applyTheme(cannon.theme);
+      }
+      if (firing && cannon.beam.visible) {
+        cannon.beam.updateWorldMatrix(true,true);
+        const bounds = new T.Box3().setFromObject(cannon.beam);
+        if (bounds.distanceToPoint(new T.Vector3(x,y,-distance)) <= BALL_RADIUS) end(false);
       }
     }
 
