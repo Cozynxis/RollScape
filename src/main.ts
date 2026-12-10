@@ -354,6 +354,35 @@ function makeThemeCannon(parent: T.Group) {
   return { root, animate };
 }
 
+function makeStar(parent:T.Group) {
+  const root=new T.Group(); parent.add(root);
+  part(root,box,trim,0,-.12,0);
+  part(root,new T.BoxGeometry(.94,.035,.94),mats[0],0,.006,0);
+  const shadowMat=new T.MeshBasicMaterial({color:0x263e48,transparent:true,opacity:.18,depthWrite:false});
+  const shadow=part(root,new T.CircleGeometry(.27,32),shadowMat,0,.026,0);
+  shadow.rotation.x=-Math.PI/2;
+  const star=new T.Group(); root.add(star);
+  const geo=new T.TetrahedronGeometry(.34);
+  const first=part(star,geo,laserHousing,0,0,0);
+  const second=part(star,new T.TetrahedronGeometry(.34),laserHousing,0,0,0);
+  for(const item of [first,second]) {
+    const edges=new T.LineSegments(new T.EdgesGeometry(item.geometry),new T.LineBasicMaterial({color:0x27b7bc}));
+    item.add(edges);
+  }
+  second.rotation.z=Math.PI;
+  const animate=(time:number)=>{
+    const t=time%2.3;
+    const lift=T.MathUtils.smoothstep(t,.55,1.15);
+    const open=T.MathUtils.smoothstep(t,1.25,1.85);
+    star.position.y=.23+lift*.85;
+    star.rotation.set(lift*.8,lift*2.2,lift*1.1);
+    second.scale.setScalar(Math.max(.001,open));
+    second.visible=open>.01;
+    shadow.scale.setScalar(1+lift*.3);
+    shadowMat.opacity=.22-lift*.10;
+  };
+  animate(0); return {root,animate};
+}
 function applyTheme(index: number) {
   activeTheme = index;
   const theme = themes[index];
@@ -409,31 +438,24 @@ function buildCourse() {
   const reserve = (lane: number, row: number) => occupied.add(lane + ':' + row);
   for(let row=-8;row<=length+5;row++) {
   for(let lane=-2;lane<=2;lane++) {
-    const pattern = row % 48;
-    const gap = row > 12 && row < length - 8 && (
-      (pattern >= 15 && pattern <= 19 && Math.abs(lane) === 2) ||
-      (pattern >= 21 && pattern <= 24 && lane < 0) ||
-      (pattern >= 27 && pattern <= 29 && lane !== 1 && lane !== 0) ||
-      (pattern >= 33 && pattern <= 35 && lane > 0) ||
-      (pattern === 37 && lane === 0) ||
-      (pattern >= 41 && pattern <= 43 && Math.abs(lane) !== 1)
-    );
-    const specialRow = [30,31,60,61,90,120,150,180].includes(row);
-    if ([30,31,90,91,150,151].includes(row) && lane !== 0) continue;
-    if ([91,151,32].includes(row)) continue;
-    if ([29,89,149].includes(row) && lane !== 0) continue;
-    if (specialRow && lane === 0) {
-      if(row===30||row===90||row===150) makeSpecialTile(lane,row,'move',0,1);
-      else if(row===31) makeSpecialTile(lane,row,'auto',0,1);
-      else makeSpecialTile(lane,row,row===61||row===180?'instant':'fall');
-      reserve(lane,row);
-      continue;
+    const section = Math.floor(Math.max(0,row-12)/16)%4;
+    const center = section===1?-1:section===3?1:0;
+    const width = row<12||row>length-8||row%16<4?2:1;
+    if(Math.abs(lane-center)>width) continue;
+    if([30,90,150].includes(row)&&lane===0) {
+      makeSpecialTile(lane,row,'move',0,1); reserve(lane,row); continue;
     }
-    if (gap || (row>12 && row<length-8 && row%12<7 && Math.abs(lane)===2)) continue;
+    if([31,91,151].includes(row)&&lane===0) continue;
+    if([48,112,176].includes(row)&&lane===0) {
+      makeSpecialTile(lane,row,'fall'); reserve(lane,row); continue;
+    }
+    if([65,129,193].includes(row)&&lane===1) {
+      makeSpecialTile(lane,row,'instant'); reserve(lane,row); continue;
+    }
     tiles.add(lane+':'+row);
     mesh(box, trim, lane, -0.12, -row);
     mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], lane, 0.006, -row);
-    if(row>12&&row<length-8&&row%9===0&&lane===((row*7)%5)-2 && !(row%27===0&&lane===0)) {
+    if(row>12&&row<length-8&&row%9===0&&lane!==0&&lane===((row*7)%5)-2 && !(row%27===0&&lane===0)) {
       reserve(lane,row);
       const o = makeObstacle(lane, row);
       obstacles.push({mesh:o,lane,row,moving:false});
@@ -814,7 +836,7 @@ let previewAnimation: (time: number) => void = () => {};
 const previewCenter = new T.Vector3();
 let previewPlaying = true, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star'];
 function loadModel(index: number) {
   for (const child of [...previewRoot.children]) {
     child.traverse(obj => { if (obj instanceof T.Mesh && obj.geometry !== box && obj.geometry !== ball.geometry) obj.geometry.dispose(); });
@@ -844,7 +866,8 @@ function loadModel(index: number) {
   } else if (index === 11) {
     const cannon = makeThemeCannon(previewRoot);
     previewAnimation = time => { cannon.animate(time); };
-  } else part(previewRoot, new T.ConeGeometry(2, 4, 4), rockMat, 0, 2, 0);
+  } else if(index===12) { const star=makeStar(previewRoot); previewAnimation=star.animate; }
+  else part(previewRoot, new T.ConeGeometry(2, 4, 4), rockMat, 0, 2, 0);
   const bounds = new T.Box3().setFromObject(previewRoot);
   for (let i = 0; i <= 40; i++) {
     previewAnimation(i * 0.25);
