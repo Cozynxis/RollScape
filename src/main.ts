@@ -595,7 +595,8 @@ for (let row = 8; row < length; row += 13) {
     const edge = [-2, -1, 0, 1, 2].find(lane => tiles.has(lane + ':' + row)) ?? -2;
     const platform = selected===1?side*2:edge-1;
     cannon.root.position.set(platform, 0.024, -row);
-    cannon.root.rotation.y = selected===1?side*-Math.PI/2:0;
+    // Track progression is along world -Z; the cannon beam points along local +Z.
+    cannon.root.rotation.y = Math.PI;
     for (let offset = -1; offset <= 1; offset++) {
       mesh(box, trim, platform, -0.12, -(row + offset));
       mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], platform, 0.006, -(row + offset));
