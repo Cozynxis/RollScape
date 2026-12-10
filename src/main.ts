@@ -37,10 +37,14 @@ const jumpMat=new T.MeshStandardMaterial( {
 const box=new T.BoxGeometry(.97,.35,.97);
 const length=220;
 const tiles=new Set<string>();
-const obstacles: {
-  mesh:T.Mesh,lane:number,row:number,moving:boolean
+interface Obstacle {
+  mesh: T.Mesh;
+  lane: number;
+  row: number;
+  moving: boolean;
 }
-[]=[];
+
+const obstacles: Obstacle[] = [];
 const jumps=new Set<string>();
 function mesh(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number) {
   const o=new T.Mesh(g,m);
