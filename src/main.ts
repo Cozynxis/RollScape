@@ -397,13 +397,15 @@ function makeStar(parent:T.Group) {
     const close=T.MathUtils.smoothstep(t,1.85,2.25);
     const spread=open*(1-close);
     star.position.y=.23+lift*(1-close)*.72;
-    star.rotation.set(.15+lift*(1-close)*.65,lift*(1-close)*1.25,lift*(1-close)*.35);
+    const upright=new T.Quaternion().setFromUnitVectors(new T.Vector3(-1,-1,1).normalize(),new T.Vector3(0,-1,0));
+    const yaw=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),lift*(1-close)*1.25);
+    star.quaternion.copy(yaw).multiply(upright);
     second.visible=spread>.001;
     second.scale.setScalar(Math.max(.001,spread));
     second.position.y=-.12*(1-spread);
     root.updateMatrixWorld(true);
     ctx.clearRect(0,0,128,128);
-    ctx.fillStyle='#283e45';
+    ctx.fillStyle='#172c3c';
     for(const item of [first,second]){
       if(!item.visible)continue;
       const pos=item.geometry.getAttribute('position');
@@ -411,15 +413,15 @@ function makeStar(parent:T.Group) {
         ctx.beginPath();
         for(let j=0;j<3;j++){
           const q=root.worldToLocal(item.localToWorld(new T.Vector3().fromBufferAttribute(pos,i+j)));
-          const px=64+(q.x+q.y*.10)*128/.94;
-          const py=64+(q.z+q.y*.06)*128/.94;
+          const px=64+(q.x+q.y*.035)*128/.94;
+          const py=64+(q.z+q.y*.025)*128/.94;
           if(j===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
         }
         ctx.closePath();ctx.fill();
       }
     }
     shadowTexture.needsUpdate=true;
-    shadowMat.opacity=.26-lift*(1-close)*.10;
+    shadowMat.opacity=.48-lift*(1-close)*.10;
   };
   animate(0); return {root,animate};
 }
