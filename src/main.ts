@@ -66,8 +66,8 @@ const hammers: { pivot: T.Group; row: number; lane: number }[] = [];
 const trim = new T.MeshStandardMaterial({ color: 0x9ad7ff });
 const pink = new T.MeshStandardMaterial({ color: 0xff168c, emissive: 0x9c0751, emissiveIntensity: 0.5 });
 const dark = new T.MeshStandardMaterial({ color: 0x20202a });
-const wood = new T.MeshStandardMaterial({ color: 0x94684e });
-const green = new T.MeshStandardMaterial({ color: 0x318d79 });
+
+
 const gemMaterial = new T.MeshStandardMaterial({ color: 0xff7935, flatShading: true });
 function part(parent: T.Object3D, geometry: T.BufferGeometry, material: T.Material, x: number, y: number, z: number) {
   const item = new T.Mesh(geometry, material);
@@ -110,15 +110,62 @@ function makeObstacle(lane: number, row: number) {
   return group;
 }
 
+function hammerHead(width: number, height: number, depth: number, bevel: number) {
+  const shape = new T.Shape();
+  const w = width / 2;
+  const h = height / 2;
+  shape.moveTo(-w, -h);
+  shape.lineTo(w, -h * 0.78);
+  shape.lineTo(w, h * 0.78);
+  shape.lineTo(-w, h);
+  shape.closePath();
+  const geometry = new T.ExtrudeGeometry(shape, {
+    depth: depth - bevel * 2,
+    bevelEnabled: true,
+    bevelSize: bevel,
+    bevelThickness: bevel,
+    bevelSegments: 1,
+    steps: 1
+  });
+  geometry.translate(0, 0, -(depth - bevel * 2) / 2);
+  return geometry;
+}
+
 function makeHammer(lane: number, row: number) {
   const pivot = new T.Group();
   pivot.position.set(lane, 0.35, -row);
   course.add(pivot);
-  const base = part(course, new T.CylinderGeometry(0.36, 0.36, 0.42, 16), green, lane, 0.28, -row);
-  base.rotation.x = Math.PI / 2;
-  part(pivot, new T.BoxGeometry(1.15, 0.18, 0.18), wood, 0.57, 0, 0);
-  part(pivot, new T.BoxGeometry(0.60, 0.85, 0.72), wood, 1.18, 0, 0);
-  part(pivot, new T.BoxGeometry(0.63, 0.15, 0.75), green, 1.18, 0, 0);
+
+  // The stationary circular bearing uses the same palette as the laser.
+  const bearing = new T.Group();
+  bearing.position.copy(pivot.position);
+  course.add(bearing);
+  const cylinder = (parent: T.Group, radius: number, depth: number, material: T.Material, z: number) => {
+    const mesh = part(parent, new T.CylinderGeometry(radius, radius, depth, 24), material, 0, 0, z);
+    mesh.rotation.x = Math.PI / 2;
+    return mesh;
+  };
+  cylinder(bearing, 0.34, 0.46, laserHousing, 0);
+  for (const side of [-1, 1]) {
+    cylinder(bearing, 0.36, 0.08, laserBase, side * 0.23);
+    cylinder(bearing, 0.275, 0.045, laserRing, side * 0.285);
+    cylinder(bearing, 0.19, 0.045, cubeTop, side * 0.32);
+  }
+
+  // A tapered, faceted handle and collar.
+  part(pivot, new T.BoxGeometry(1.03, 0.15, 0.17), laserHousing, 0.57, 0, 0);
+  part(pivot, new T.BoxGeometry(0.25, 0.21, 0.23), dark, 0.36, 0, 0);
+  part(pivot, new T.BoxGeometry(0.19, 0.19, 0.21), cubeTop, 0.91, 0, 0);
+
+  // Broad trapezoidal head with two turquoise end bands.
+  const head = new T.Group();
+  head.position.x = 1.18;
+  pivot.add(head);
+  part(head, hammerHead(0.56, 0.82, 0.64, 0.045), laserHousing, 0, 0, 0);
+  for (const side of [-1, 1]) {
+    part(head, hammerHead(0.57, 0.115, 0.65, 0.025), laserRing, 0, side * 0.32, 0);
+    part(head, hammerHead(0.54, 0.045, 0.61, 0.015), cubeTop, 0, side * 0.405, 0);
+  }
   hammers.push({ pivot, row, lane });
 }
 
@@ -183,8 +230,6 @@ function applyTheme(index: number) {
   cubeTop.color.setHex(theme.top);
   pink.color.setHex(theme.accent);
   pink.emissive.setHex(theme.accent);
-  wood.color.setHex(theme.wood);
-  green.color.setHex(theme.green);
   gemMaterial.color.setHex(theme.gem);
   pulseMaterial.color.setHex(theme.jump);
   pulseMaterial.emissive.setHex(theme.jump);
