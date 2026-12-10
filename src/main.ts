@@ -39,7 +39,7 @@ const themeLevels = [
   { name: 'Neon Circuit', length: 260, speed: 8, sky: 0x15151e, colors: [0x17192b, 0x202136, 0x17192b], stars: 3 },
   { name: 'Untextured', length: 240, speed: 6, sky: 0x09bde5, colors: [0x408ee1,0x519ce9,0x408ee1], stars: 2 }
 ];
-const levels = [{ ...themeLevels[0] }, {name:'Desert',length:220,speed:6.5,sky:0xe9faff,colors:[0xd0c8a4,0xe6dfc5,0xb6ab89],stars:2}];
+const levels = [{ ...themeLevels[0] }, {name:'Desert',length:780,speed:6.5,sky:0xe9faff,colors:[0xd0c8a4,0xe6dfc5,0xb6ab89],stars:2}];
 themeLevels.push({ ...levels[1], name:'Desert',sky:0xd98639,colors:[0xc49b36,0xe1b94c,0xa77b25] },{...levels[1],name:'Desert Intro'});
 const forestBackgroundUrl = new URL('./forest-background.svg', document.baseURI).href;
 const course = new T.Group();
@@ -746,29 +746,29 @@ function buildCourse() {
   const reserve = (lane: number, row: number) => occupied.add(lane + ':' + row);
   for(let row=-8;row<=length+5;row++) {
   for(let lane=-2;lane<=2;lane++) {
-    const jumpStarts=[24,80,136,200];
+    const jumpStarts=selected===1?[24,112,208,304,400,496,592,688,744]:[24,80,136,200];
     if(jumpStarts.some(start=>row>start&&row<=start+4)) continue;
     const jumpApproach=jumpStarts.some(start=>row>=start-2&&row<=start+6);
-    const section = Math.floor(Math.max(0,row-12)/16)%4;
+    const section = Math.floor(Math.max(0,row-12)/(selected===1?24:16))%4;
     const center = jumpApproach?0:section===1?-1:section===3?1:0;
-    const width = row<12||row>length-8||row%16<4?2:1;
+    const width = row<12||row>length-8||(selected===1?row%24<8:row%16<4)?2:1;
     if(Math.abs(lane-center)>width && !(selected===1&&Math.abs(row-72)<=1)) continue;
     if(selected===1&&Math.abs(row-72)<=1&&Math.abs(lane)===2) continue;
     if(jumpStarts.includes(row)&&lane!==0) continue;
-    if([30,90,150].includes(row)&&lane===0) {
+    if((selected===1?[150,270,366,462,558,654]:[30,90,150]).includes(row)&&lane===0) {
       makeSpecialTile(lane,row,'move',0,1); reserve(lane,row); continue;
     }
-    if([31,91,151].includes(row)&&lane===0) continue;
-    if([48,112,176].includes(row)) {
+    if((selected===1?[151,271,367,463,559,655]:[31,91,151]).includes(row)&&lane===0) continue;
+    if((selected===1?[96,180,252,348,444,540,636,732]:[48,112,176]).includes(row)) {
       makeSpecialTile(lane,row,'fall'); reserve(lane,row); continue;
     }
-    if([65,129,193].some(start=>row>=start&&row<=start+2)&&lane!==0&&lane!==center) {
+    if((selected===1?[165,237,333,429,525,621,717]:[65,129,193]).some(start=>row>=start&&row<=start+2)&&lane!==0&&lane!==center) {
       makeSpecialTile(lane,row,'instant'); reserve(lane,row); continue;
     }
     tiles.add(lane+':'+row);
     mesh(box, trim, lane, -0.12, -row);
     mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], lane, 0.006, -row);
-    if(row>12&&row<length-8&&row%9===0&&lane!==0&&lane===((row*7)%5)-2 && !jumpApproach) {
+    if(selected!==1&&row>12&&row<length-8&&row%9===0&&lane!==0&&lane===((row*7)%5)-2 && !jumpApproach) {
       reserve(lane,row);
       const o = makeObstacle(lane, row);
       obstacles.push({mesh:o,lane,row,moving:false});
@@ -784,8 +784,26 @@ function buildCourse() {
     }
   }
 }
-if(selected===1) for(const [row,direction] of [[100,-1],[156,1],[188,-1]]){
-  const pair=([-2,-1,0,1]).filter(lane=>free(lane,row)&&free(lane+1,row));
+if(selected===1) {
+  // Alternate sides with a clear escape lane; place only after all tiles exist.
+  for(let row=18;row<length-12;row+=6){
+    if(Math.abs(row-72)<8||[24,112,208,304,400,496,592,688,744].some(j=>Math.abs(row-j)<9))continue;
+    const available=[-2,-1,0,1,2].filter(l=>free(l,row)&&free(l,row-1)&&free(l,row+1));
+    if(available.length<3)continue;
+    const lane=(Math.floor(row/6)%2?available[0]:available[available.length-1]);
+    reserve(lane,row);
+    const group=new T.Group();group.position.set(lane,0,-row);course.add(group);
+    if(row<72)addClassicCube(group);
+    else {
+      const kind=Math.floor(row/6)%3;
+      const plant=kind===0?makePalm(group):kind===1?makeCactus(group):makeScorpion(group);
+      palms.push({row,animate:plant.animate});
+    }
+    obstacles.push({mesh:group,lane,row,moving:false});
+  }
+}
+if(selected===1) for(const [row,direction] of [[100,-1],[156,1],[228,-1],[288,1],[384,-1],[480,1],[576,-1],[672,1],[756,-1]]){
+  const pair=([-2,-1,0,1]).filter(lane=>free(lane,row)&&free(lane+1,row)&&[-2,-1,0,1,2].some(l=>l!==lane&&l!==lane+1&&free(l,row)&&free(l,row-1)&&free(l,row+1)));
   const lane=pair.find(lane=>direction<0?lane>=0:lane<0)??pair[0];
   if(lane===undefined)continue;
   reserve(lane,row);reserve(lane+1,row);
