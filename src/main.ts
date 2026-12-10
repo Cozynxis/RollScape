@@ -180,12 +180,12 @@ function makePalm(parent:T.Group) {
     const blade=new T.Mesh(g,[leaf,ridge]);pivot.add(blade);blade.castShadow=true;leaves.push(pivot);
   }
   const animate=(t:number)=>{
-    const p=T.MathUtils.smoothstep(t,0,.42),open=T.MathUtils.smoothstep(t,.28,.82);
+    const p=T.MathUtils.smoothstep(t,0,.30),open=T.MathUtils.smoothstep(t,.25,.65);
     trunk.scale.y=.12+.88*p;crown.position.y=1.02*trunk.scale.y;
     bark.color.setHex(themes[activeTheme].wood);
     leaf.color.setHex(themes[activeTheme].green);
     ridge.color.copy(leaf.color).multiplyScalar(.78);
-    leaves.forEach((l,i)=>{l.scale.setScalar(.28+.72*p);l.rotation.x=-1.42*(1-open)+Math.sin(t*2+i)*.018*open;});
+    leaves.forEach(l=>{l.scale.setScalar(.22+.78*p);l.rotation.x=-Math.PI*.46*(1-open);});
   };
   animate(0);return {root,animate};
 }
