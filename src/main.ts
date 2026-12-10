@@ -348,6 +348,56 @@ function makeScorpion(parent:T.Group) {
   };
   animate(0);return {root,animate};
 }
+function makeCamel(parent:T.Group, direction:number) {
+  const root=new T.Group();parent.add(root);root.rotation.y=direction*Math.PI/2;
+  const animal=new T.Group();root.add(animal);
+  const fur=new T.MeshStandardMaterial({color:0xc68b48,flatShading:true,roughness:.9});
+  const light=fur.clone(),darkFur=fur.clone();
+  const eyes=new T.MeshStandardMaterial({color:0x201711,roughness:.3});
+  const shine=new T.MeshStandardMaterial({color:0xfff4df});
+  const oval=(p:T.Object3D,m:T.Material,x:number,y:number,z:number,a:number,b:number,c:number)=>{
+    const mesh=part(p,new T.SphereGeometry(1,12,8),m,x,y,z);mesh.scale.set(a,b,c);return mesh;
+  };
+  oval(animal,fur,0,.79,-.08,.29,.31,.62);
+  for(const z of [-.32,.15])oval(animal,light,0,1.08,z,.23,.32,.27);
+  const neck=new T.Group();animal.add(neck);neck.position.set(0,.84,.38);
+  oval(neck,fur,0,.22,.12,.15,.37,.17).rotation.x=.38;
+  oval(neck,light,0,.48,.23,.13,.28,.14).rotation.x=-.25;
+  const head=new T.Group();neck.add(head);head.position.set(0,.69,.25);
+  oval(head,fur,0,0,.04,.17,.19,.23);
+  oval(head,light,0,-.065,.23,.15,.11,.17);
+  for(const side of [-1,1]){
+    oval(head,darkFur,side*.065,-.025,.365,.025,.018,.012);
+    oval(head,eyes,side*.145,.045,.12,.035,.045,.045);
+    oval(head,shine,side*.168,.058,.135,.012,.014,.014);
+    oval(head,fur,side*.115,.18,-.045,.055,.12,.05).rotation.z=-side*.35;
+    oval(head,darkFur,side*.13,.19,-.01,.026,.07,.018).rotation.z=-side*.35;
+  }
+  const legs:{hip:T.Group;knee:T.Group;front:boolean}[]=[];
+  for(const side of [-1,1])for(const front of [false,true]){
+    const hip=new T.Group();animal.add(hip);hip.position.set(side*.19,.68,front?.31:-.43);
+    oval(hip,fur,0,-.14,0,.095,.23,.095);
+    const knee=new T.Group();hip.add(knee);knee.position.y=-.32;
+    oval(knee,light,0,-.14,0,.055,.19,.06);
+    oval(knee,darkFur,0,-.30,.035,.083,.055,.10);
+    legs.push({hip,knee,front});
+  }
+  const tail=new T.Group();animal.add(tail);tail.position.set(0,.88,-.62);
+  oval(tail,fur,0,-.15,-.06,.045,.20,.045).rotation.x=.3;
+  oval(tail,darkFur,0,-.32,-.11,.065,.09,.065);
+  const animate=(t:number)=>{
+    fur.color.setHex(activeTheme===4?0xc68b48:themes[activeTheme].wood);
+    light.color.copy(fur.color).lerp(new T.Color(activeTheme===4?0xffdb9c:themes[activeTheme].top),.4);
+    darkFur.color.copy(fur.color).multiplyScalar(.48);
+    const rise=T.MathUtils.smoothstep(t,.25,1.05);
+    animal.position.y=-.40*(1-rise);
+    legs.forEach(({hip,knee,front})=>{hip.rotation.x=(front?1:-1)*1.12*(1-rise);knee.rotation.x=(front?-1:1)*1.75*(1-rise);});
+    const nod=T.MathUtils.smoothstep(t,1.05,1.28)*(1-T.MathUtils.smoothstep(t,1.28,1.65));
+    neck.rotation.x=.25*(1-rise)+.14*nod;head.rotation.y=.23*nod;head.rotation.x=.20*nod;
+    tail.rotation.z=.35*Math.sin(t*9)*T.MathUtils.smoothstep(t,.3,.6)*(1-T.MathUtils.smoothstep(t,1.5,1.9));
+  };
+  animate(0);return {root,animate};
+}
 function makeObstacle(lane: number, row: number) {
   const group = new T.Group();
   group.position.set(lane, 0, -row);
@@ -733,6 +783,18 @@ function buildCourse() {
     }
   }
 }
+if(selected===1) for(const [row,direction] of [[100,-1],[156,1],[188,-1]]){
+  const pair=([-2,-1,0,1]).filter(lane=>free(lane,row)&&free(lane+1,row));
+  const lane=pair.find(lane=>direction<0?lane>=0:lane<0)??pair[0];
+  if(lane===undefined)continue;
+  reserve(lane,row);reserve(lane+1,row);
+  const camel=makeCamel(course,direction);camel.root.position.set(lane+.5,0,-row);
+  palms.push({row,animate:camel.animate});
+  for(const l of [lane,lane+1]){
+    const hit=new T.Group();hit.position.set(l,0,-row);course.add(hit);
+    obstacles.push({mesh:hit,lane:l,row,moving:false});
+  }
+}
 for (let row = 20; row < length - 8; row += 32) {
   const lane = row % 64 === 20 ? -1 : 1;
   if (row % 64 === 52) {
@@ -1110,7 +1172,7 @@ let previewAnimation: (time: number) => void = () => {};
 const previewCenter = new T.Vector3();
 let previewPlaying = true, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right'];
 function loadModel(index: number) {
   for (const child of [...previewRoot.children]) {
     child.traverse(obj => { if (obj instanceof T.Mesh && obj.geometry !== box && obj.geometry !== ball.geometry) obj.geometry.dispose(); });
@@ -1145,6 +1207,7 @@ function loadModel(index: number) {
   else if(index===14) { const tower=makeLaserTower(previewRoot); previewAnimation=tower.animate; }
   else if(index===15) { const cactus=makeCactus(previewRoot); previewAnimation=t=>cactus.animate(t%3.2); }
   else if(index===16) { const scorpion=makeScorpion(previewRoot); previewAnimation=t=>scorpion.animate(t%3.2); }
+  else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
   else part(previewRoot, new T.ConeGeometry(2, 4, 4), rockMat, 0, 2, 0);
   const bounds = new T.Box3().setFromObject(previewRoot);
   for (let i = 0; i <= 40; i++) {
