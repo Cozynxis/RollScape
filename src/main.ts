@@ -73,10 +73,11 @@ function part(parent: T.Object3D, geometry: T.BufferGeometry, material: T.Materi
   return item;
 }
 
+const ballMaterial = new T.MeshStandardMaterial({ color: 0xe51624, roughness: 0.32 });
 const themes = [
-  { tree: ['#754C35','#287E70','#328E7E','#59B5A2'], body: 0x55595a, top: 0xa6adaa, accent: 0x48dfe0, wood: 0x94684e, green: 0x318d79, gem: 0xff7935, jump: 0xffdd39 },
-  { tree: ['#684535','#a75b28','#d98b42','#ffbd70'], body: 0x55595a, top: 0xa6adaa, accent: 0x48dfe0, wood: 0xa66c42, green: 0xd98b42, gem: 0xff7935, jump: 0xffdd39 },
-  { tree: ['#463046','#5c294e','#92316b','#ff78c4'], body: 0x20202a, top: 0x38333f, accent: 0xff168c, wood: 0x54465d, green: 0x92316b, gem: 0xff7935, jump: 0xffdd39 }
+  { tree: ['#754C35','#287E70','#328E7E','#59B5A2'], ball: 0xe51624, base: 0xd5ad42, housing: 0x55595a, rock: 0x087d82, body: 0x55595a, top: 0xa6adaa, accent: 0x48dfe0, wood: 0x94684e, green: 0x318d79, gem: 0xff7935, jump: 0xffdd39 },
+  { tree: ['#684535','#a75b28','#d98b42','#ffbd70'], ball: 0xff6a24, base: 0xb87936, housing: 0x633e32, rock: 0xb96c4b, body: 0x704638, top: 0xe9b77d, accent: 0xffb13b, wood: 0xa66c42, green: 0xd98b42, gem: 0xffe18a, jump: 0xffce68 },
+  { tree: ['#463046','#5c294e','#92316b','#ff78c4'], ball: 0xc13cff, base: 0xb82c75, housing: 0x242038, rock: 0x35304f, body: 0x20202a, top: 0x625781, accent: 0xff168c, wood: 0x54465d, green: 0x92316b, gem: 0x46f6ff, jump: 0x9a65ff }
 ];
 const cubeTop = new T.MeshStandardMaterial({ roughness: 0.7 });
 function beveledBlock(width: number, height: number, cut: number) {
@@ -243,6 +244,7 @@ function applyTheme(index: number) {
   const theme = themes[index];
   const level = levels[index];
   setTreeTheme(theme.tree);
+  ballMaterial.color.setHex(theme.ball);
   dark.color.setHex(theme.body);
   cubeTop.color.setHex(theme.top);
   pink.color.setHex(theme.accent);
@@ -255,11 +257,11 @@ function applyTheme(index: number) {
   mats.forEach(mat => mat.color.setHex(level.colors[0]));
   trim.color.setHex(level.colors[0]);
   trim.emissive.setHex(index === 2 ? 0x12aacc : 0);
-  rockMat.color.setHex([0x087d82,0x1aa5ad,0x25252c][index]);
+  rockMat.color.setHex(theme.rock);
   lasersMaterial.color.setHex(theme.accent);
   laserHalo.color.setHex(theme.accent);
-  laserBase.color.setHex([0xd5ad42, 0xe7a83b, 0xb82c75][index]);
-  laserHousing.color.setHex(theme.body);
+  laserBase.color.setHex(theme.base);
+  laserHousing.color.setHex(theme.housing);
   laserRing.color.setHex(theme.accent);
   laserRing.emissive.setHex(theme.accent);
   laserCore.color.setHex(theme.accent).lerp(new T.Color(0xffffff), 0.75);
@@ -337,9 +339,7 @@ for(let i=0;i<60;i++) {
 }
   // Group static and animated objects by their original track position.
 buildCourse();
-const ball=mesh(new T.SphereGeometry(BALL_RADIUS, 48, 32),new T.MeshStandardMaterial( {
-  color: 0xe51624, roughness: 0.32
-}), 0, BALL_RADIUS, 0);
+const ball=mesh(new T.SphereGeometry(BALL_RADIUS, 48, 32),ballMaterial, 0, BALL_RADIUS, 0);
 
 scene.add(ball);
 let state:'menu'|'ready'|'playing'|'paused'|'ended'='menu',x=0,target=0,distance=0,y=BALL_RADIUS,vy=0,last=0,drag=false,px=0,prevRow=-1;
@@ -376,14 +376,26 @@ const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms
 async function enterLevel(index: number) {
   if (transitioning) return;
   transitioning = true;
-  fade.classList.add('black');
-  await wait(320);
-  selectLevel(index);
-  start();
-  await wait(60);
-  fade.classList.remove('black');
-  await wait(320);
-  transitioning = false;
+  fade.style.pointerEvents = 'auto';
+  const paint = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  try {
+    fade.style.opacity = '0';
+    await paint();
+    await fade.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-in-out', fill: 'forwards' }).finished;
+    fade.style.opacity = '1';
+    fade.getAnimations().forEach(animation => animation.cancel());
+    await paint();
+    selectLevel(index);
+    start();
+    await paint();
+    await wait(120);
+    await fade.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: 'ease-in-out', fill: 'forwards' }).finished;
+  } finally {
+    fade.style.opacity = '0';
+    fade.getAnimations().forEach(animation => animation.cancel());
+    fade.style.pointerEvents = 'none';
+    transitioning = false;
+  }
 }
 function beginRun() {
   if (state !== 'ready' || transitioning) return;
