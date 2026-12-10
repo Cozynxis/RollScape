@@ -34,10 +34,10 @@ const box=new T.BoxGeometry(0.995, 0.24, 0.995);
 let length = 220;
 let selected = 0;
 const themeLevels = [
-  { name: 'Forest', length: 220, speed: 6, sky: 0x09bde5, colors: [0x408ee1, 0x519ce9, 0x408ee1], stars: 1 },
+  { name: 'Forest', length: 220, speed: 6, sky: 0x09bde5, colors: [0x559d65, 0x72b87b, 0x386f49], stars: 1 },
   { name: 'Sunset Valley', length: 240, speed: 7, sky: 0xf6b78a, colors: [0xd9a35d, 0xe8b776, 0xd9a35d], stars: 2 },
   { name: 'Neon Circuit', length: 260, speed: 8, sky: 0x15151e, colors: [0x17192b, 0x202136, 0x17192b], stars: 3 },
-  { name: 'Theme Test', length: 240, speed: 6, sky: 0x09bde5, colors: [0x408ee1,0x408ee1,0x408ee1], stars: 2 }
+  { name: 'Untextured', length: 240, speed: 6, sky: 0x09bde5, colors: [0x408ee1,0x519ce9,0x408ee1], stars: 2 }
 ];
 const levels = [{ ...themeLevels[0] }];
 const forestBackgroundUrl = new URL('./forest-background.svg', document.baseURI).href;
@@ -134,9 +134,10 @@ function part(parent: T.Object3D, geometry: T.BufferGeometry, material: T.Materi
 
 const ballMaterial = new T.MeshStandardMaterial({ color: 0xe51624, roughness: 0.32 });
 const themes = [
-  { tree: ['#754C35','#287E70','#328E7E','#59B5A2'], ball: 0xe51624, base: 0xd5ad42, housing: 0x55595a, rock: 0x087d82, body: 0x55595a, top: 0xa6adaa, accent: 0x48dfe0, wood: 0x94684e, green: 0x318d79, gem: 0xff7935, jump: 0xffdd39 },
+  { tree: ['#61462d','#235a39','#3b8050','#76ad65'], ball: 0xd7e9a1, base: 0x927342, housing: 0x344c39, rock: 0x245d42, body: 0x3e5940, top: 0xa2c58a, accent: 0x9de56c, wood: 0x795335, green: 0x4b9158, gem: 0xffd66b, jump: 0xd8e96b },
   { tree: ['#684535','#a75b28','#d98b42','#ffbd70'], ball: 0xff6a24, base: 0xb87936, housing: 0x633e32, rock: 0xb96c4b, body: 0x704638, top: 0xe9b77d, accent: 0xffb13b, wood: 0xa66c42, green: 0xd98b42, gem: 0xffe18a, jump: 0xffce68 },
-  { tree: ['#463046','#5c294e','#92316b','#ff78c4'], ball: 0xc13cff, base: 0xb82c75, housing: 0x242038, rock: 0x35304f, body: 0x20202a, top: 0x625781, accent: 0xff168c, wood: 0x54465d, green: 0x92316b, gem: 0x46f6ff, jump: 0x9a65ff }
+  { tree: ['#463046','#5c294e','#92316b','#ff78c4'], ball: 0xc13cff, base: 0xb82c75, housing: 0x242038, rock: 0x35304f, body: 0x20202a, top: 0x625781, accent: 0xff168c, wood: 0x54465d, green: 0x92316b, gem: 0x46f6ff, jump: 0x9a65ff },
+  { tree: ['#754C35','#287E70','#328E7E','#59B5A2'], ball: 0xe51624, base: 0xd5ad42, housing: 0x55595a, rock: 0x087d82, body: 0x55595a, top: 0xa6adaa, accent: 0x48dfe0, wood: 0x94684e, green: 0x318d79, gem: 0xff7935, jump: 0xffdd39 }
 ];
 const cubeTop = new T.MeshStandardMaterial({ roughness: 0.7 });
 function beveledBlock(width: number, height: number, cut: number) {
@@ -459,11 +460,11 @@ function applyTheme(index: number) {
   scene.background = index === 0 ? null : new T.Color(level.sky);
   renderer.setClearColor(level.sky, index === 0 ? 0 : 1);
   canvas.style.background = index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : 'none';
-  document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon'][index];
+  document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon', 'untextured'][index];
   scene.fog = new T.Fog(level.sky, 25, 90);
-  mats.forEach(mat => mat.color.setHex(level.colors[0]));
+  mats.forEach((mat,i) => mat.color.setHex(level.colors[i]));
   for(const entry of fallingSurfaces) entry.material.color.setHex(level.colors[0]).lerp(new T.Color(entry.instant?0x447caa:0x302438),entry.instant?.35:.72);
-  trim.color.setHex(level.colors[0]);
+  trim.color.setHex(index===0?level.colors[2]:level.colors[0]);
   trim.emissive.setHex(index === 2 ? 0x12aacc : 0);
   rockMat.color.setHex(theme.rock);
   lasersMaterial.color.setHex(theme.accent);
