@@ -34,12 +34,12 @@ const box=new T.BoxGeometry(0.995, 0.24, 0.995);
 let length = 220;
 let selected = 0;
 const themeLevels = [
-  { name: 'Emerald Peaks', length: 220, speed: 6, sky: 0x09bde5, colors: [0x408ee1, 0x519ce9, 0x408ee1], stars: 1 },
+  { name: 'Forest', length: 220, speed: 6, sky: 0x09bde5, colors: [0x408ee1, 0x519ce9, 0x408ee1], stars: 1 },
   { name: 'Sunset Valley', length: 240, speed: 7, sky: 0xf6b78a, colors: [0xd9a35d, 0xe8b776, 0xd9a35d], stars: 2 },
   { name: 'Neon Circuit', length: 260, speed: 8, sky: 0x15151e, colors: [0x17192b, 0x202136, 0x17192b], stars: 3 },
   { name: 'Theme Test', length: 240, speed: 6, sky: 0x09bde5, colors: [0x408ee1,0x408ee1,0x408ee1], stars: 2 }
 ];
-const levels = [{ ...themeLevels[0], name: 'Forest' }];
+const levels = [{ ...themeLevels[0] }];
 const forestBackground = new T.TextureLoader().load(new URL('./forest-background.svg', document.baseURI).href);
 forestBackground.colorSpace = T.SRGBColorSpace;
 const course = new T.Group();
@@ -329,6 +329,7 @@ function applyTheme(index: number) {
   pulseMaterial.color.setHex(theme.jump);
   pulseMaterial.emissive.setHex(theme.jump);
   scene.background = index === 0 ? forestBackground : new T.Color(level.sky);
+  document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon'][index];
   scene.fog = new T.Fog(level.sky, 25, 90);
   mats.forEach(mat => mat.color.setHex(level.colors[0]));
   trim.color.setHex(level.colors[0]);
