@@ -133,6 +133,47 @@ function mesh(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number) {
 const rockMat = new T.MeshStandardMaterial({ flatShading: true });
 const laserHalo = new T.MeshBasicMaterial({ transparent: true, opacity: 0.22, depthWrite: false });
 let activeTheme = 0;
+const laserBase = new T.MeshStandardMaterial({ roughness: 0.65 });
+const laserHousing = new T.MeshStandardMaterial({ roughness: 0.8 });
+const laserRing = new T.MeshStandardMaterial({ roughness: 0.55, emissiveIntensity: 0.35 });
+const laserCore = new T.MeshBasicMaterial({ color: 0xffffff });
+
+function makeRotatingLaser(lane: number, row: number) {
+  const base = new T.Group();
+  base.position.set(lane, 0.02, -row);
+  course.add(base);
+  part(base, beveledBlock(0.94, 0.13, 0.06), laserBase, 0, 0, 0);
+  const pivot = new T.Group();
+  pivot.position.y = 0.40;
+  base.add(pivot);
+  const drum = part(pivot, new T.CylinderGeometry(0.34, 0.34, 0.52, 24), laserHousing, 0, 0, 0);
+  drum.rotation.x = Math.PI / 2;
+  for (const side of [-1, 1]) {
+    const cap = part(pivot, new T.CylinderGeometry(0.36, 0.36, 0.07, 24), laserBase, 0, 0, side * 0.27);
+    cap.rotation.x = Math.PI / 2;
+    const ring = part(pivot, new T.TorusGeometry(0.25, 0.035, 6, 24), laserRing, 0, 0, side * 0.315);
+    ring.rotation.z = Math.PI / 12;
+    const hub = part(pivot, new T.CylinderGeometry(0.14, 0.14, 0.035, 16), laserHousing, 0, 0, side * 0.32);
+    hub.rotation.x = Math.PI / 2;
+    for (let i = 0; i < 12; i++) {
+      const angle = i * Math.PI / 6;
+      const spoke = part(pivot, new T.BoxGeometry(0.025, 0.075, 0.018), laserRing, Math.sin(angle)*0.20, Math.cos(angle)*0.20, side*0.34);
+      spoke.rotation.z = -angle;
+    }
+  }
+  part(pivot, new T.CylinderGeometry(0.15, 0.19, 0.30, 8), laserHousing, 0, 0.40, 0);
+  part(pivot, new T.CylinderGeometry(0.16, 0.16, 0.065, 12), laserRing, 0, 0.57, 0);
+  const beam = new T.Group();
+  pivot.add(beam);
+  beam.position.y = 0.60;
+  for (const [radius, material] of [[0.065, laserCore], [0.105, lasersMaterial], [0.17, laserHalo]] as [number, T.Material][]) {
+    const light = part(beam, new T.CylinderGeometry(radius, radius, 3.8, 16), material, 0, 1.9, 0);
+    light.castShadow = false;
+    light.receiveShadow = false;
+  }
+  lasers.push({ beam: pivot, row, lane });
+}
+
 function applyTheme(index: number) {
   activeTheme = index;
   const theme = themes[index];
@@ -155,6 +196,11 @@ function applyTheme(index: number) {
   rockMat.color.setHex([0x087d82,0x1aa5ad,0x25252c][index]);
   lasersMaterial.color.setHex(theme.accent);
   laserHalo.color.setHex(theme.accent);
+  laserBase.color.setHex([0xd5ad42, 0xe7a83b, 0xb82c75][index]);
+  laserHousing.color.setHex(theme.body);
+  laserRing.color.setHex(theme.accent);
+  laserRing.emissive.setHex(theme.accent);
+  laserCore.color.setHex(theme.accent).lerp(new T.Color(0xffffff), 0.75);
 }
 function buildCourse() {
   for (const child of [...course.children]) {
@@ -203,22 +249,11 @@ function buildCourse() {
   }
 }
 for (let row = 20; row < length - 8; row += 32) {
-  if (selected !== 2) {
-    makeHammer(-1, row);
+  const lane = row % 64 === 20 ? -1 : 1;
+  if (selected === 2 || selected === 3 || row % 64 === 52) {
+    if (tiles.has(lane + ':' + row)) makeRotatingLaser(lane, row);
   } else {
-    const lane = row % 64 === 20 ? -1 : 1;
-    const beam = new T.Group();
-    beam.position.set(lane, 0.48, -row);
-    course.add(beam);
-    const emitter = part(beam, new T.CylinderGeometry(0.35, 0.35, 0.38, 20), pink, 0, 0, 0);
-    emitter.rotation.x = Math.PI / 2;
-    const light = part(beam, new T.CylinderGeometry(0.12, 0.12, 3.2, 16), lasersMaterial, 0, 0, 1.65);
-    const halo = part(beam, new T.CylinderGeometry(0.21, 0.21, 3.2, 16), laserHalo, 0, 0, 1.65);
-    halo.rotation.x = Math.PI / 2;
-    halo.castShadow = false;
-    light.castShadow = false;
-    light.rotation.x = Math.PI / 2;
-    lasers.push({ beam, row, lane });
+    if (tiles.has('-1:' + row)) makeHammer(-1, row);
   }
 }
 for (let row = 8; row < length; row += 13) {
@@ -372,14 +407,13 @@ function frame(now:number) {
       if (gem.visible && Math.abs(gem.position.z + distance) < 0.6 && Math.abs(gem.position.x - x) < 0.55) gem.visible = false;
     }
     for (const laser of lasers) {
-      const pulse = Math.sin(distance * 0.8 + laser.row);
-      laser.beam.visible = true;
-      const active = pulse > -0.3;
-      laser.beam.children.slice(1).forEach(child => {
-        child.visible = active;
-        child.scale.x = child.scale.z = 0.9 + Math.max(0, pulse) * 0.2;
-      });
-      if (active && distance > laser.row - 3.3 && distance < laser.row + 0.3 && Math.abs(x - laser.lane) < 0.5 && y < 0.95) {
+      const angle = Math.sin(distance * 0.55 + laser.row) * 1.42;
+      laser.beam.rotation.z = angle;
+      const dx = x - laser.lane;
+      const dy = y - 0.42;
+      const along = -dx * Math.sin(angle) + dy * Math.cos(angle);
+      const across = dx * Math.cos(angle) + dy * Math.sin(angle);
+      if (Math.abs(distance - laser.row) < 0.40 && along > 0.45 && along < 4.4 && Math.abs(across) < BALL_RADIUS + 0.10) {
         end(false);
         break;
       }
