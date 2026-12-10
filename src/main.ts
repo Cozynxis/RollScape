@@ -239,6 +239,42 @@ function makeRotatingLaser(lane: number, row: number, parent: T.Group = course) 
   lasers.push({ beam: pivot, row, lane });
 }
 
+// Stylized theme-transition prop, independent of the rotating obstacle.
+function makeThemeCannon(parent: T.Group) {
+  const root = new T.Group();
+  parent.add(root);
+  part(root, beveledBlock(0.94, 0.09, 0.08), laserBase, 0, 0, 0);
+  part(root, beveledBlock(0.76, 0.08, 0.07), laserHousing, 0, 0.09, 0);
+  part(root, beveledBlock(0.62, 0.10, 0.06), cubeTop, 0, 0.17, 0);
+  const head = new T.Group();
+  head.position.y = 0.55;
+  root.add(head);
+  const shell = part(head, new T.CylinderGeometry(0.36, 0.36, 0.25, 32), laserHousing, 0, 0, 0);
+  shell.rotation.x = Math.PI / 2;
+  const rim = part(head, new T.TorusGeometry(0.30, 0.045, 8, 32), cubeTop, 0, 0, 0.14);
+  const face = part(head, new T.CircleGeometry(0.275, 32), laserRing, 0, 0, 0.145);
+  face.visible = false;
+  const beam = new T.Group();
+  head.add(beam);
+  for (const [radius, material] of [[0.065, laserCore], [0.105, lasersMaterial], [0.15, laserHalo]] as [number, T.Material][]) {
+    const light = part(beam, new T.CylinderGeometry(radius, radius, 3.8, 24), material, 0, 0, 2.05);
+    light.rotation.x = Math.PI / 2;
+    light.castShadow = false;
+    light.receiveShadow = false;
+  }
+  const animate = (time: number) => {
+    const t = ((time % 3.03) + 3.03) % 3.03;
+    const turn = T.MathUtils.smoothstep(t, 1.1, 1.8) * (1 - T.MathUtils.smoothstep(t, 2.76, 3.0));
+    head.rotation.y = -turn * Math.PI / 3;
+    beam.visible = t >= 1.82 && t < 2.76;
+    face.visible = beam.visible;
+    rim.scale.setScalar(1);
+    return beam.visible;
+  };
+  animate(0);
+  return { root, animate };
+}
+
 function applyTheme(index: number) {
   activeTheme = index;
   const theme = themes[index];
@@ -601,7 +637,7 @@ let previewAnimation: (time: number) => void = () => {};
 const previewCenter = new T.Vector3();
 let previewPlaying = true, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon'];
 function loadModel(index: number) {
   for (const child of [...previewRoot.children]) {
     child.traverse(obj => { if (obj instanceof T.Mesh && obj.geometry !== box && obj.geometry !== ball.geometry) obj.geometry.dispose(); });
@@ -628,6 +664,9 @@ function loadModel(index: number) {
   else if (index === 9) {
     part(previewRoot, box, trim, 0, -0.12, 0);
     part(previewRoot, new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], 0, 0.006, 0);
+  } else if (index === 11) {
+    const cannon = makeThemeCannon(previewRoot);
+    previewAnimation = time => { cannon.animate(time); };
   } else part(previewRoot, new T.ConeGeometry(2, 4, 4), rockMat, 0, 2, 0);
   const bounds = new T.Box3().setFromObject(previewRoot);
   for (let i = 0; i <= 40; i++) {
