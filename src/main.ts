@@ -1,6 +1,6 @@
 import * as T from 'three';
 import './style.css';
-import { createMiniTree, createMediumTree } from './models/trees';
+import { createMiniTree, createMediumTree, createLargeTree } from './models/trees';
 const canvas=document.querySelector<HTMLCanvasElement>('#game')!;
 const menu=document.querySelector<HTMLDivElement>('#menu')!;
 const message=document.querySelector<HTMLParagraphElement>('#message')!;
@@ -88,7 +88,7 @@ function makeObstacle(lane: number, row: number) {
     part(group, new T.BoxGeometry(0.86, 0.10, 0.86), pink, 0, 0.81, 0);
     part(group, new T.BoxGeometry(0.50, 0.025, 0.50), dark, 0, 0.87, 0);
   } else {
-    const { tree, crown } = row % 18 === 0 ? createMediumTree() : createMiniTree();
+    const { tree, crown } = row % 27 === 0 ? createLargeTree() : row % 18 === 0 ? createMediumTree() : createMiniTree();
     group.add(tree);
     animatedCrowns.push({ crown, row });
   }
