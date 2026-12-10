@@ -208,12 +208,18 @@ function makeLaserTower(parent:T.Group) {
     const light=part(beam,new T.CylinderGeometry(radius,radius,3.8,16),material,0,.24,2.18);
     light.rotation.x=Math.PI/2;light.castShadow=false;light.receiveShadow=false;
   }
+  const sparks:T.Mesh[]=[];
+  for(let i=0;i<8;i++){const spark=part(blocks[0],new T.OctahedronGeometry(.025),laserCore,0,.24,.31);spark.castShadow=false;sparks.push(spark);}
   const animate=(time:number)=>{
     const t=((time%3.2)+3.2)%3.2;
     const rise=T.MathUtils.smoothstep(t,0,.65)*(1-T.MathUtils.smoothstep(t,2.6,3.2));
     blocks.forEach((block,i)=>{block.position.y=-.46+(i+1)*.47*rise;block.visible=block.position.y>-.44;});
     const power=T.MathUtils.smoothstep(t,.75,.9)*(1-T.MathUtils.smoothstep(t,2.25,2.45));
+    const charge=T.MathUtils.smoothstep(t,.25,.75)*(1-T.MathUtils.smoothstep(t,.75,.95));
+    tower.position.x=Math.sin(t*35)*charge*.012;
+    sparks.forEach((spark,i)=>{const a=i*Math.PI/4+t*3;spark.visible=charge+power>.03;spark.position.set(Math.cos(a)*.12,.24+Math.sin(a)*.12,.31+power*((t+i/8)%1));spark.scale.setScalar(Math.max(.001,charge+power));});
     beam.visible=power>.01;beam.scale.set(Math.max(.001,power),Math.max(.001,power),Math.max(.001,power));
+    return power>.01;
   };
   animate(0);return {root,animate};
 }
@@ -577,7 +583,7 @@ function buildCourse() {
       makeSpecialTile(lane,row,'move',0,1); reserve(lane,row); continue;
     }
     if([31,91,151].includes(row)&&lane===0) continue;
-    if([48,112,176].includes(row)&&lane===center) {
+    if([48,112,176].includes(row)) {
       makeSpecialTile(lane,row,'fall'); reserve(lane,row); continue;
     }
     if([65,129,193].some(start=>row>=start&&row<=start+2)&&lane!==0&&lane!==center) {
@@ -624,7 +630,7 @@ for (let row = 8; row < length; row += 13) {
 
 
   for (const [row, theme, side] of (selected===1?[[72,4,-1],[72,4,1]]:[[72,1,-1],[144,2,-1],[204,0,-1]])) {
-    const cannon = makeThemeCannon(course);
+    const cannon = selected===1?makeLaserTower(course):makeThemeCannon(course);
     const edge = [-2, -1, 0, 1, 2].find(lane => tiles.has(lane + ':' + row)) ?? -2;
     const platform = selected===1?side*2:edge-1;
     cannon.root.position.set(platform, 0.024, -row);
@@ -830,8 +836,8 @@ function frame(now:number) {
     x = T.MathUtils.lerp(x, target, 1-Math.exp(-dt*30));
     distance += levels[selected].speed * dt;
     for (const cannon of themeCannons) {
-      const elapsed = (distance - cannon.row) / levels[selected].speed + 2.65;
-      if (elapsed < 0 || elapsed >= 4.5) { cannon.animate(0); continue; }
+      const elapsed = (distance - cannon.row) / levels[selected].speed + (selected===1?1.55:2.65);
+      if (elapsed < 0 || elapsed >= (selected===1?3.2:4.5)) { cannon.animate(0); continue; }
       if (cannon.animate(elapsed) && !cannon.fired) {
         cannon.fired = true;
         applyTheme(cannon.theme);
@@ -844,8 +850,8 @@ function frame(now:number) {
       if(tile.age<0) {
         if(on && (tile.kind==='move'||tile.kind==='instant')) activateTile(tile);
         if(tile.kind==='fall') {
-          if(Math.abs(x-tile.lane)<.65 && Math.abs(distance-tile.row)<.65) tile.touched=true;
-          if(tile.touched && distance >= tile.row+.53) activateTile(tile);
+          if(Math.min(oldX,x)<=tile.lane+.5 && Math.max(oldX,x)>=tile.lane-.5 && distance>=tile.row-.5 && distance-levels[selected].speed*dt<=tile.row+.5) tile.touched=true;
+          if(tile.touched && (distance>=tile.row+.5 || Math.abs(x-tile.lane)>.55) && tiles.has(lane+':'+row) && (lane!==tile.lane||row!==tile.row)) activateTile(tile);
         }
       }
       if(tile.age>=0) {
