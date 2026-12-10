@@ -52,9 +52,27 @@ const specialTiles: SpecialTile[] = [];
 const fallingSurfaces: { material:T.MeshStandardMaterial; instant:boolean }[]=[];
 const fragments: T.Mesh[] = [];
 let deathTime = 0, deathCamera = 0, deathFall = false;
+const soundFiles={jump:['02_Jump.ogg',.35],crash:['03_Crash.ogg',.40],pickup:['04_Pickup.ogg',.30],fragile:['05_Fragile.ogg',.30],boom:['06_Boom_2.ogg',.30],explosion:['09_Explosion.ogg',.25],movement1:['10_Movement1.ogg',.25],sharp:['10_Sharp.ogg',.25],movement2:['11_Movement2.ogg',.30]} as const;
+type SoundName=keyof typeof soundFiles;
+const soundPool=new Map<SoundName,HTMLAudioElement[]>();
+const soundLast=new Map<SoundName,number>();
+function playSound(name:SoundName){
+  const now=performance.now();
+  if(now-(soundLast.get(name)??-Infinity)<85)return;
+  soundLast.set(name,now);
+  const [file,volume]=soundFiles[name];
+  let pool=soundPool.get(name);
+  if(!pool){pool=[];soundPool.set(name,pool);}
+  let audio=pool.find(a=>a.paused||a.ended);
+  if(!audio){if(pool.length>=4)return;audio=new Audio(new URL('sounds/'+file,document.baseURI).href);pool.push(audio);}
+  audio.volume=volume;audio.currentTime=0;void audio.play().catch(()=>{});
+}
+const heardCubes=new Set<T.Object3D>();
 function activateTile(tile: SpecialTile) {
   if (tile.age >= 0) return;
   tile.age = 0;
+  if(tile.kind==='instant')playSound('fragile');
+  if(tile.kind==='move')playSound('movement2');
   tiles.delete(tile.lane+':'+tile.row);
   if(tile.kind==='instant') {
     for(const neighbor of specialTiles) {
@@ -153,6 +171,7 @@ function beveledBlock(width: number, height: number, cut: number) {
   return geometry;
 }
 function addClassicCube(group: T.Group) {
+    group.userData.classicCube=true;
     part(group, beveledBlock(0.86, 0.08, 0.10), pink, 0, 0, 0);
     part(group, beveledBlock(0.80, 0.54, 0.10), dark, 0, 0.08, 0);
     part(group, beveledBlock(0.86, 0.08, 0.10), cubeTop, 0, 0.62, 0);
@@ -663,6 +682,7 @@ function makeStar(parent:T.Group) {
     const upright=new T.Quaternion().setFromUnitVectors(new T.Vector3(-1,-1,1).normalize(),new T.Vector3(0,-1,0));
     const yaw=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),0.65);
     star.quaternion.copy(yaw).multiply(upright);
+    if(spread>.001&&!second.visible)playSound('sharp');
     second.visible=spread>.001;
     second.scale.setScalar(Math.max(.001,spread));
     second.position.y=-.12*(1-spread);
@@ -936,6 +956,7 @@ function start() {
   y=BALL_RADIUS;
   vy=0;
   prevRow=-1;
+  heardCubes.clear();soundLast.clear();
   gems.forEach(gem => { gem.visible = true; });
   ball.rotation.set(0,0,0);
   ball.visible=true;
@@ -958,6 +979,7 @@ function end(win:boolean) {
   if(!win && state==='playing') {
     state='dying'; deathTime=0; deathCamera=distance; deathFall=y< BALL_RADIUS-.08;
     if(!deathFall) {
+      playSound('crash');
       ball.visible=false;
       for(let i=0;i<18;i++) {
         const f=new T.Mesh(new T.TetrahedronGeometry(.09),ballMaterial);
@@ -1047,6 +1069,7 @@ function frame(now:number) {
       const firing = cannon.animate(elapsed);
       if (firing && !cannon.fired) {
         cannon.fired = true;
+        playSound('explosion');
         applyTheme(cannon.theme);
       }
       if (firing && cannon.beam.visible) {
@@ -1079,7 +1102,7 @@ function frame(now:number) {
       }
     }
     const ground=tiles.has(lane+':'+row) || specialTiles.some(t=>t.kind==='fall'&&t.touched&&t.age<0&&Math.abs(t.lane-x)<.5&&distance>=t.row-.5&&distance<=t.row+.5+BALL_RADIUS) || specialTiles.some(t=>t.age>=0&&t.age<.13&&(t.kind==='move'||t.kind==='auto')&&Math.abs(t.root.position.x-x)<.55&&Math.abs(t.root.position.z+distance)<.55);
-    if(row!==prevRow&&jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02)vy=15*5.15/(2*levels[selected].speed);
+    if(row!==prevRow&&jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02){vy=15*5.15/(2*levels[selected].speed);playSound('jump');}
     prevRow=row;
     if(y > BALL_RADIUS||vy>0||!ground) {
       vy-=15*dt;
@@ -1096,7 +1119,7 @@ function frame(now:number) {
       gem.rotation.y += dt * 3.5;
       gem.rotation.z = Math.sin(distance * 0.9 + gem.position.z) * 0.18;
       gem.position.y = 0.55 + Math.sin(distance * 1.4 + gem.position.z) * 0.12;
-      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65) gem.visible = false;
+      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;playSound('pickup');}
     }
     for (const laser of lasers) {
       if (laser.row < distance - 14 || laser.row > distance + 100) continue;
@@ -1115,13 +1138,16 @@ function frame(now:number) {
       if (state !== 'playing') break;
       if (hammer.row < distance - 14 || hammer.row > distance + 100) continue;
       const angle = hammerSwing(distance / levels[selected].speed, hammer.row);
+      const previousAngle=hammer.pivot.rotation.z;
       hammer.pivot.rotation.z = angle;
+      if(Math.abs(hammer.row-distance)<12&&((previousAngle>.18&&angle<=.18)||(previousAngle<Math.PI-.18&&angle>=Math.PI-.18)))playSound('boom');
       const headX = hammer.lane + Math.cos(angle) * 1.18;
       const headY = 0.35 + Math.sin(angle) * 1.18;
       if (Math.abs(hammer.row - distance) < 0.65 && Math.abs(headX - x) < 0.65 && Math.abs(headY - y) < 0.75) { end(false); break; }
     }
     for(const o of obstacles) {
       if (o.row < distance - 14 || o.row > distance + 100) continue;
+      if(o.mesh.userData.classicCube&&!heardCubes.has(o.mesh)&&o.row-distance<=10&&o.row>=distance){heardCubes.add(o.mesh);playSound('movement1');}
       if (o.moving) {
         o.mesh.position.x = o.lane + Math.sin(distance * 0.7 + o.row) * 0.65;
         o.mesh.rotation.y = Math.sin(distance * 0.7 + o.row) * 0.12;
