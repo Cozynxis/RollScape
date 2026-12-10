@@ -220,3 +220,6 @@ footer {
 .ready #pause { visibility:hidden; }
 @keyframes ready-pulse { 50% { opacity:.65; transform:scale(.97); } }
 @media(prefers-reduced-motion:reduce){ #ready-overlay span { animation:none; } }
+
+#level-fade { z-index: 99999; transition: none; }
+#ready-overlay:hover { filter: none; }
