@@ -242,6 +242,9 @@ function makeCactus(parent:T.Group) {
   const body=new T.Group(); root.add(body);
   const green=new T.MeshStandardMaterial({color:0x249b45,roughness:.86,flatShading:true});
   const black=new T.MeshStandardMaterial({color:0x171b18,roughness:.9});
+  const bud=new T.Group();root.add(bud);
+  part(bud,new T.SphereGeometry(.13,8,5),green,0,.065,0).scale.y=.65;
+  part(bud,new T.SphereGeometry(.055,6,4),green,.075,.09,0);
   const spikes:T.Mesh[]=[];
   const segment=(x:number,y:number,z:number,height:number,radius:number,tilt=0)=>{
     const stem=new T.Group();stem.position.set(x,y,z);stem.rotation.z=tilt;body.add(stem);
@@ -263,9 +266,14 @@ function makeCactus(parent:T.Group) {
   const animate=(t:number)=>{
     green.color.setHex(activeTheme===4?0x249b45:themes[activeTheme].green);
     black.color.setHex(activeTheme===4?0x171b18:themes[activeTheme].housing).multiplyScalar(activeTheme===4?1:.45);
-    body.scale.set(1,Math.max(.001,T.MathUtils.smoothstep(t,0,.48)),1);
+    const growth=T.MathUtils.smoothstep(t,.12,.60);
+    body.visible=growth>.001;
+    body.scale.set(1,Math.max(.001,growth),1);
+    const budScale=1-T.MathUtils.smoothstep(t,.12,.32);
+    bud.visible=budScale>.001;
+    bud.scale.setScalar(Math.max(.001,budScale));
     spikes.forEach((spike,i)=>{
-      const start=.48+(i%9)*.025;
+      const start=.60+(i%9)*.025;
       const p=T.MathUtils.smoothstep(t,start,start+.24);
       spike.visible=p>.001;spike.scale.setScalar(Math.max(.001,p));
     });
