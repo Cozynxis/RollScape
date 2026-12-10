@@ -367,6 +367,7 @@ function start() {
   ball.rotation.set(0,0,0);
   state='playing';
   menu.hidden=true;
+  menu.classList.remove('run-summary');
   document.body.classList.add('playing');
 }
 function end(win:boolean) {
@@ -382,6 +383,7 @@ function end(win:boolean) {
   play.textContent='Play again';
   menu.hidden=false;
   switchPage('home');
+  menu.classList.add('run-summary');
 }
 function pause() {
   if(state==='playing') {
@@ -390,6 +392,8 @@ function pause() {
     message.textContent='Paused';
     play.textContent='Resume';
     menu.hidden=false;
+    switchPage('home');
+    menu.classList.add('run-summary');
   }else if(state==='paused') {
     state='playing';
     menu.hidden=true;
@@ -532,6 +536,8 @@ const previewCanvas = document.querySelector<HTMLCanvasElement>('#model-canvas')
 const previewRenderer = new T.WebGLRenderer({ canvas: previewCanvas, antialias: true, alpha: true });
 previewRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 let previewAnimation: (time: number) => void = () => {};
+const previewCenter = new T.Vector3();
+let previewPlaying = true, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain'];
 function loadModel(index: number) {
@@ -562,6 +568,14 @@ function loadModel(index: number) {
     part(previewRoot, new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], 0, 0.006, 0);
   } else part(previewRoot, new T.ConeGeometry(2, 4, 4), rockMat, 0, 2, 0);
   const bounds = new T.Box3().setFromObject(previewRoot);
+  for (let i = 0; i <= 40; i++) {
+    previewAnimation(i * 0.25);
+    bounds.union(new T.Box3().setFromObject(previewRoot));
+  }
+  previewAnimation(0);
+  bounds.getCenter(previewCenter);
+  previewTime = 0;
+  previewLast = 0;
   modelSize = Math.max(0.5, bounds.getSize(new T.Vector3()).length());
   previewRoot.position.set(0,0,0);
   zoom = 1;
@@ -574,8 +588,10 @@ function renderPreview(now: number) {
   previewRenderer.setSize(w, h, false);
   previewCamera.aspect = w / h;
   previewCamera.updateProjectionMatrix();
-  previewAnimation(now / 1000);
-  const center = new T.Box3().setFromObject(previewRoot).getCenter(new T.Vector3());
+  if (previewPlaying && previewLast) previewTime += Math.min(0.05, (now - previewLast) / 1000);
+  previewLast = now;
+  previewAnimation(previewTime);
+  const center = previewCenter;
   const radius = modelSize * 1.8 * zoom / Math.min(1, w/h);
   previewCamera.position.set(center.x + Math.sin(orbit)*radius*Math.cos(elevation), center.y + Math.sin(elevation)*radius, center.z + Math.cos(orbit)*radius*Math.cos(elevation));
   previewCamera.lookAt(center);
@@ -583,6 +599,9 @@ function renderPreview(now: number) {
 }
 function switchPage(page: MenuPage) {
   currentPage = page;
+  if (page !== 'home') menu.classList.remove('run-summary');
+  menu.dataset.current = page;
+  previewLast = 0;
   document.querySelectorAll<HTMLElement>('[data-page]').forEach(el => { el.hidden = el.dataset.page !== page; });
   document.querySelectorAll<HTMLElement>('[data-tab]').forEach(el => el.classList.toggle('active', el.dataset.tab === page));
   if (page === 'levels') renderLevels();
@@ -602,7 +621,7 @@ function renderLevels() {
     const color = '#' + level.colors[0].toString(16).padStart(6,'0');
     const sky = '#' + level.sky.toString(16).padStart(6,'0');
     card.innerHTML = '<div class="level-art" style="--sky:'+sky+';--tile:'+color+'"><i></i><b></b></div><div class="level-info"><strong>'+level.name+'</strong><span class="rating">'+ '★'.repeat(level.stars) + '☆'.repeat(3-level.stars)+'</span><span class="percent">'+saved+'%</span><small>'+String(index+1).padStart(2,'0')+' / '+String(levels.length).padStart(2,'0')+'</small></div>';
-    card.onclick = () => { selectLevel(index); switchPage('home'); };
+    card.onclick = () => { selectLevel(index); start(); };
     list.append(card);
   });
 }
@@ -624,3 +643,14 @@ previewCanvas.onpointermove = e => {
 previewCanvas.onwheel = e => { e.preventDefault(); zoom = T.MathUtils.clamp(zoom + e.deltaY * 0.001, 0.45, 2.5); };
 document.querySelector<HTMLButtonElement>('#reset-view')!.onclick = () => { orbit = 0.65; elevation = 0.35; zoom = 1; };
 switchPage('home');
+
+document.querySelector<HTMLButtonElement>('#browse-levels')!.onclick = () => switchPage('levels');
+const animationButton = document.querySelector<HTMLButtonElement>('#toggle-animation')!;
+animationButton.onclick = () => {
+  previewPlaying = !previewPlaying;
+  animationButton.textContent = previewPlaying ? 'Pause animation' : 'Play animation';
+};
+document.querySelector<HTMLButtonElement>('#restart-animation')!.onclick = () => { previewTime = 0; };
+const grid = new T.GridHelper(12, 24, 0x52768b, 0x344c60);
+grid.position.y = -0.25;
+previewScene.add(grid);
