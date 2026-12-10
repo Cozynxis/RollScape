@@ -24,13 +24,50 @@ texture.colorSpace = T.SRGBColorSpace;
 texture.magFilter = T.NearestFilter;
 texture.minFilter = T.NearestFilter;
 texture.generateMipmaps = false;
+export function setTreeTheme(colors: string[]) {
+  const image = texture.image as HTMLImageElement | undefined;
+  if (!image || !image.complete) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(image, 0, 0);
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const original = [[117,76,53],[40,126,112],[50,142,126],[89,181,162]];
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    if (!pixels.data[i+3]) continue;
+    const index = original.findIndex(c => c.every((v,j) => Math.abs(v-pixels.data[i+j]) < 4));
+    if (index < 0) continue;
+    const value = parseInt(colors[index].replace('#',''),16);
+    pixels.data[i] = value >> 16;
+    pixels.data[i+1] = (value >> 8) & 255;
+    pixels.data[i+2] = value & 255;
+  }
+  ctx.putImageData(pixels,0,0);
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.magFilter = map.minFilter = T.NearestFilter;
+  map.generateMipmaps = false;
+  if (material.map && material.map !== texture) material.map.dispose();
+  material.map = map;
+  material.needsUpdate = true;
+}
+
 const material = new T.MeshStandardMaterial({
   map: texture,
   roughness: 0.85,
   alphaTest: 0.5
 });
 
-const medium: TreeModel = mediumData;
+const medium = mediumData as unknown as TreeModel;
+const mini = miniData as unknown as TreeModel;
+const detail = mini.elements[2];
+mini.elements = [...mini.elements.slice(0, 3), ...[
+  { origin: [0, 6.5, -2.35], rotation: [-90, 0, 0] },
+  { origin: [2.35, 6.5, 0], rotation: [0, 0, -90] },
+  { origin: [-2.35, 6.5, 0], rotation: [0, 0, 90] },
+  { origin: [0, 6.5, 2.35], rotation: [90, 0, 0] }
+].map((transform, index) => ({ ...detail, ...transform, name: 'side_' + index }))];
 const large: TreeModel = {
   ...medium,
   elements: [
@@ -88,7 +125,7 @@ function createTree(model: TreeModel, scale: number, pivot: number) {
 }
 
 export function createMiniTree() {
-  return createTree(miniData, 0.12, 4);
+  return createTree(mini, 0.12, 4);
 }
 
 export function createMediumTree() {
