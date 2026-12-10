@@ -130,11 +130,15 @@ function hammerHead(width: number, height: number, depth: number, bevel: number)
 }
 
 function hammerSwing(time: number, phase = 0) {
-  return Math.PI * (0.5 - 0.5 * Math.cos(time * 2.4 + phase));
+  // Hold briefly at each end, then strike across at constant speed.
+  const cycle = ((time + phase * 0.17) % 3 + 3) % 3;
+  const half = cycle % 1.5;
+  const strike = T.MathUtils.clamp((half - 0.65) / 0.85, 0, 1);
+  return Math.PI * (cycle < 1.5 ? strike : 1 - strike);
 }
 
 function laserSwing(time: number, phase = 0) {
-  return Math.sin(time * 0.65 + phase) * 1.42;
+  return Math.sin(time * 0.95 + phase) * 1.42;
 }
 
 function makeHammer(lane: number, row: number, parent: T.Group = course) {
