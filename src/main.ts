@@ -420,9 +420,14 @@ for (let row = 8; row < length; row += 13) {
 
   for (const [row, theme] of [[72, 1], [144, 2], [204, 0]]) {
     const cannon = makeThemeCannon(course);
-    cannon.root.position.set(-3.1, 0.024, -row);
-    mesh(box, trim, -3.1, -0.12, -row);
-    mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], -3.1, 0.006, -row);
+    const edge = [-2, -1, 0, 1, 2].find(lane => tiles.has(lane + ':' + row)) ?? -2;
+    const platform = edge - 1;
+    cannon.root.position.set(platform, 0.024, -row);
+    cannon.root.rotation.y = Math.PI / 2;
+    for (let offset = -1; offset <= 1; offset++) {
+      mesh(box, trim, platform, -0.12, -(row + offset));
+      mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], platform, 0.006, -(row + offset));
+    }
     themeCannons.push({ row, theme, animate: cannon.animate, fired: false });
   }
   // Low-poly mountain scenery alongside the forest track.
