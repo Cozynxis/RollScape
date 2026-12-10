@@ -13,7 +13,7 @@ const scene=new T.Scene();
 const camera = new T.PerspectiveCamera(49, 1, 0.1, 150);
 const BALL_RADIUS = 0.34;
 const renderer=new T.WebGLRenderer( {
-  canvas,antialias:true
+  canvas,antialias:true,alpha:true
 });
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;
@@ -40,8 +40,7 @@ const themeLevels = [
   { name: 'Theme Test', length: 240, speed: 6, sky: 0x09bde5, colors: [0x408ee1,0x408ee1,0x408ee1], stars: 2 }
 ];
 const levels = [{ ...themeLevels[0] }];
-const forestBackground = new T.TextureLoader().load(new URL('./forest-background.svg', document.baseURI).href);
-forestBackground.colorSpace = T.SRGBColorSpace;
+const forestBackgroundUrl = new URL('./forest-background.svg', document.baseURI).href;
 const course = new T.Group();
 const chunks = new Map<number, T.Group>();
 const themeCannons: { row: number; theme: number; animate: (time: number) => boolean; fired: boolean }[] = [];
@@ -328,7 +327,9 @@ function applyTheme(index: number) {
   gemMaterial.color.setHex(theme.gem);
   pulseMaterial.color.setHex(theme.jump);
   pulseMaterial.emissive.setHex(theme.jump);
-  scene.background = index === 0 ? forestBackground : new T.Color(level.sky);
+  scene.background = index === 0 ? null : new T.Color(level.sky);
+  renderer.setClearColor(level.sky, index === 0 ? 0 : 1);
+  canvas.style.background = index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : 'none';
   document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon'][index];
   scene.fog = new T.Fog(level.sky, 25, 90);
   mats.forEach(mat => mat.color.setHex(level.colors[0]));
