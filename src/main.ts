@@ -1,6 +1,6 @@
 import * as T from 'three';
 import './style.css';
-import { createMiniTree, createMediumTree, createLargeTree } from './models/trees';
+import { createMiniTree, createMediumTree, createLargeTree, setTreeTheme } from './models/trees';
 const canvas=document.querySelector<HTMLCanvasElement>('#game')!;
 const menu=document.querySelector<HTMLDivElement>('#menu')!;
 const message=document.querySelector<HTMLParagraphElement>('#message')!;
@@ -78,15 +78,31 @@ function part(parent: T.Object3D, geometry: T.BufferGeometry, material: T.Materi
   return item;
 }
 
+const themes = [
+  { tree: ['#754C35','#287E70','#328E7E','#59B5A2'], body: 0x55595a, top: 0xa6adaa, accent: 0x48dfe0, wood: 0x94684e, green: 0x318d79, gem: 0xff7935, jump: 0xffdd39 },
+  { tree: ['#684535','#a75b28','#d98b42','#ffbd70'], body: 0x55595a, top: 0xa6adaa, accent: 0x48dfe0, wood: 0xa66c42, green: 0xd98b42, gem: 0xff7935, jump: 0xffdd39 },
+  { tree: ['#463046','#5c294e','#92316b','#ff78c4'], body: 0x20202a, top: 0x38333f, accent: 0xff168c, wood: 0x54465d, green: 0x92316b, gem: 0xff7935, jump: 0xffdd39 }
+];
+const cubeTop = new T.MeshStandardMaterial({ roughness: 0.7 });
+function beveledBlock(width: number, height: number, cut: number) {
+  const h = width / 2;
+  const shape = new T.Shape();
+  [[-h+cut,-h],[h-cut,-h],[h,-h+cut],[h,h-cut],[h-cut,h],[-h+cut,h],[-h,h-cut],[-h,-h+cut]].forEach(([x,z],i) => i ? shape.lineTo(x,z) : shape.moveTo(x,z));
+  shape.closePath();
+  const geometry = new T.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false });
+  geometry.rotateX(-Math.PI/2);
+  return geometry;
+}
 function makeObstacle(lane: number, row: number) {
   const group = new T.Group();
   group.position.set(lane, 0, -row);
   course.add(group);
-  if (selected === 2) {
-    part(group, new T.BoxGeometry(0.86, 0.14, 0.86), pink, 0, 0.07, 0);
-    part(group, new T.BoxGeometry(0.79, 0.66, 0.79), dark, 0, 0.43, 0);
-    part(group, new T.BoxGeometry(0.86, 0.10, 0.86), pink, 0, 0.81, 0);
-    part(group, new T.BoxGeometry(0.50, 0.025, 0.50), dark, 0, 0.87, 0);
+  if (selected === 2 || (selected === 1 && row % 18 !== 0)) {
+    part(group, beveledBlock(0.86, 0.08, 0.10), pink, 0, 0, 0);
+    part(group, beveledBlock(0.80, 0.54, 0.10), dark, 0, 0.08, 0);
+    part(group, beveledBlock(0.86, 0.08, 0.10), cubeTop, 0, 0.62, 0);
+    part(group, beveledBlock(0.60, 0.025, 0.07), pink, 0, 0.70, 0);
+    part(group, beveledBlock(0.48, 0.025, 0.06), cubeTop, 0, 0.725, 0);
   } else {
     const { tree, crown } = row % 27 === 0 ? createLargeTree() : row % 18 === 0 ? createMediumTree() : createMiniTree();
     group.add(tree);
@@ -131,6 +147,16 @@ function buildCourse() {
   hammers.length = 0;
   lasers.length = 0;
   const level = levels[selected];
+  const theme = themes[selected];
+  setTreeTheme(theme.tree);
+  dark.color.setHex(theme.body);
+  cubeTop.color.setHex(theme.top);
+  pink.color.setHex(theme.accent);
+  pink.emissive.setHex(theme.accent);
+  wood.color.setHex(theme.wood);
+  green.color.setHex(theme.green);
+  gemMaterial.color.setHex(theme.gem);
+  pulseMaterial.color.setHex(theme.jump);
   length = level.length;
   scene.background = new T.Color(level.sky);
   scene.fog = new T.Fog(level.sky, 25, 90);
