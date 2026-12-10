@@ -367,47 +367,54 @@ function makeStar(parent:T.Group) {
   part(root,box,trim,0,-.12,0);
   part(root,new T.BoxGeometry(.94,.035,.94),mats[0],0,.006,0);
   const star=new T.Group(); root.add(star);
-  const radius=.37;
-  const vertices=[new T.Vector3(1,1,1),new T.Vector3(-1,-1,1),new T.Vector3(-1,1,-1),new T.Vector3(1,-1,-1)].map(v=>v.normalize().multiplyScalar(radius));
-  const faces=[[0,2,1],[0,1,3],[0,3,2],[1,2,3]];
-  const gray=new T.MeshStandardMaterial({color:0x929a99,roughness:.8,side:T.DoubleSide});
+  const gray=new T.MeshStandardMaterial({color:0x929a99,roughness:.72});
   const edgeMat=new T.LineBasicMaterial({color:0x22aeb4});
-  const shadowMat=new T.MeshBasicMaterial({color:0x6c6745,transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide});
-  const panels=faces.map(ids=>{
-    const pts=ids.map(i=>vertices[i]);
-    const center=pts[0].clone().add(pts[1]).add(pts[2]).divideScalar(3);
-    const normal=center.clone().normalize();
-    const geometry=new T.BufferGeometry().setFromPoints(pts.map(v=>v.clone().sub(center)));
-    geometry.computeVertexNormals();
-    const panel=new T.Mesh(geometry,gray);
-    star.add(panel);
-    panel.add(new T.LineSegments(new T.EdgesGeometry(geometry),edgeMat));
-    const shadowGeo=new T.BufferGeometry();
-    shadowGeo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(9),3));
-    const shadow=new T.Mesh(shadowGeo,shadowMat); shadow.frustumCulled=false; root.add(shadow);
-    return {panel,center,normal,shadow,pts};
-  });
+  const geometry=new T.TetrahedronGeometry(.39);
+  const first=new T.Mesh(geometry,gray);
+  const second=new T.Mesh(geometry.clone(),gray);
+  // A quarter turn about the vertical axis exchanges the two complementary tetrahedra.
+  second.rotation.y=Math.PI/2;
+  for(const item of [first,second]){
+    star.add(item);
+    item.add(new T.LineSegments(new T.EdgesGeometry(item.geometry),edgeMat));
+  }
+  const shadowCanvas=document.createElement('canvas');
+  shadowCanvas.width=shadowCanvas.height=128;
+  const ctx=shadowCanvas.getContext('2d')!;
+  const shadowTexture=new T.CanvasTexture(shadowCanvas);
+  const shadowMat=new T.MeshBasicMaterial({map:shadowTexture,transparent:true,opacity:.26,depthWrite:false});
+  const shadow=part(root,new T.PlaneGeometry(.94,.94),shadowMat,0,.027,0);
+  shadow.rotation.x=-Math.PI/2;
   const animate=(time:number)=>{
-    const t=((time%3.6)+3.6)%3.6;
-    const lift=T.MathUtils.smoothstep(t,.65,1.65);
-    const open=T.MathUtils.smoothstep(t,1.85,2.65);
-    star.position.y=.23+lift*.95;
-    star.rotation.set(.15+lift*1.1,lift*1.7,lift*.8);
-    for(const p of panels){
-      p.panel.position.copy(p.center).addScaledVector(p.normal,open*.19);
-      const axis=new T.Vector3(0,1,0).cross(p.normal).normalize();
-      p.panel.quaternion.setFromAxisAngle(axis,open*.65);
-    }
+    const t=((time%2.25)+2.25)%2.25;
+    const lift=T.MathUtils.smoothstep(t,0,.68);
+    const open=T.MathUtils.smoothstep(t,.68,1.22);
+    const close=T.MathUtils.smoothstep(t,1.85,2.25);
+    const spread=open*(1-close);
+    star.position.y=.23+lift*(1-close)*.72;
+    star.rotation.set(.15+lift*(1-close)*.65,lift*(1-close)*1.25,lift*(1-close)*.35);
+    second.visible=spread>.001;
+    second.scale.setScalar(Math.max(.001,spread));
+    second.position.y=-.12*(1-spread);
     root.updateMatrixWorld(true);
-    for(const p of panels){
-      const attr=p.shadow.geometry.getAttribute('position');
-      p.pts.forEach((v,i)=>{
-        const q=root.worldToLocal(p.panel.localToWorld(v.clone().sub(p.center)));
-        attr.setXYZ(i,q.x*.85,.027,q.z*.85);
-      });
-      attr.needsUpdate=true;
+    ctx.clearRect(0,0,128,128);
+    ctx.fillStyle='#283e45';
+    for(const item of [first,second]){
+      if(!item.visible)continue;
+      const pos=item.geometry.getAttribute('position');
+      for(let i=0;i<pos.count;i+=3){
+        ctx.beginPath();
+        for(let j=0;j<3;j++){
+          const q=root.worldToLocal(item.localToWorld(new T.Vector3().fromBufferAttribute(pos,i+j)));
+          const px=64+(q.x+q.y*.10)*128/.94;
+          const py=64+(q.z+q.y*.06)*128/.94;
+          if(j===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+        }
+        ctx.closePath();ctx.fill();
+      }
     }
-    shadowMat.opacity=.22-lift*.08;
+    shadowTexture.needsUpdate=true;
+    shadowMat.opacity=.26-lift*(1-close)*.10;
   };
   animate(0); return {root,animate};
 }
