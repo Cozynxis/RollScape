@@ -209,3 +209,14 @@ footer {
 .model-stage small { background:#102538cc; padding:8px; letter-spacing:.06em; bottom:12px; left:12px; right:12px; border-radius:6px; }
 @media(max-width:600px){ #model-list{width:100%;} .model-toolbar{padding:7px;} }
 @media(prefers-reduced-motion:reduce){ .hero-orbit,.hero-ball,.home-hero h2{animation:none;} }
+
+#level-fade { position:fixed; inset:0; z-index:100; background:#000; opacity:0; pointer-events:none; transition:opacity .32s ease-in-out; }
+#level-fade.black { opacity:1; pointer-events:auto; }
+#ready-overlay { position:fixed; inset:0; z-index:20; width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; background:transparent; text-shadow:0 3px 12px #000b; border-radius:0; }
+#ready-overlay[hidden] { display:none; }
+#ready-overlay span { font-size:clamp(36px,7vw,72px); font-style:italic; letter-spacing:-.04em; animation:ready-pulse 1.8s ease-in-out infinite; }
+#ready-overlay small { font-size:15px; letter-spacing:.12em; }
+.ready #hud { display:flex; }
+.ready #pause { visibility:hidden; }
+@keyframes ready-pulse { 50% { opacity:.65; transform:scale(.97); } }
+@media(prefers-reduced-motion:reduce){ #ready-overlay span { animation:none; } }
