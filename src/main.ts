@@ -65,14 +65,23 @@ function makeSpecialTile(lane:number,row:number,kind:SpecialTile['kind'],dx=0,dz
   const root = new T.Group();
   root.position.set(lane,0,-row);
   course.add(root);
-  part(root,box,kind==='auto'?pulseMaterial:pink,0,-0.12,0);
-  part(root,new T.BoxGeometry(.83,.035,.83),mats[0],0,.006,0);
+  const falling=kind==='fall'||kind==='instant';
+  const frost=new T.MeshStandardMaterial({color:kind==='instant'?0xb8c6cc:0xc9e7ef,roughness:1,transparent:true,opacity:kind==='instant'?.48:.72,depthWrite:false});
+  part(root,box,falling?frost:kind==='auto'?pulseMaterial:pink,0,-0.12,0);
+  part(root,new T.BoxGeometry(.83,.035,.83),falling?frost:mats[0],0,.006,0);
+  if(falling) {
+    const dust=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.32,depthWrite:false});
+    for(let i=0;i<36;i++) {
+      const px=((i*37)%97/97-.5)*.76, pz=((i*61)%89/89-.5)*.76;
+      part(root,new T.CircleGeometry(.008+(i%4)*.004,5),dust,px,.027,pz).rotation.x=-Math.PI/2;
+    }
+  }
   const arrow = new T.Shape();
   arrow.moveTo(-.22,-.15); arrow.lineTo(0,.23); arrow.lineTo(.22,-.15); arrow.closePath();
   const mark = part(root,new T.ShapeGeometry(arrow),kind==='auto'?pulseMaterial:dark,0,.03,0);
   mark.rotation.x=-Math.PI/2;
   mark.rotation.z=dx===1?-Math.PI/2:dx===-1?Math.PI/2:0;
-  if(kind==='fall'||kind==='instant') { mark.rotation.z=Math.PI; mark.scale.setScalar(kind==='instant'?1.3:.8); }
+  if(falling) { mark.rotation.z=Math.PI; mark.scale.setScalar(.65); if(kind==='instant') { const second=part(root,new T.ShapeGeometry(arrow),dark,0,.032,.24); second.rotation.copy(mark.rotation); second.scale.copy(mark.scale); mark.position.z=-.12; } }
   specialTiles.push({root,lane,row,kind,dx,dz,age:-1,touched:false});
   tiles.add(lane+':'+row);
 }
@@ -410,9 +419,11 @@ function buildCourse() {
       (pattern >= 41 && pattern <= 43 && Math.abs(lane) !== 1)
     );
     const specialRow = [30,31,60,61,90,120,150,180].includes(row);
+    if ([30,31,90,91,150,151].includes(row) && lane !== 0) continue;
+    if ([91,151,32].includes(row)) continue;
     if (specialRow && lane === 0) {
       if(row===30||row===90||row===150) makeSpecialTile(lane,row,'move',0,1);
-      else if(row===31) makeSpecialTile(lane,row,'auto',1,0);
+      else if(row===31) makeSpecialTile(lane,row,'auto',0,1);
       else makeSpecialTile(lane,row,row===61||row===180?'instant':'fall');
       reserve(lane,row);
       continue;
@@ -463,7 +474,7 @@ for (let row = 8; row < length; row += 13) {
     const edge = [-2, -1, 0, 1, 2].find(lane => tiles.has(lane + ':' + row)) ?? -2;
     const platform = edge - 1;
     cannon.root.position.set(platform, 0.024, -row);
-    cannon.root.rotation.y = Math.PI / 2;
+    cannon.root.rotation.y = Math.PI;
     for (let offset = -1; offset <= 1; offset++) {
       mesh(box, trim, platform, -0.12, -(row + offset));
       mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], platform, 0.006, -(row + offset));
