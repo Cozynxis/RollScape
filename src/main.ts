@@ -261,6 +261,8 @@ function makeCactus(parent:T.Group) {
   segment(.15,.53,0,.34,.10,-.95);
   segment(.42,.73,0,.27,.10);
   const animate=(t:number)=>{
+    green.color.setHex(activeTheme===4?0x249b45:themes[activeTheme].green);
+    black.color.setHex(activeTheme===4?0x171b18:themes[activeTheme].housing).multiplyScalar(activeTheme===4?1:.45);
     body.scale.set(1,Math.max(.001,T.MathUtils.smoothstep(t,0,.48)),1);
     spikes.forEach((spike,i)=>{
       const start=.48+(i%9)*.025;
