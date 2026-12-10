@@ -1,1 +1,82 @@
-*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#92cbdc;font:600 16px system-ui,sans-serif;color:white}canvas{display:block;width:100vw;height:100dvh;touch-action:none}#hud{position:fixed;inset:20px 24px auto;display:flex;align-items:center;justify-content:space-between;pointer-events:none;text-shadow:0 2px 5px #1238}button{font:inherit;border:0;border-radius:8px;padding:12px 24px;background:#fff;color:#174e59;cursor:pointer;pointer-events:auto}button:hover{background:#d6fff1}#menu{position:fixed;inset:0;display:grid;place-items:center;background:#102e4055;backdrop-filter:blur(5px)}#menu[hidden]{display:none}section{text-align:center;background:#143d50e8;border:1px solid #ffffff44;padding:40px 48px;border-radius:20px;box-shadow:0 20px 80px #102e4055;max-width:90vw}h1{font-size:clamp(42px,8vw,80px);letter-spacing:-.06em;margin:8px 0}small,.hint{opacity:.7}#play{background:#91f0c4;margin:16px 0;min-width:180px}
+* {
+  box-sizing: border-box
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #92cbdc;
+  font: 600 16px system-ui,sans-serif;
+  color: white
+}
+
+canvas {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none
+}
+
+#hud {
+  position: fixed;
+  inset: 20px 24px auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  text-shadow: 0 2px 5px #1238
+}
+
+button {
+  font: inherit;
+  border: 0;
+  border-radius: 8px;
+  padding: 12px 24px;
+  background: #fff;
+  color: #174e59;
+  cursor: pointer;
+  pointer-events: auto
+}
+
+button: hover {
+  background: #d6fff1
+}
+
+#menu {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #102e4055;
+  backdrop-filter: blur(5px)
+}
+
+#menu[hidden] {
+  display: none
+}
+
+section {
+  text-align: center;
+  background: #143d50e8;
+  border: 1px solid #ffffff44;
+  padding: 40px 48px;
+  border-radius: 20px;
+  box-shadow: 0 20px 80px #102e4055;
+  max-width: 90vw
+}
+
+h1 {
+  font-size: clamp(42px,8vw,80px);
+  letter-spacing: -.06em;
+  margin: 8px 0
+}
+
+small,.hint {
+  opacity: .7
+}
+
+#play {
+  background: #91f0c4;
+  margin: 16px 0;
+  min-width: 180px
+}
