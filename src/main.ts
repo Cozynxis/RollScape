@@ -46,6 +46,37 @@ const chunks = new Map<number, T.Group>();
 const themeCannons: { row: number; theme: number; animate: (time: number) => boolean; fired: boolean }[] = [];
 scene.add(course);
 const tiles=new Set<string>();
+type SpecialTile = { root: T.Group; lane: number; row: number; dx: number; dz: number; kind: 'move'|'auto'|'fall'|'instant'; age: number; touched: boolean };
+const specialTiles: SpecialTile[] = [];
+const fragments: T.Mesh[] = [];
+let deathTime = 0, deathCamera = 0, deathFall = false;
+function activateTile(tile: SpecialTile) {
+  if (tile.age >= 0) return;
+  tile.age = 0;
+  tiles.delete(tile.lane+':'+tile.row);
+  if (tile.kind === 'move' || tile.kind === 'auto') {
+    const nextLane = tile.lane + tile.dx, nextRow = tile.row + tile.dz;
+    const next = specialTiles.find(t => t.kind === 'auto' && t.age < 0 && t.lane === nextLane && t.row === nextRow);
+    if (next) activateTile(next);
+    tiles.add(nextLane+':'+nextRow);
+  }
+}
+function makeSpecialTile(lane:number,row:number,kind:SpecialTile['kind'],dx=0,dz=0) {
+  const root = new T.Group();
+  root.position.set(lane,0,-row);
+  course.add(root);
+  part(root,box,kind==='auto'?pulseMaterial:pink,0,-0.12,0);
+  part(root,new T.BoxGeometry(.83,.035,.83),mats[0],0,.006,0);
+  const arrow = new T.Shape();
+  arrow.moveTo(-.22,-.15); arrow.lineTo(0,.23); arrow.lineTo(.22,-.15); arrow.closePath();
+  const mark = part(root,new T.ShapeGeometry(arrow),kind==='auto'?pulseMaterial:dark,0,.03,0);
+  mark.rotation.x=-Math.PI/2;
+  mark.rotation.z=dx===1?-Math.PI/2:dx===-1?Math.PI/2:0;
+  if(kind==='fall'||kind==='instant') { mark.rotation.z=Math.PI; mark.scale.setScalar(kind==='instant'?1.3:.8); }
+  specialTiles.push({root,lane,row,kind,dx,dz,age:-1,touched:false});
+  tiles.add(lane+':'+row);
+}
+
 interface Obstacle {
   mesh: T.Object3D;
   lane: number;
@@ -354,6 +385,7 @@ function buildCourse() {
   chunks.clear();
   themeCannons.length = 0;
   tiles.clear();
+  specialTiles.length = 0;
   jumps.clear();
   obstacles.length = 0;
   gems.length = 0;
@@ -377,7 +409,15 @@ function buildCourse() {
       (pattern === 37 && lane === 0) ||
       (pattern >= 41 && pattern <= 43 && Math.abs(lane) !== 1)
     );
-    if(gap)continue;
+    const specialRow = [30,31,60,61,90,120,150,180].includes(row);
+    if (specialRow && lane === 0) {
+      if(row===30||row===90||row===150) makeSpecialTile(lane,row,'move',0,1);
+      else if(row===31) makeSpecialTile(lane,row,'auto',1,0);
+      else makeSpecialTile(lane,row,row===61||row===180?'instant':'fall');
+      reserve(lane,row);
+      continue;
+    }
+    if (gap || (row>12 && row<length-8 && row%12<7 && Math.abs(lane)===2)) continue;
     tiles.add(lane+':'+row);
     mesh(box, trim, lane, -0.12, -row);
     mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], lane, 0.006, -row);
@@ -448,7 +488,7 @@ buildCourse();
 const ball=mesh(new T.SphereGeometry(BALL_RADIUS, 48, 32),ballMaterial, 0, BALL_RADIUS, 0);
 
 scene.add(ball);
-let state:'menu'|'ready'|'playing'|'paused'|'ended'='menu',x=0,target=0,distance=0,y=BALL_RADIUS,vy=0,last=0,drag=false,px=0,prevRow=-1;
+let state:'menu'|'ready'|'playing'|'paused'|'dying'|'ended'='menu',x=0,target=0,distance=0,y=BALL_RADIUS,vy=0,last=0,drag=false,px=0,prevRow=-1;
 const keys=new Set<string>();
 let best=0;
 try {
@@ -520,6 +560,9 @@ function start() {
   prevRow=-1;
   gems.forEach(gem => { gem.visible = true; });
   ball.rotation.set(0,0,0);
+  ball.visible=true;
+  for(const f of fragments) { scene.remove(f); f.geometry.dispose(); }
+  fragments.length=0;
   state='ready';
   menu.hidden=true;
   menu.classList.remove('run-summary');
@@ -533,6 +576,18 @@ function start() {
   for (const laser of lasers) laser.beam.rotation.z = laserSwing(0, laser.row);
 }
 function end(win:boolean) {
+  if(!win && state==='playing') {
+    state='dying'; deathTime=0; deathCamera=distance; deathFall=y< BALL_RADIUS-.08;
+    if(!deathFall) {
+      ball.visible=false;
+      for(let i=0;i<18;i++) {
+        const f=new T.Mesh(new T.TetrahedronGeometry(.09),ballMaterial);
+        f.position.set(x,y,-distance); scene.add(f); fragments.push(f);
+      }
+    }
+    return;
+  }
+  if(win) deathCamera=distance;
   state='ended';
   document.body.classList.remove('playing');
   best=Math.max(best,Math.min(100,Math.floor(distance/length*100)));
@@ -617,7 +672,25 @@ function frame(now:number) {
     }
 
     const row=Math.round(distance),lane=Math.round(x);
-    const ground=tiles.has(lane+':'+row);
+    for(const tile of specialTiles) {
+      const on = Math.abs(x-tile.lane)<.5 && Math.abs(distance-tile.row)<.5 && y<=BALL_RADIUS+.05;
+      if(tile.age<0) {
+        if(on && (tile.kind==='move'||tile.kind==='instant')) activateTile(tile);
+        if(tile.kind==='fall') { if(on) tile.touched=true; else if(tile.touched) activateTile(tile); }
+      }
+      if(tile.age>=0) {
+        tile.age+=dt;
+        const p=T.MathUtils.smoothstep(tile.age,0,.16);
+        if(tile.kind==='move'||tile.kind==='auto') {
+          tile.root.position.set(tile.lane+tile.dx*p,0,-tile.row-tile.dz*p);
+        } else {
+          tile.root.position.y=-8*tile.age*tile.age;
+          tile.root.rotation.x=tile.age*.7;
+          if(tile.age>1) tile.root.visible=false;
+        }
+      }
+    }
+    const ground=tiles.has(lane+':'+row) || specialTiles.some(t=>t.age>=0&&t.age<.16&&(t.kind==='move'||t.kind==='auto')&&Math.abs(t.root.position.x-x)<.55&&Math.abs(t.root.position.z+distance)<.55);
     if(row!==prevRow&&jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02)vy=5.5;
     prevRow=row;
     if(y > BALL_RADIUS||vy>0||!ground) {
@@ -671,10 +744,24 @@ function frame(now:number) {
       }
     }
     if(state==='playing') {
-      if(y< -2)end(false);
+      if(y< BALL_RADIUS-.22)end(false);
       else if(distance>=length)end(true);
     }
     progress.textContent=Math.min(100,Math.floor(distance/length*100))+'%';
+  }
+  if(state==='dying') {
+    deathTime+=dt;
+    deathCamera+=levels[selected].speed*dt*Math.max(0,1-deathTime/.22);
+    if(deathFall) { vy-=18*dt; y+=vy*dt; }
+    fragments.forEach((f,i)=>{
+      const a=i*2.399;
+      f.position.x+=Math.cos(a)*dt*2;
+      f.position.z+=Math.sin(a)*dt*2;
+      f.position.y+=(2-deathTime*9)*dt;
+      f.rotation.x+=dt*5; f.rotation.y+=dt*7;
+      f.scale.setScalar(Math.max(.01,1-deathTime/.55));
+    });
+    if(deathTime>.55) { for(const f of fragments) f.visible=false; end(false); }
   }
   const animationTime = state === 'menu' ? now / 1000 : distance / levels[selected].speed;
   for (const pad of jumpPads) {
@@ -688,8 +775,9 @@ function frame(now:number) {
     chunk.visible = (index + 1) * 8 >= distance - 14 && index * 8 <= distance + 100;
   }
   ball.position.set(x, y, -distance);
-  camera.position.set(0, 4.65, -distance + 4.5);
-  camera.lookAt(0, 0, -distance - 3.8);
+  const cameraDistance=state==='dying'||state==='ended'?deathCamera:distance;
+  camera.position.set(0, 4.65, -cameraDistance + 4.5);
+  camera.lookAt(0, 0, -cameraDistance - 3.8);
   sun.position.set(-8,14,-distance+6);
   sun.target.position.set(0,0,-distance-5);
   if (!menu.hidden && currentPage === 'models') renderPreview(now);
