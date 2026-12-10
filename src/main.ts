@@ -39,7 +39,8 @@ const themeLevels = [
   { name: 'Neon Circuit', length: 260, speed: 8, sky: 0x15151e, colors: [0x17192b, 0x202136, 0x17192b], stars: 3 },
   { name: 'Untextured', length: 240, speed: 6, sky: 0x09bde5, colors: [0x408ee1,0x519ce9,0x408ee1], stars: 2 }
 ];
-const levels = [{ ...themeLevels[0] }];
+const levels = [{ ...themeLevels[0] }, {name:'Desert',length:220,speed:6.5,sky:0xe9faff,colors:[0xd0c8a4,0xe6dfc5,0xb6ab89],stars:2}];
+themeLevels.push({ ...levels[1], name:'Desert',sky:0xd98639,colors:[0xc49b36,0xe1b94c,0xa77b25] },{...levels[1],name:'Desert Intro'});
 const forestBackgroundUrl = new URL('./forest-background.svg', document.baseURI).href;
 const course = new T.Group();
 const chunks = new Map<number, T.Group>();
@@ -137,7 +138,9 @@ const themes = [
   { tree: ['#61462d','#235a39','#3b8050','#76ad65'], ball: 0xd7e9a1, base: 0x927342, housing: 0x344c39, rock: 0x245d42, body: 0x3e5940, top: 0xa2c58a, accent: 0x9de56c, wood: 0x795335, green: 0x4b9158, gem: 0xffd66b, jump: 0xd8e96b },
   { tree: ['#684535','#a75b28','#d98b42','#ffbd70'], ball: 0xff6a24, base: 0xb87936, housing: 0x633e32, rock: 0xb96c4b, body: 0x704638, top: 0xe9b77d, accent: 0xffb13b, wood: 0xa66c42, green: 0xd98b42, gem: 0xffe18a, jump: 0xffce68 },
   { tree: ['#463046','#5c294e','#92316b','#ff78c4'], ball: 0xc13cff, base: 0xb82c75, housing: 0x242038, rock: 0x35304f, body: 0x20202a, top: 0x625781, accent: 0xff168c, wood: 0x54465d, green: 0x92316b, gem: 0x46f6ff, jump: 0x9a65ff },
-  { tree: ['#754C35','#287E70','#328E7E','#59B5A2'], ball: 0xe51624, base: 0xd5ad42, housing: 0x55595a, rock: 0x087d82, body: 0x55595a, top: 0xa6adaa, accent: 0x48dfe0, wood: 0x94684e, green: 0x318d79, gem: 0xff7935, jump: 0xffdd39 }
+  { tree: ['#754C35','#287E70','#328E7E','#59B5A2'], ball: 0xe51624, base: 0xd5ad42, housing: 0x55595a, rock: 0x087d82, body: 0x55595a, top: 0xa6adaa, accent: 0x48dfe0, wood: 0x94684e, green: 0x318d79, gem: 0xff7935, jump: 0xffdd39 },
+  {tree:['#98632e','#16834b','#209953','#3db65f'],ball:0xe7b23a,base:0xd8ad48,housing:0x916331,rock:0xb95b32,body:0x96602c,top:0xe0b75b,accent:0xffd65b,wood:0xa96b30,green:0x168c49,gem:0xffe994,jump:0xf9e17a},
+  {tree:['#888888','#77a9aa','#99cccc','#bceeee'],ball:0x448ecb,base:0xadc4d0,housing:0x637b8a,rock:0xc9e7ed,body:0x647b8a,top:0xc0dce5,accent:0x56c9df,wood:0x9caab0,green:0x75b9bc,gem:0x55cbe5,jump:0xf1d66a}
 ];
 const cubeTop = new T.MeshStandardMaterial({ roughness: 0.7 });
 function beveledBlock(width: number, height: number, cut: number) {
@@ -156,11 +159,37 @@ function addClassicCube(group: T.Group) {
     part(group, beveledBlock(0.60, 0.025, 0.07), pink, 0, 0.70, 0);
     part(group, beveledBlock(0.48, 0.025, 0.06), cubeTop, 0, 0.725, 0);
 }
+const palms:{row:number;animate:(t:number)=>void}[]=[];
+function makePalm(parent:T.Group) {
+  const root=new T.Group(); parent.add(root);
+  const trunk=new T.Group(), crown=new T.Group();root.add(trunk,crown);
+  const bark=new T.MeshStandardMaterial({roughness:.9,flatShading:true});
+  const leaf=new T.MeshStandardMaterial({roughness:.8,flatShading:true,side:T.DoubleSide});
+  for(let i=0;i<8;i++){
+    const bottom=.23-i*.019,top=bottom-.019;
+    part(trunk,new T.CylinderGeometry(top,bottom,.15,5),bark,0,i*.145+.075,0);
+  }
+  const leaves:T.Group[]=[];
+  for(let i=0;i<6;i++){
+    const pivot=new T.Group();crown.add(pivot);pivot.rotation.y=i*Math.PI/3;
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute([0,0,0,.16,.02,.38,0,-.18,.83,0,0,0,0,-.18,.83,-.16,.02,.38,0,0,0,0,.10,.39,.16,.02,.38,0,0,0,-.16,.02,.38,0,.10,.39,.16,.02,.38,0,.10,.39,0,-.18,.83,-.16,.02,.38,0,-.18,.83,0,.10,.39],3));g.computeVertexNormals();
+    const blade=new T.Mesh(g,leaf);pivot.add(blade);blade.castShadow=true;leaves.push(pivot);
+  }
+  const animate=(t:number)=>{
+    const p=T.MathUtils.smoothstep(t,0,.85),open=T.MathUtils.smoothstep(t,.25,1.1);
+    trunk.scale.y=Math.max(.001,p);crown.position.y=1.16*p;
+    bark.color.setHex(themes[activeTheme].wood);leaf.color.setHex(themes[activeTheme].green);
+    leaves.forEach((l,i)=>{l.rotation.x=-1.42*(1-open)+Math.sin(t*2+i)*.035*open;});
+  };
+  animate(0);return {root,animate};
+}
 function makeObstacle(lane: number, row: number) {
   const group = new T.Group();
   group.position.set(lane, 0, -row);
   course.add(group);
-  if (row % 36 === 9) {
+  if(selected===1&&row>=72&&row%36!==9){const palm=makePalm(group);palms.push({row,animate:palm.animate});}
+  else if (selected===1 || row % 36 === 9) {
     addClassicCube(group);
   } else {
     const { tree } = row % 27 === 0 ? createLargeTree() : row % 18 === 0 ? createMediumTree() : createMiniTree();
@@ -457,10 +486,10 @@ function applyTheme(index: number) {
   gemMaterial.color.setHex(theme.gem);
   pulseMaterial.color.setHex(theme.jump);
   pulseMaterial.emissive.setHex(theme.jump);
-  scene.background = index === 0 ? null : new T.Color(level.sky);
-  renderer.setClearColor(level.sky, index === 0 ? 0 : 1);
-  canvas.style.background = index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : 'none';
-  document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon', 'untextured'][index];
+  scene.background = [0,4,5].includes(index) ? null : new T.Color(level.sky);
+  renderer.setClearColor(level.sky, [0,4,5].includes(index) ? 0 : 1);
+  canvas.style.background = index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : index===5?'linear-gradient(#a0e8f7, #ffffff 65%)':index===4?'url("'+new URL('./desert-background.svg',document.baseURI).href+'") center / cover no-repeat':'none';
+  document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon', 'untextured','desert','desert-intro'][index];
   scene.fog = new T.Fog(level.sky, 25, 90);
   mats.forEach((mat,i) => mat.color.setHex(level.colors[i]));
   for(const entry of fallingSurfaces) entry.material.color.setHex(level.colors[0]).lerp(new T.Color(entry.instant?0x447caa:0x302438),entry.instant?.35:.72);
@@ -486,6 +515,7 @@ function buildCourse() {
   themeCannons.length = 0;
   tiles.clear();
   specialTiles.length = 0;
+  palms.length=0;
   fallingSurfaces.length = 0;
   jumps.clear();
   obstacles.length = 0;
@@ -494,7 +524,7 @@ function buildCourse() {
   hammers.length = 0;
   lasers.length = 0;
   const level = levels[selected];
-  applyTheme(selected % 3);
+  applyTheme(selected===1?5:0);
   length = level.length;
   const occupied = new Set<string>();
   const free = (lane: number, row: number) => tiles.has(lane + ':' + row) && !occupied.has(lane + ':' + row);
@@ -507,7 +537,8 @@ function buildCourse() {
     const section = Math.floor(Math.max(0,row-12)/16)%4;
     const center = jumpApproach?0:section===1?-1:section===3?1:0;
     const width = row<12||row>length-8||row%16<4?2:1;
-    if(Math.abs(lane-center)>width) continue;
+    if(Math.abs(lane-center)>width && !(selected===1&&Math.abs(row-72)<=1)) continue;
+    if(selected===1&&Math.abs(row-72)<=1&&Math.abs(lane)===2) continue;
     if(jumpStarts.includes(row)&&lane!==0) continue;
     if([30,90,150].includes(row)&&lane===0) {
       makeSpecialTile(lane,row,'move',0,1); reserve(lane,row); continue;
@@ -559,12 +590,12 @@ for (let row = 8; row < length; row += 13) {
 }
 
 
-  for (const [row, theme] of [[72, 1], [144, 2], [204, 0]]) {
+  for (const [row, theme, side] of (selected===1?[[72,4,-1],[72,4,1]]:[[72,1,-1],[144,2,-1],[204,0,-1]])) {
     const cannon = makeThemeCannon(course);
     const edge = [-2, -1, 0, 1, 2].find(lane => tiles.has(lane + ':' + row)) ?? -2;
-    const platform = edge - 1;
+    const platform = selected===1?side*2:edge-1;
     cannon.root.position.set(platform, 0.024, -row);
-    cannon.root.rotation.y = 0;
+    cannon.root.rotation.y = selected===1?side*-Math.PI/2:0;
     for (let offset = -1; offset <= 1; offset++) {
       mesh(box, trim, platform, -0.12, -(row + offset));
       mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], platform, 0.006, -(row + offset));
@@ -654,7 +685,7 @@ function beginRun() {
 ready.onclick = beginRun;
 function start() {
   switchPage('home');
-  applyTheme(selected % 3);
+  applyTheme(selected===1?5:0);
   x=target=distance=0;
   y=BALL_RADIUS;
   vy=0;
@@ -868,6 +899,7 @@ function frame(now:number) {
     });
     if(deathTime>.55) { for(const f of fragments) f.visible=false; end(false); }
   }
+  for(const palm of palms) palm.animate(Math.max(0,(distance-palm.row+12)/levels[selected].speed));
   const animationTime = state === 'menu' ? now / 1000 : distance / levels[selected].speed;
   for (const pad of jumpPads) {
     if (pad.position.z + distance > 14 || pad.position.z + distance < -100) continue;
@@ -907,7 +939,7 @@ let previewAnimation: (time: number) => void = () => {};
 const previewCenter = new T.Vector3();
 let previewPlaying = true, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree'];
 function loadModel(index: number) {
   for (const child of [...previewRoot.children]) {
     child.traverse(obj => { if (obj instanceof T.Mesh && obj.geometry !== box && obj.geometry !== ball.geometry) obj.geometry.dispose(); });
@@ -938,6 +970,7 @@ function loadModel(index: number) {
     const cannon = makeThemeCannon(previewRoot);
     previewAnimation = time => { cannon.animate(time); };
   } else if(index===12) { const star=makeStar(previewRoot); previewAnimation=star.animate; }
+  else if(index===13) { const palm=makePalm(previewRoot); previewAnimation=t=>palm.animate(t%5.2); }
   else part(previewRoot, new T.ConeGeometry(2, 4, 4), rockMat, 0, 2, 0);
   const bounds = new T.Box3().setFromObject(previewRoot);
   for (let i = 0; i <= 40; i++) {
@@ -980,7 +1013,7 @@ function switchPage(page: MenuPage) {
   if (page === 'models') {
     applyTheme(Number(themeSelect.value));
     if (!previewRoot.children.length) loadModel(0);
-  } else applyTheme(selected % 3);
+  } else applyTheme(selected===1?5:0);
 }
 function renderLevels() {
   const list = document.querySelector('#level-list')!;
