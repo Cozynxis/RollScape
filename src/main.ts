@@ -358,21 +358,22 @@ function makeCamel(parent:T.Group, direction:number) {
   const oval=(p:T.Object3D,m:T.Material,x:number,y:number,z:number,a:number,b:number,c:number)=>{
     const mesh=part(p,new T.SphereGeometry(1,12,8),m,x,y,z);mesh.scale.set(a,b,c);return mesh;
   };
-  oval(animal,fur,0,.79,-.08,.29,.31,.62);
-  for(const z of [-.32,.15])oval(animal,light,0,1.08,z,.23,.32,.27);
+  oval(animal,fur,0,.79,-.08,.34,.34,.62);
+  for(const z of [-.32,.15])oval(animal,light,0,1.10,z,.27,.39,.25);
   const neck=new T.Group();animal.add(neck);neck.position.set(0,.84,.38);
-  oval(neck,fur,0,.22,.12,.15,.37,.17).rotation.x=.38;
-  oval(neck,light,0,.48,.23,.13,.28,.14).rotation.x=-.25;
-  const head=new T.Group();neck.add(head);head.position.set(0,.69,.25);
-  oval(head,fur,0,0,.04,.17,.19,.23);
-  oval(head,light,0,-.065,.23,.15,.11,.17);
+  oval(neck,fur,0,.18,.16,.19,.32,.19).rotation.x=.62;
+  oval(neck,light,0,.40,.32,.15,.25,.16).rotation.x=.38;
+  const head=new T.Group();neck.add(head);head.position.set(0,.56,.42);
+  oval(head,fur,0,0,.04,.19,.17,.24);
+  oval(head,light,0,-.065,.23,.18,.13,.19);
   for(const side of [-1,1]){
     oval(head,darkFur,side*.065,-.025,.365,.025,.018,.012);
-    oval(head,eyes,side*.145,.045,.12,.035,.045,.045);
-    oval(head,shine,side*.168,.058,.135,.012,.014,.014);
-    oval(head,fur,side*.115,.18,-.045,.055,.12,.05).rotation.z=-side*.35;
-    oval(head,darkFur,side*.13,.19,-.01,.026,.07,.018).rotation.z=-side*.35;
+    oval(head,eyes,side*.17,.045,.12,.035,.045,.045);
+    oval(head,shine,side*.192,.058,.135,.012,.014,.014);
+    oval(head,fur,side*.15,.12,-.045,.065,.065,.06).rotation.z=-side*.35;
+    oval(head,darkFur,side*.17,.13,-.01,.035,.035,.025).rotation.z=-side*.35;
   }
+  oval(head,darkFur,0,-.135,.29,.145,.012,.09);
   const legs:{hip:T.Group;knee:T.Group;front:boolean}[]=[];
   for(const side of [-1,1])for(const front of [false,true]){
     const hip=new T.Group();animal.add(hip);hip.position.set(side*.19,.68,front?.31:-.43);
