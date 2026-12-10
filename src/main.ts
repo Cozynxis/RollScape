@@ -326,6 +326,12 @@ for (let row = 8; row < length; row += 13) {
 }
 
 
+  // Low-poly mountain scenery alongside the forest track.
+  for (let i = 0; i < Math.ceil(length / 4) + 4; i++) {
+    const side = i % 2 ? 1 : -1;
+    const height = 4 + (i * 13 % 9);
+    mesh(new T.ConeGeometry(2 + i % 4, height, 4), rockMat, side * (8 + i % 5), -5, -i * 4);
+  }
   for (const child of [...course.children]) {
     const index = Math.floor(-child.position.z / 8);
     let chunk = chunks.get(index);
