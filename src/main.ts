@@ -9,7 +9,7 @@ const record=document.querySelector<HTMLParagraphElement>('#record')!;
 const scene=new T.Scene();
  scene.background=new T.Color(0x9bd6e5);
  scene.fog=new T.Fog(0x9bd6e5,25,90);
-const camera=new T.PerspectiveCamera(42, 1, 0.1, 150);
+const camera=new T.PerspectiveCamera(58, 1, 0.1, 150);
 const renderer=new T.WebGLRenderer( {
   canvas,antialias:true
 });
@@ -38,22 +38,68 @@ const box=new T.BoxGeometry(0.995, 0.24, 0.995);
 let length = 220;
 let selected = 0;
 const levels = [
-  { name: 'Emerald Peaks', length: 220, speed: 6, sky: 0x9bd6e5, colors: [0x67cbb0, 0x79d6b9, 0x67cbb0], stars: 1 },
+  { name: 'Emerald Peaks', length: 220, speed: 6, sky: 0x09bde5, colors: [0x408ee1, 0x519ce9, 0x408ee1], stars: 1 },
   { name: 'Sunset Valley', length: 240, speed: 7, sky: 0xf6b78a, colors: [0xd9a35d, 0xe8b776, 0xd9a35d], stars: 2 },
-  { name: 'Frozen Heights', length: 260, speed: 8, sky: 0xa5c7f5, colors: [0x7ea8db, 0x99bce9, 0x7ea8db], stars: 3 }
+  { name: 'Neon Circuit', length: 260, speed: 8, sky: 0x15151e, colors: [0x17192b, 0x202136, 0x17192b], stars: 3 }
 ];
 const course = new T.Group();
 scene.add(course);
 const tiles=new Set<string>();
 interface Obstacle {
-  mesh: T.Mesh;
+  mesh: T.Object3D;
   lane: number;
   row: number;
   moving: boolean;
 }
 
 const obstacles: Obstacle[] = [];
-const jumps=new Set<string>();
+const jumps = new Set<string>();
+const gems: T.Mesh[] = [];
+const hammers: { pivot: T.Group; row: number; lane: number }[] = [];
+const trim = new T.MeshStandardMaterial({ color: 0x9ad7ff });
+const pink = new T.MeshStandardMaterial({ color: 0xff168c, emissive: 0x9c0751, emissiveIntensity: 0.5 });
+const dark = new T.MeshStandardMaterial({ color: 0x20202a });
+const wood = new T.MeshStandardMaterial({ color: 0x94684e });
+const green = new T.MeshStandardMaterial({ color: 0x318d79 });
+const gemMaterial = new T.MeshStandardMaterial({ color: 0xff7935, flatShading: true });
+function part(parent: T.Object3D, geometry: T.BufferGeometry, material: T.Material, x: number, y: number, z: number) {
+  const item = new T.Mesh(geometry, material);
+  item.position.set(x, y, z);
+  item.castShadow = true;
+  item.receiveShadow = true;
+  parent.add(item);
+  return item;
+}
+
+function makeObstacle(lane: number, row: number) {
+  const group = new T.Group();
+  group.position.set(lane, 0, -row);
+  course.add(group);
+  if (selected === 2) {
+    part(group, new T.BoxGeometry(0.86, 0.14, 0.86), pink, 0, 0.07, 0);
+    part(group, new T.BoxGeometry(0.79, 0.66, 0.79), dark, 0, 0.43, 0);
+    part(group, new T.BoxGeometry(0.86, 0.10, 0.86), pink, 0, 0.81, 0);
+    part(group, new T.BoxGeometry(0.50, 0.025, 0.50), dark, 0, 0.87, 0);
+  } else {
+    part(group, new T.BoxGeometry(0.28, 0.48, 0.28), wood, 0, 0.24, 0);
+    part(group, new T.DodecahedronGeometry(0.48, 0), green, 0, 0.83, 0);
+    part(group, new T.BoxGeometry(0.60, 0.24, 0.60), green, 0, 1.04, 0);
+  }
+  return group;
+}
+
+function makeHammer(lane: number, row: number) {
+  const pivot = new T.Group();
+  pivot.position.set(lane, 0.35, -row);
+  course.add(pivot);
+  const base = part(course, new T.CylinderGeometry(0.36, 0.36, 0.42, 16), green, lane, 0.28, -row);
+  base.rotation.x = Math.PI / 2;
+  part(pivot, new T.BoxGeometry(1.15, 0.18, 0.18), wood, 0.57, 0, 0);
+  part(pivot, new T.BoxGeometry(0.60, 0.85, 0.72), wood, 1.18, 0, 0);
+  part(pivot, new T.BoxGeometry(0.63, 0.15, 0.75), green, 1.18, 0, 0);
+  hammers.push({ pivot, row, lane });
+}
+
 function mesh(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number) {
   const o=new T.Mesh(g,m);
   o.position.set(x,y,z);
@@ -65,50 +111,68 @@ function mesh(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number) {
 function buildCourse() {
   for (const child of [...course.children]) {
     course.remove(child);
-    if (child instanceof T.Mesh && child.geometry !== box) child.geometry.dispose();
+    child.traverse(item => {
+      if (item instanceof T.Mesh && item.geometry !== box) item.geometry.dispose();
+    });
   }
   tiles.clear();
   jumps.clear();
   obstacles.length = 0;
+  gems.length = 0;
+  hammers.length = 0;
   const level = levels[selected];
   length = level.length;
   scene.background = new T.Color(level.sky);
   scene.fog = new T.Fog(level.sky, 25, 90);
   mats.forEach((mat, i) => mat.color.setHex(level.colors[i]));
+  trim.color.setHex(selected === 2 ? 0x20dfff : selected === 1 ? 0xe9a14d : 0x83c7f5);
+  trim.emissive.setHex(selected === 2 ? 0x12aacc : 0x000000);
   for(let row=-8;row<=length+5;row++) {
   for(let lane=-2;lane<=2;lane++) {
-    const gap=row>15&&row<length-8&&row%19===0&&lane!==0&&lane!==1;
+    const pattern = row % 48;
+    const gap = row > 12 && row < length - 8 && ((pattern >= 15 && pattern <= 19 && Math.abs(lane) === 2) || (pattern >= 27 && pattern <= 29 && lane !== 1 && lane !== 0) || (pattern === 37 && lane === 0));
     if(gap)continue;
     tiles.add(lane+':'+row);
-    mesh(box,mats[(lane+row+1000)%3],lane,-.12,-row);
+    mesh(box, trim, lane, -0.12, -row);
+    mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[(lane+row+1000)%3], lane, 0.006, -row);
     if(row>12&&row<length-8&&row%9===0&&lane===((row*7)%5)-2) {
-      const o=mesh(new T.BoxGeometry(.85,1.15,.85),danger,lane,.575,-row);
+      const o = makeObstacle(lane, row);
       obstacles.push( {
         mesh:o,lane,row,moving:row%18===0
       });
     }
     if(row>10&&row%27===0&&lane===0) {
       jumps.add(lane+':'+row);
-      mesh(new T.BoxGeometry(.8,.06,.8),jumpMat,lane,.03,-row);
+      mesh(new T.BoxGeometry(.94,.06,.94),jumpMat,lane,.03,-row);
+      const arrow = new T.Shape();
+      arrow.moveTo(-0.25, -0.12); arrow.lineTo(0, 0.26); arrow.lineTo(0.25, -0.12); arrow.lineTo(0, 0); arrow.closePath();
+      const mark = mesh(new T.ShapeGeometry(arrow), dark, lane, 0.065, -row);
+      mark.rotation.x = -Math.PI / 2;
     }
   }
 }
+for (let row = 20; row < length - 8; row += 32) {
+  makeHammer(-1, row);
+}
+for (let row = 8; row < length; row += 13) {
+  if (tiles.has('1:' + row)) gems.push(mesh(new T.OctahedronGeometry(0.23), gemMaterial, 1, 0.55, -row));
+}
 const rockMat=new T.MeshStandardMaterial( {
-  color:0x74a9a0,flatShading:true
+  color: selected === 2 ? 0x25252c : 0x087d82, flatShading: true
 });
 for(let i=0;i<60;i++) {
   const side=i%2?1:-1;
   const h=4+(i*13%9);
-  mesh(new T.ConeGeometry(2+i%4,h,4),rockMat,side*(7+i%5),-3,-i*4);
+  mesh(new T.ConeGeometry(2+i%4,h,4),rockMat,side*(7+i%5),-5,-i*4);
 }
 }
 buildCourse();
-const ball=mesh(new T.SphereGeometry(.36,32,24),new T.MeshStandardMaterial( {
+const ball=mesh(new T.SphereGeometry(.42,48,32),new T.MeshStandardMaterial( {
   color: 0xe51624, roughness: 0.32
-}),0,.36,0);
+}),0,0.42,0);
 
 scene.add(ball);
-let state:'menu'|'playing'|'paused'|'ended'='menu',x=0,target=0,distance=0,y=.36,vy=0,last=0,drag=false,px=0,prevRow=-1;
+let state:'menu'|'playing'|'paused'|'ended'='menu',x=0,target=0,distance=0,y=0.42,vy=0,last=0,drag=false,px=0,prevRow=-1;
 const keys=new Set<string>();
 let best=0;
 try {
@@ -123,7 +187,7 @@ function selectLevel(index: number) {
   selected = (index + levels.length) % levels.length;
   buildCourse();
   distance = x = target = 0;
-  y = 0.36;
+  y = 0.42;
   state = 'menu';
   message.textContent = levels[selected].name;
   document.querySelector('#stars')!.textContent = '★'.repeat(levels[selected].stars) + '☆'.repeat(3 - levels[selected].stars);
@@ -137,9 +201,10 @@ document.querySelector<HTMLButtonElement>('#prev')!.onclick = () => selectLevel(
 document.querySelector<HTMLButtonElement>('#next')!.onclick = () => selectLevel(selected + 1);
 function start() {
   x=target=distance=0;
-  y=.36;
+  y=0.42;
   vy=0;
   prevRow=-1;
+  gems.forEach(gem => { gem.visible = true; });
   ball.rotation.set(0,0,0);
   state='playing';
   menu.hidden=true;
@@ -217,21 +282,32 @@ function frame(now:number) {
     distance += levels[selected].speed * dt;
     const row=Math.round(distance),lane=Math.round(x);
     const ground=tiles.has(lane+':'+row);
-    if(row!==prevRow&&jumps.has(lane+':'+row)&&y<=.38)vy=5.5;
+    if(row!==prevRow&&jumps.has(lane+':'+row)&&y<=0.44)vy=5.5;
     prevRow=row;
-    if(y>.36||vy>0||!ground) {
+    if(y>0.42||vy>0||!ground) {
       vy-=15*dt;
       y+=vy*dt;
     }
-    if(ground&&y<=.36&&y>-.15&&vy<=0) {
-      y=.36;
+    if(ground&&y<=0.42&&y>-.15&&vy<=0) {
+      y=0.42;
       vy=0;
     }
     ball.rotation.x -= levels[selected].speed * dt / 0.36;
     ball.rotation.z-=(x-oldX)/.36;
+    for (const gem of gems) {
+      gem.rotation.y += dt * 2;
+      if (gem.visible && Math.abs(gem.position.z + distance) < 0.6 && Math.abs(gem.position.x - x) < 0.55) gem.visible = false;
+    }
+    for (const hammer of hammers) {
+      const angle = Math.sin(distance * 0.65 + hammer.row) * 1.25 + 0.8;
+      hammer.pivot.rotation.z = angle;
+      const headX = hammer.lane + Math.cos(angle) * 1.18;
+      const headY = 0.35 + Math.sin(angle) * 1.18;
+      if (Math.abs(hammer.row - distance) < 0.65 && Math.abs(headX - x) < 0.65 && Math.abs(headY - y) < 0.75) { end(false); break; }
+    }
     for(const o of obstacles) {
       if(o.moving)o.mesh.position.x=o.lane+Math.sin(distance*.45+o.row)*.65;
-      if(Math.abs(o.row-distance)<.66&&Math.abs(o.mesh.position.x-x)<.72&&y<1.45&&y>-.3) {
+      if(state === 'playing' && Math.abs(o.row-distance)<.66&&Math.abs(o.mesh.position.x-x)<.72&&y<1.45&&y>-.3) {
         end(false);
         break;
       }
@@ -243,8 +319,8 @@ function frame(now:number) {
     progress.textContent=Math.min(100,Math.floor(distance/length*100))+'%';
   }
   ball.position.set(x,y,-distance);
-  camera.position.set(0, 7.8, -distance + 7.2);
-  camera.lookAt(0, 0, -distance - 3.2);
+  camera.position.set(0, 3.8, -distance + 4.0);
+  camera.lookAt(0, 0.2, -distance - 4.5);
   sun.position.set(-8,14,-distance+6);
   sun.target.position.set(0,0,-distance-5);
   renderer.render(scene,camera);
