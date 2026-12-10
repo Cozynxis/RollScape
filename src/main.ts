@@ -55,7 +55,7 @@ const gems: T.Mesh[] = [];
 const jumpPads: T.Mesh[] = [];
 const pulseMaterial = new T.MeshStandardMaterial({ color: 0xffdd39, emissive: 0xffa500, emissiveIntensity: 0.3 });
 const lasers: { beam: T.Group; row: number; lane: number }[] = [];
-const lasersMaterial = new T.MeshBasicMaterial({ color: 0x7dffff });
+const lasersMaterial = new T.MeshBasicMaterial({ color: 0x7dffff, transparent: true, opacity: 0.55, depthWrite: false });
 const hammers: { pivot: T.Group; row: number; lane: number }[] = [];
 const trim = new T.MeshStandardMaterial({ color: 0x9ad7ff });
 const pink = new T.MeshStandardMaterial({ color: 0xff168c, emissive: 0x9c0751, emissiveIntensity: 0.5 });
@@ -128,6 +128,14 @@ function hammerHead(width: number, height: number, depth: number, bevel: number)
   return geometry;
 }
 
+function hammerSwing(time: number, phase = 0) {
+  return Math.PI * (0.5 - 0.5 * Math.cos(time * 2.4 + phase));
+}
+
+function laserSwing(time: number, phase = 0) {
+  return Math.sin(time * 0.65 + phase) * 1.42;
+}
+
 function makeHammer(lane: number, row: number, parent: T.Group = course) {
   const pivot = new T.Group();
   pivot.position.set(lane, 0.35, -row);
@@ -146,11 +154,13 @@ function makeHammer(lane: number, row: number, parent: T.Group = course) {
   for (const side of [-1, 1]) {
     cylinder(bearing, 0.36, 0.08, laserBase, side * 0.23);
     cylinder(bearing, 0.275, 0.045, laserRing, side * 0.285);
-    cylinder(bearing, 0.19, 0.045, cubeTop, side * 0.32);
+    cylinder(bearing, 0.215, 0.045, dark, side * 0.32);
+    cylinder(bearing, 0.18, 0.05, cubeTop, side * 0.35);
   }
 
   // A tapered, faceted handle and collar.
   part(pivot, new T.BoxGeometry(1.03, 0.15, 0.17), laserHousing, 0.57, 0, 0);
+  part(pivot, new T.BoxGeometry(0.65, 0.035, 0.12), cubeTop, 0.65, 0.08, 0);
   part(pivot, new T.BoxGeometry(0.25, 0.21, 0.23), dark, 0.36, 0, 0);
   part(pivot, new T.BoxGeometry(0.19, 0.19, 0.21), cubeTop, 0.91, 0, 0);
 
@@ -161,7 +171,7 @@ function makeHammer(lane: number, row: number, parent: T.Group = course) {
   part(head, hammerHead(0.56, 0.82, 0.64, 0.045), laserHousing, 0, 0, 0);
   for (const side of [-1, 1]) {
     part(head, hammerHead(0.57, 0.115, 0.65, 0.025), laserRing, 0, side * 0.32, 0);
-    part(head, hammerHead(0.54, 0.045, 0.61, 0.015), cubeTop, 0, side * 0.405, 0);
+    part(head, hammerHead(0.54, 0.055, 0.61, 0.015), dark, 0, side * 0.405, 0);
   }
   hammers.push({ pivot, row, lane });
 }
@@ -186,7 +196,11 @@ function makeRotatingLaser(lane: number, row: number, parent: T.Group = course) 
   const base = new T.Group();
   base.position.set(lane, 0.02, -row);
   parent.add(base);
-  part(base, beveledBlock(0.94, 0.13, 0.06), laserBase, 0, 0, 0);
+  part(base, beveledBlock(0.94, 0.09, 0.08), laserBase, 0, 0, 0);
+  part(base, beveledBlock(0.82, 0.06, 0.08), laserHousing, 0, 0.09, 0);
+  for (const side of [-1, 1]) {
+    part(base, new T.BoxGeometry(0.07, 0.30, 0.16), laserBase, 0, 0.19, side * 0.34);
+  }
   const pivot = new T.Group();
   pivot.position.y = 0.40;
   base.add(pivot);
@@ -206,11 +220,12 @@ function makeRotatingLaser(lane: number, row: number, parent: T.Group = course) 
     }
   }
   part(pivot, new T.CylinderGeometry(0.15, 0.19, 0.30, 8), laserHousing, 0, 0.40, 0);
-  part(pivot, new T.CylinderGeometry(0.16, 0.16, 0.065, 12), laserRing, 0, 0.57, 0);
+  part(pivot, new T.CylinderGeometry(0.18, 0.18, 0.065, 16), laserHousing, 0, 0.53, 0);
+  part(pivot, new T.CylinderGeometry(0.16, 0.16, 0.065, 16), laserRing, 0, 0.57, 0);
   const beam = new T.Group();
   pivot.add(beam);
   beam.position.y = 0.60;
-  for (const [radius, material] of [[0.065, laserCore], [0.105, lasersMaterial], [0.17, laserHalo]] as [number, T.Material][]) {
+  for (const [radius, material] of [[0.065, laserCore], [0.105, lasersMaterial], [0.15, laserHalo]] as [number, T.Material][]) {
     const light = part(beam, new T.CylinderGeometry(radius, radius, 3.8, 16), material, 0, 1.9, 0);
     light.castShadow = false;
     light.receiveShadow = false;
@@ -451,7 +466,7 @@ function frame(now:number) {
       if (gem.visible && Math.abs(gem.position.z + distance) < 0.6 && Math.abs(gem.position.x - x) < 0.55) gem.visible = false;
     }
     for (const laser of lasers) {
-      const angle = Math.sin(distance * 0.55 + laser.row) * 1.42;
+      const angle = laserSwing(distance / levels[selected].speed, laser.row);
       laser.beam.rotation.z = angle;
       const dx = x - laser.lane;
       const dy = y - 0.42;
@@ -464,9 +479,7 @@ function frame(now:number) {
     }
     for (const hammer of hammers) {
       if (state !== 'playing') break;
-      const phase = (Math.sin(distance * 0.72 + hammer.row) + 1) / 2;
-      const swing = phase * phase * (3 - 2 * phase);
-      const angle = -0.15 + swing * 2.45;
+      const angle = hammerSwing(distance / levels[selected].speed, hammer.row);
       hammer.pivot.rotation.z = angle;
       const headX = hammer.lane + Math.cos(angle) * 1.18;
       const headY = 0.35 + Math.sin(angle) * 1.18;
@@ -532,11 +545,11 @@ function loadModel(index: number) {
   else if (index === 4) {
     makeHammer(0, 0, previewRoot);
     const hammer = hammers.pop()!;
-    previewAnimation = time => { const p = (Math.sin(time * 4.32) + 1) / 2; hammer.pivot.rotation.z = -0.15 + p*p*(3-2*p)*2.45; };
+    previewAnimation = time => { hammer.pivot.rotation.z = hammerSwing(time); };
   } else if (index === 5) {
     makeRotatingLaser(0, 0, previewRoot);
     const laser = lasers.pop()!;
-    previewAnimation = time => { laser.beam.rotation.z = Math.sin(time * 3.3) * 1.42; };
+    previewAnimation = time => { laser.beam.rotation.z = laserSwing(time); };
   } else if (index === 6) {
     const gem = part(previewRoot, new T.OctahedronGeometry(0.23), gemMaterial, 0, 0.55, 0);
     previewAnimation = time => { gem.rotation.y = time * 3.5; gem.position.y = 0.55 + Math.sin(time * 8.4) * 0.12; };
