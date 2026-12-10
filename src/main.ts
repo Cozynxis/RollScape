@@ -501,10 +501,14 @@ function buildCourse() {
   const reserve = (lane: number, row: number) => occupied.add(lane + ':' + row);
   for(let row=-8;row<=length+5;row++) {
   for(let lane=-2;lane<=2;lane++) {
+    const jumpStarts=[24,80,136,200];
+    if(jumpStarts.some(start=>row>start&&row<=start+4)) continue;
+    const jumpApproach=jumpStarts.some(start=>row>=start-2&&row<=start+6);
     const section = Math.floor(Math.max(0,row-12)/16)%4;
-    const center = section===1?-1:section===3?1:0;
+    const center = jumpApproach?0:section===1?-1:section===3?1:0;
     const width = row<12||row>length-8||row%16<4?2:1;
     if(Math.abs(lane-center)>width) continue;
+    if(jumpStarts.includes(row)&&lane!==0) continue;
     if([30,90,150].includes(row)&&lane===0) {
       makeSpecialTile(lane,row,'move',0,1); reserve(lane,row); continue;
     }
@@ -518,12 +522,12 @@ function buildCourse() {
     tiles.add(lane+':'+row);
     mesh(box, trim, lane, -0.12, -row);
     mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], lane, 0.006, -row);
-    if(row>12&&row<length-8&&row%9===0&&lane!==0&&lane===((row*7)%5)-2 && !(row%27===0&&lane===0)) {
+    if(row>12&&row<length-8&&row%9===0&&lane!==0&&lane===((row*7)%5)-2 && !jumpApproach) {
       reserve(lane,row);
       const o = makeObstacle(lane, row);
       obstacles.push({mesh:o,lane,row,moving:false});
     }
-    if(row>10&&row%27===0&&lane===0) {
+    if(jumpStarts.includes(row)&&lane===0) {
       reserve(lane,row);
       jumps.add(lane+':'+row);
       jumpPads.push(mesh(new T.BoxGeometry(0.94, 0.06, 0.94), pulseMaterial, lane, 0.03, -row));
@@ -792,7 +796,7 @@ function frame(now:number) {
       }
     }
     const ground=tiles.has(lane+':'+row) || specialTiles.some(t=>t.kind==='fall'&&t.touched&&t.age<0&&Math.abs(t.lane-x)<.5&&distance>=t.row-.5&&distance<=t.row+.5+BALL_RADIUS) || specialTiles.some(t=>t.age>=0&&t.age<.13&&(t.kind==='move'||t.kind==='auto')&&Math.abs(t.root.position.x-x)<.55&&Math.abs(t.root.position.z+distance)<.55);
-    if(row!==prevRow&&jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02)vy=5.5;
+    if(row!==prevRow&&jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02)vy=15*5.15/(2*levels[selected].speed);
     prevRow=row;
     if(y > BALL_RADIUS||vy>0||!ground) {
       vy-=15*dt;
