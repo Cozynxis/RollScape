@@ -66,15 +66,23 @@ function makeSpecialTile(lane:number,row:number,kind:SpecialTile['kind'],dx=0,dz
   root.position.set(lane,0,-row);
   course.add(root);
   const falling=kind==='fall'||kind==='instant';
-  const frost=new T.MeshStandardMaterial({color:kind==='instant'?0xb8c6cc:0xc9e7ef,roughness:1,transparent:true,opacity:kind==='instant'?.48:.72,depthWrite:false});
-  part(root,box,falling?frost:kind==='auto'?pulseMaterial:pink,0,-0.12,0);
-  part(root,new T.BoxGeometry(.83,.035,.83),falling?frost:mats[0],0,.006,0);
   if(falling) {
-    const dust=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.32,depthWrite:false});
-    for(let i=0;i<36;i++) {
-      const px=((i*37)%97/97-.5)*.76, pz=((i*61)%89/89-.5)*.76;
-      part(root,new T.CircleGeometry(.008+(i%4)*.004,5),dust,px,.027,pz).rotation.x=-Math.PI/2;
-    }
+    const instant=kind==='instant';
+    const stripeCanvas=document.createElement('canvas');
+    stripeCanvas.width=stripeCanvas.height=128;
+    const ctx=stripeCanvas.getContext('2d')!;
+    ctx.fillStyle=instant?'#73d6b3':'#f6b345'; ctx.fillRect(0,0,128,128);
+    ctx.strokeStyle=instant?'#286b69':'#54322d'; ctx.lineWidth=7;
+    for(let i=-128;i<256;i+=16){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i+128,128);ctx.stroke();}
+    ctx.clearRect(15,15,98,98);
+    const texture=new T.CanvasTexture(stripeCanvas); texture.colorSpace=T.SRGBColorSpace;
+    const surface=new T.MeshStandardMaterial({color:instant?0x447caa:0x302438,roughness:.95,transparent:instant,opacity:instant?.48:1,depthWrite:!instant});
+    part(root,new T.BoxGeometry(.78,.09,.78),surface,0,-.025,0);
+    const border=part(root,new T.PlaneGeometry(.98,.98),new T.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.1,depthWrite:false}),0,.025,0);
+    border.rotation.x=-Math.PI/2;
+  } else {
+    part(root,box,kind==='auto'?pulseMaterial:pink,0,-.12,0);
+    part(root,new T.BoxGeometry(.83,.035,.83),mats[0],0,.006,0);
   }
   const arrow = new T.Shape();
   arrow.moveTo(-.22,-.15); arrow.lineTo(0,.23); arrow.lineTo(.22,-.15); arrow.closePath();
@@ -615,6 +623,7 @@ function start() {
   gems.forEach(gem => { gem.visible = true; });
   ball.rotation.set(0,0,0);
   ball.visible=true;
+  for(const tile of specialTiles) { tile.age=-1; tile.touched=false; tile.root.visible=true; tile.root.position.set(tile.lane,0,-tile.row); tile.root.rotation.set(0,0,0); tiles.add(tile.lane+':'+tile.row); }
   for(const f of fragments) { scene.remove(f); f.geometry.dispose(); }
   fragments.length=0;
   state='ready';
@@ -730,7 +739,7 @@ function frame(now:number) {
       const on = Math.abs(x-tile.lane)<.5 && Math.abs(distance-tile.row)<.5 && y<=BALL_RADIUS+.05;
       if(tile.age<0) {
         if(on && (tile.kind==='move'||tile.kind==='instant')) activateTile(tile);
-        if(tile.kind==='fall') { if(on) tile.touched=true; else if(tile.touched) activateTile(tile); }
+        if(tile.kind==='fall') { if(on) tile.touched=true; else if(tile.touched && distance > tile.row+.58) activateTile(tile); }
       }
       if(tile.age>=0) {
         tile.age+=dt;
@@ -738,9 +747,9 @@ function frame(now:number) {
         if(tile.kind==='move'||tile.kind==='auto') {
           tile.root.position.set(tile.lane+tile.dx*p,0,-tile.row-tile.dz*p);
         } else {
-          tile.root.position.y=-8*tile.age*tile.age;
-          tile.root.rotation.x=tile.age*.7;
-          if(tile.age>1) tile.root.visible=false;
+          tile.root.position.y=-3.8*tile.age*tile.age;
+          tile.root.rotation.x=tile.age*.48;
+          if(tile.age>1.5) tile.root.visible=false;
         }
       }
     }
