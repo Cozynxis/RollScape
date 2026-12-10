@@ -19,12 +19,14 @@ interface TreeModel {
   elements: ModelElement[];
 }
 
-const texture = new T.TextureLoader().load(miniData.texture);
+let requestedColors = ['#754C35','#287E70','#328E7E','#59B5A2'];
+const texture = new T.TextureLoader().load(miniData.texture, () => setTreeTheme(requestedColors));
 texture.colorSpace = T.SRGBColorSpace;
 texture.magFilter = T.NearestFilter;
 texture.minFilter = T.NearestFilter;
 texture.generateMipmaps = false;
 export function setTreeTheme(colors: string[]) {
+  requestedColors = [...colors];
   const image = texture.image as HTMLImageElement | undefined;
   if (!image || !image.complete) return;
   const canvas = document.createElement('canvas');
