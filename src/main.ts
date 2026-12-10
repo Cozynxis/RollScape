@@ -362,6 +362,9 @@ function buildCourse() {
   const level = levels[selected];
   applyTheme(selected % 3);
   length = level.length;
+  const occupied = new Set<string>();
+  const free = (lane: number, row: number) => tiles.has(lane + ':' + row) && !occupied.has(lane + ':' + row);
+  const reserve = (lane: number, row: number) => occupied.add(lane + ':' + row);
   for(let row=-8;row<=length+5;row++) {
   for(let lane=-2;lane<=2;lane++) {
     const pattern = row % 48;
@@ -377,11 +380,13 @@ function buildCourse() {
     tiles.add(lane+':'+row);
     mesh(box, trim, lane, -0.12, -row);
     mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], lane, 0.006, -row);
-    if(row>12&&row<length-8&&row%9===0&&lane===((row*7)%5)-2) {
+    if(row>12&&row<length-8&&row%9===0&&lane===((row*7)%5)-2 && !(row%27===0&&lane===0)) {
+      reserve(lane,row);
       const o = makeObstacle(lane, row);
       obstacles.push({mesh:o,lane,row,moving:false});
     }
     if(row>10&&row%27===0&&lane===0) {
+      reserve(lane,row);
       jumps.add(lane+':'+row);
       jumpPads.push(mesh(new T.BoxGeometry(0.94, 0.06, 0.94), pulseMaterial, lane, 0.03, -row));
       const arrow = new T.Shape();
@@ -394,19 +399,29 @@ function buildCourse() {
 for (let row = 20; row < length - 8; row += 32) {
   const lane = row % 64 === 20 ? -1 : 1;
   if (row % 64 === 52) {
-    if (tiles.has(lane + ':' + row)) makeRotatingLaser(lane, row);
+    if (free(lane,row)) { makeRotatingLaser(lane,row); reserve(lane,row); }
   } else {
-    if (tiles.has('-1:' + row)) makeHammer(-1, row);
+    if (free(-1,row)) { makeHammer(-1,row); reserve(-1,row); }
   }
 }
 for (let row = 8; row < length; row += 13) {
-  if (tiles.has('1:' + row)) gems.push(mesh(new T.OctahedronGeometry(0.23), gemMaterial, 1, 0.55, -row));
+  const lane = [1, 0, -1, 2, -2].find(lane =>
+    free(lane,row) && free(lane,row-1) && free(lane,row+1) &&
+    !hammers.some(h => Math.abs(h.row-row)<=2) &&
+    !lasers.some(l => Math.abs(l.row-row)<=1 && Math.abs(l.lane-lane)<=1) &&
+    !obstacles.some(o => Math.abs(o.row-row)<=1 && o.lane===lane));
+  if (lane !== undefined) {
+    reserve(lane,row);
+    gems.push(mesh(new T.OctahedronGeometry(0.23), gemMaterial, lane, 0.55, -row));
+  }
 }
 
 
   for (const [row, theme] of [[72, 1], [144, 2], [204, 0]]) {
     const cannon = makeThemeCannon(course);
-    cannon.root.position.set(-3.3, 0, -row);
+    cannon.root.position.set(-3.1, 0.024, -row);
+    mesh(box, trim, -3.1, -0.12, -row);
+    mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], -3.1, 0.006, -row);
     themeCannons.push({ row, theme, animate: cannon.animate, fired: false });
   }
   // Low-poly mountain scenery alongside the forest track.
@@ -587,7 +602,7 @@ function frame(now:number) {
     x = target;
     distance += levels[selected].speed * dt;
     for (const cannon of themeCannons) {
-      const elapsed = (distance - cannon.row) / levels[selected].speed + 1.82;
+      const elapsed = (distance - cannon.row) / levels[selected].speed + 2.65;
       if (elapsed < 0 || elapsed >= 4.5) { cannon.animate(0); continue; }
       if (cannon.animate(elapsed) && !cannon.fired) {
         cannon.fired = true;
