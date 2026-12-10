@@ -40,6 +40,7 @@ const levels = [
   { name: 'Theme Test', length: 240, speed: 6, sky: 0x09bde5, colors: [0x408ee1,0x408ee1,0x408ee1], stars: 2 }
 ];
 const course = new T.Group();
+const chunks = new Map<number, T.Group>();
 scene.add(course);
 const tiles=new Set<string>();
 interface Obstacle {
@@ -266,6 +267,7 @@ function buildCourse() {
       if (item instanceof T.Mesh && item.geometry !== box) item.geometry.dispose();
     });
   }
+  chunks.clear();
   tiles.clear();
   jumps.clear();
   obstacles.length = 0;
@@ -322,14 +324,21 @@ for(let i=0;i<60;i++) {
   const h=4+(i*13%9);
   mesh(new T.ConeGeometry(2+i%4,h,4),rockMat,side*(7+i%5),-5,-i*4);
 }
+  for (const child of [...course.children]) {
+    const index = Math.floor(-child.position.z / 8);
+    let chunk = chunks.get(index);
+    if (!chunk) { chunk = new T.Group(); chunks.set(index, chunk); course.add(chunk); }
+    chunk.add(child);
+  }
 }
+  // Group static and animated objects by their original track position.
 buildCourse();
 const ball=mesh(new T.SphereGeometry(BALL_RADIUS, 48, 32),new T.MeshStandardMaterial( {
   color: 0xe51624, roughness: 0.32
 }), 0, BALL_RADIUS, 0);
 
 scene.add(ball);
-let state:'menu'|'playing'|'paused'|'ended'='menu',x=0,target=0,distance=0,y=BALL_RADIUS,vy=0,last=0,drag=false,px=0,prevRow=-1;
+let state:'menu'|'ready'|'playing'|'paused'|'ended'='menu',x=0,target=0,distance=0,y=BALL_RADIUS,vy=0,last=0,drag=false,px=0,prevRow=-1;
 const keys=new Set<string>();
 let best=0;
 try {
@@ -356,6 +365,30 @@ function selectLevel(index: number) {
 }
 document.querySelector<HTMLButtonElement>('#prev')!.onclick = () => selectLevel(selected - 1);
 document.querySelector<HTMLButtonElement>('#next')!.onclick = () => selectLevel(selected + 1);
+let transitioning = false;
+const fade = document.querySelector<HTMLElement>('#level-fade')!;
+const ready = document.querySelector<HTMLElement>('#ready-overlay')!;
+const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+async function enterLevel(index: number) {
+  if (transitioning) return;
+  transitioning = true;
+  fade.classList.add('black');
+  await wait(320);
+  selectLevel(index);
+  start();
+  await wait(60);
+  fade.classList.remove('black');
+  await wait(320);
+  transitioning = false;
+}
+function beginRun() {
+  if (state !== 'ready' || transitioning) return;
+  state = 'playing';
+  ready.hidden = true;
+  document.body.classList.remove('ready');
+  document.body.classList.add('playing');
+}
+ready.onclick = beginRun;
 function start() {
   switchPage('home');
   applyTheme(selected % 3);
@@ -365,10 +398,16 @@ function start() {
   prevRow=-1;
   gems.forEach(gem => { gem.visible = true; });
   ball.rotation.set(0,0,0);
-  state='playing';
+  state='ready';
   menu.hidden=true;
   menu.classList.remove('run-summary');
-  document.body.classList.add('playing');
+  document.body.classList.remove('playing');
+  document.body.classList.add('ready');
+  ready.hidden = false;
+  progress.textContent = '0%';
+  for (const chunk of chunks.values()) chunk.visible = true;
+  for (const hammer of hammers) hammer.pivot.rotation.z = hammerSwing(0, hammer.row);
+  for (const laser of lasers) laser.beam.rotation.z = laserSwing(0, laser.row);
 }
 function end(win:boolean) {
   state='ended';
@@ -402,11 +441,11 @@ function pause() {
 }
 play.onclick=()=> {
   if(state==='paused')pause();
-  else start();
+  else void enterLevel(selected);
 };
 document.querySelector<HTMLButtonElement>('#pause')!.onclick=pause;
 addEventListener('keydown',e=> {
-  keys.add(e.key.toLowerCase());if(e.key==='Escape')pause();if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
+  keys.add(e.key.toLowerCase());if(e.code==='Space' && !e.repeat) beginRun();if(e.key==='Escape') { if (state === 'ready' && !transitioning) { ready.hidden = true; document.body.classList.remove('ready'); state = 'menu'; menu.hidden = false; switchPage('levels'); } else pause(); }if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
 });
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 addEventListener('blur',()=> {
@@ -464,12 +503,14 @@ function frame(now:number) {
     ball.rotation.x -= levels[selected].speed * dt / BALL_RADIUS;
     ball.rotation.z -= (x - oldX) / BALL_RADIUS;
     for (const gem of gems) {
+      if (Math.abs(gem.position.z + distance) > 100 || gem.position.z + distance > 14) continue;
       gem.rotation.y += dt * 3.5;
       gem.rotation.z = Math.sin(distance * 0.9 + gem.position.z) * 0.18;
       gem.position.y = 0.55 + Math.sin(distance * 1.4 + gem.position.z) * 0.12;
       if (gem.visible && Math.abs(gem.position.z + distance) < 0.6 && Math.abs(gem.position.x - x) < 0.55) gem.visible = false;
     }
     for (const laser of lasers) {
+      if (laser.row < distance - 14 || laser.row > distance + 100) continue;
       const angle = laserSwing(distance / levels[selected].speed, laser.row);
       laser.beam.rotation.z = angle;
       const dx = x - laser.lane;
@@ -483,6 +524,7 @@ function frame(now:number) {
     }
     for (const hammer of hammers) {
       if (state !== 'playing') break;
+      if (hammer.row < distance - 14 || hammer.row > distance + 100) continue;
       const angle = hammerSwing(distance / levels[selected].speed, hammer.row);
       hammer.pivot.rotation.z = angle;
       const headX = hammer.lane + Math.cos(angle) * 1.18;
@@ -490,6 +532,7 @@ function frame(now:number) {
       if (Math.abs(hammer.row - distance) < 0.65 && Math.abs(headX - x) < 0.65 && Math.abs(headY - y) < 0.75) { end(false); break; }
     }
     for(const o of obstacles) {
+      if (o.row < distance - 14 || o.row > distance + 100) continue;
       if (o.moving) {
         o.mesh.position.x = o.lane + Math.sin(distance * 0.7 + o.row) * 0.65;
         o.mesh.rotation.y = Math.sin(distance * 0.7 + o.row) * 0.12;
@@ -507,11 +550,15 @@ function frame(now:number) {
   }
   const animationTime = state === 'menu' ? now / 1000 : distance / levels[selected].speed;
   for (const pad of jumpPads) {
+    if (pad.position.z + distance > 14 || pad.position.z + distance < -100) continue;
     pad.position.y = 0.035 + Math.sin(animationTime * 5 + pad.position.z) * 0.012;
   }
   pulseMaterial.emissiveIntensity = 0.35 + Math.sin(animationTime * 5) * 0.2;
   pink.emissiveIntensity = activeTheme === 2 ? 0.65 : 0.12;
   trim.emissiveIntensity = activeTheme === 2 ? 0.85 + Math.sin(animationTime * 3) * 0.15 : 0;
+  for (const [index, chunk] of chunks) {
+    chunk.visible = (index + 1) * 8 >= distance - 14 && index * 8 <= distance + 100;
+  }
   ball.position.set(x, y, -distance);
   camera.position.set(0, 4.65, -distance + 4.5);
   camera.lookAt(0, 0, -distance - 3.8);
@@ -621,7 +668,7 @@ function renderLevels() {
     const color = '#' + level.colors[0].toString(16).padStart(6,'0');
     const sky = '#' + level.sky.toString(16).padStart(6,'0');
     card.innerHTML = '<div class="level-art" style="--sky:'+sky+';--tile:'+color+'"><i></i><b></b></div><div class="level-info"><strong>'+level.name+'</strong><span class="rating">'+ '★'.repeat(level.stars) + '☆'.repeat(3-level.stars)+'</span><span class="percent">'+saved+'%</span><small>'+String(index+1).padStart(2,'0')+' / '+String(levels.length).padStart(2,'0')+'</small></div>';
-    card.onclick = () => { selectLevel(index); start(); };
+    card.onclick = () => { void enterLevel(index); };
     list.append(card);
   });
 }
