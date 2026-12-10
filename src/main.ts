@@ -54,6 +54,11 @@ function activateTile(tile: SpecialTile) {
   if (tile.age >= 0) return;
   tile.age = 0;
   tiles.delete(tile.lane+':'+tile.row);
+  if(tile.kind==='instant') {
+    for(const neighbor of specialTiles) {
+      if(neighbor.kind==='instant' && neighbor.age<0 && Math.abs(neighbor.lane-tile.lane)+Math.abs(neighbor.row-tile.row)===1) activateTile(neighbor);
+    }
+  }
   if (tile.kind === 'move' || tile.kind === 'auto') {
     const nextLane = tile.lane + tile.dx, nextRow = tile.row + tile.dz;
     const next = specialTiles.find(t => t.kind === 'auto' && t.age < 0 && t.lane === nextLane && t.row === nextRow);
@@ -484,7 +489,7 @@ function buildCourse() {
     if([48,112,176].includes(row)&&lane===0) {
       makeSpecialTile(lane,row,'fall'); reserve(lane,row); continue;
     }
-    if([65,129,193].includes(row)&&lane===1) {
+    if([65,129,193].some(start=>row>=start&&row<=start+2)&&lane!==0&&lane!==center) {
       makeSpecialTile(lane,row,'instant'); reserve(lane,row); continue;
     }
     tiles.add(lane+':'+row);
@@ -746,7 +751,7 @@ function frame(now:number) {
       const on = Math.abs(x-tile.lane)<.5 && Math.abs(distance-tile.row)<.5 && y<=BALL_RADIUS+.05;
       if(tile.age<0) {
         if(on && (tile.kind==='move'||tile.kind==='instant')) activateTile(tile);
-        if(tile.kind==='fall') { if(on) tile.touched=true; else if(tile.touched && distance > tile.row+.58) activateTile(tile); }
+        if(tile.kind==='fall') { if(on) tile.touched=true; else if(tile.touched && distance > tile.row+.5+BALL_RADIUS) activateTile(tile); }
       }
       if(tile.age>=0) {
         tile.age+=dt;
@@ -760,7 +765,7 @@ function frame(now:number) {
         }
       }
     }
-    const ground=tiles.has(lane+':'+row) || specialTiles.some(t=>t.age>=0&&t.age<.13&&(t.kind==='move'||t.kind==='auto')&&Math.abs(t.root.position.x-x)<.55&&Math.abs(t.root.position.z+distance)<.55);
+    const ground=tiles.has(lane+':'+row) || specialTiles.some(t=>t.kind==='fall'&&t.touched&&t.age<0&&Math.abs(t.lane-x)<.5&&distance>=t.row-.5&&distance<=t.row+.5+BALL_RADIUS) || specialTiles.some(t=>t.age>=0&&t.age<.13&&(t.kind==='move'||t.kind==='auto')&&Math.abs(t.root.position.x-x)<.55&&Math.abs(t.root.position.z+distance)<.55);
     if(row!==prevRow&&jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02)vy=5.5;
     prevRow=row;
     if(y > BALL_RADIUS||vy>0||!ground) {
