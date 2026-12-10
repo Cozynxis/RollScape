@@ -6,25 +6,29 @@
     <title>RollScape</title>
   </head>
   <body>
-    <canvas id="game">
-    </canvas>
+    <canvas id="game"></canvas>
     <div id="hud">
-      <span>ROLLSCAPE</span>
       <span id="progress">0%</span>
-      <button id="pause">Pause</button>
+      <button id="pause" aria-label="Pause">Ⅱ</button>
     </div>
     <div id="menu">
-      <section>
-        <small>ALPHA 0.1.0</small>
-        <h1>RollScape</h1>
-        <p id="message">01 — Emerald Peaks</p>
-        <button id="play">Play level</button>
-        <p class="hint">Drag to steer · Arrow keys / A & D</p>
-        <p id="record">
-        </p>
+      <header>
+        <h1>ROLL<span>SCAPE</span></h1>
+        <small>CLASSIC EDITION · ALPHA</small>
+      </header>
+      <section class="selector">
+        <button id="prev" class="arrow" aria-label="Previous level">‹</button>
+        <div class="level-card">
+          <div id="level-number">01 / 03</div>
+          <div id="stars">★☆☆</div>
+          <h2 id="message">Emerald Peaks</h2>
+          <p id="record">Best: 0%</p>
+          <button id="play">Play</button>
+        </div>
+        <button id="next" class="arrow" aria-label="Next level">›</button>
       </section>
+      <footer>Move your mouse to steer · No clicking required</footer>
     </div>
-    <script type="module" src="/src/main.ts">
-    </script>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
