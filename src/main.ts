@@ -375,8 +375,8 @@ function makeStar(parent:T.Group) {
   part(root,box,trim,0,-.12,0);
   part(root,new T.BoxGeometry(.94,.035,.94),mats[0],0,.006,0);
   const star=new T.Group(); root.add(star);
-  const gray=new T.MeshStandardMaterial({color:0x929a99,roughness:.72});
-  const edgeMat=new T.LineBasicMaterial({color:0x22aeb4});
+  const gray=new T.MeshStandardMaterial({color:0xaeb9bb,roughness:.42,metalness:.18});
+  const edgeMat=new T.LineBasicMaterial({color:0x48d4d6});
   const geometry=new T.TetrahedronGeometry(.39);
   const first=new T.Mesh(geometry,gray);
   const second=new T.Mesh(geometry.clone(),gray);
@@ -401,7 +401,7 @@ function makeStar(parent:T.Group) {
     const spread=open*(1-close);
     star.position.y=.23+lift*(1-close)*.72;
     const upright=new T.Quaternion().setFromUnitVectors(new T.Vector3(-1,-1,1).normalize(),new T.Vector3(0,-1,0));
-    const yaw=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),lift*(1-close)*1.25);
+    const yaw=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),0.65);
     star.quaternion.copy(yaw).multiply(upright);
     second.visible=spread>.001;
     second.scale.setScalar(Math.max(.001,spread));
@@ -424,7 +424,7 @@ function makeStar(parent:T.Group) {
       }
     }
     shadowTexture.needsUpdate=true;
-    shadowMat.opacity=.48-lift*(1-close)*.10;
+    shadowMat.opacity=.53-lift*(1-close)*.10;
   };
   animate(0); return {root,animate};
 }
