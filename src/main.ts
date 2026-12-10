@@ -81,7 +81,7 @@ function makeSpecialTile(lane:number,row:number,kind:SpecialTile['kind'],dx=0,dz
   const mark = part(root,new T.ShapeGeometry(arrow),kind==='auto'?pulseMaterial:dark,0,.03,0);
   mark.rotation.x=-Math.PI/2;
   mark.rotation.z=dx===1?-Math.PI/2:dx===-1?Math.PI/2:0;
-  if(falling) { mark.rotation.z=Math.PI; mark.scale.setScalar(.65); if(kind==='instant') { const second=part(root,new T.ShapeGeometry(arrow),dark,0,.032,.24); second.rotation.copy(mark.rotation); second.scale.copy(mark.scale); mark.position.z=-.12; } }
+  if(falling) mark.visible=false;
   specialTiles.push({root,lane,row,kind,dx,dz,age:-1,touched:false});
   tiles.add(lane+':'+row);
 }
@@ -421,6 +421,7 @@ function buildCourse() {
     const specialRow = [30,31,60,61,90,120,150,180].includes(row);
     if ([30,31,90,91,150,151].includes(row) && lane !== 0) continue;
     if ([91,151,32].includes(row)) continue;
+    if ([29,89,149].includes(row) && lane !== 0) continue;
     if (specialRow && lane === 0) {
       if(row===30||row===90||row===150) makeSpecialTile(lane,row,'move',0,1);
       else if(row===31) makeSpecialTile(lane,row,'auto',0,1);
@@ -474,7 +475,7 @@ for (let row = 8; row < length; row += 13) {
     const edge = [-2, -1, 0, 1, 2].find(lane => tiles.has(lane + ':' + row)) ?? -2;
     const platform = edge - 1;
     cannon.root.position.set(platform, 0.024, -row);
-    cannon.root.rotation.y = Math.PI;
+    cannon.root.rotation.y = 0;
     for (let offset = -1; offset <= 1; offset++) {
       mesh(box, trim, platform, -0.12, -(row + offset));
       mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], platform, 0.006, -(row + offset));
@@ -671,7 +672,7 @@ function frame(now:number) {
     const dx=(Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')))*5*dt;
     target=T.MathUtils.clamp(target+dx,-2.15,2.15);
     const oldX=x;
-    x = target;
+    x = T.MathUtils.lerp(x, target, 1-Math.exp(-dt*30));
     distance += levels[selected].speed * dt;
     for (const cannon of themeCannons) {
       const elapsed = (distance - cannon.row) / levels[selected].speed + 2.65;
@@ -691,7 +692,7 @@ function frame(now:number) {
       }
       if(tile.age>=0) {
         tile.age+=dt;
-        const p=T.MathUtils.smoothstep(tile.age,0,.16);
+        const p=T.MathUtils.smoothstep(tile.age,0,.13);
         if(tile.kind==='move'||tile.kind==='auto') {
           tile.root.position.set(tile.lane+tile.dx*p,0,-tile.row-tile.dz*p);
         } else {
@@ -701,7 +702,7 @@ function frame(now:number) {
         }
       }
     }
-    const ground=tiles.has(lane+':'+row) || specialTiles.some(t=>t.age>=0&&t.age<.16&&(t.kind==='move'||t.kind==='auto')&&Math.abs(t.root.position.x-x)<.55&&Math.abs(t.root.position.z+distance)<.55);
+    const ground=tiles.has(lane+':'+row) || specialTiles.some(t=>t.age>=0&&t.age<.13&&(t.kind==='move'||t.kind==='auto')&&Math.abs(t.root.position.x-x)<.55&&Math.abs(t.root.position.z+distance)<.55);
     if(row!==prevRow&&jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02)vy=5.5;
     prevRow=row;
     if(y > BALL_RADIUS||vy>0||!ground) {
@@ -719,7 +720,7 @@ function frame(now:number) {
       gem.rotation.y += dt * 3.5;
       gem.rotation.z = Math.sin(distance * 0.9 + gem.position.z) * 0.18;
       gem.position.y = 0.55 + Math.sin(distance * 1.4 + gem.position.z) * 0.12;
-      if (gem.visible && Math.abs(gem.position.z + distance) < 0.6 && Math.abs(gem.position.x - x) < 0.55) gem.visible = false;
+      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65) gem.visible = false;
     }
     for (const laser of lasers) {
       if (laser.row < distance - 14 || laser.row > distance + 100) continue;
