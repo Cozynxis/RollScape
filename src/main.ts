@@ -375,11 +375,11 @@ function makeStar(parent:T.Group) {
   part(root,box,trim,0,-.12,0);
   part(root,new T.BoxGeometry(.94,.035,.94),mats[0],0,.006,0);
   const star=new T.Group(); root.add(star);
-  const gray=new T.MeshStandardMaterial({color:0xb8c5c8,roughness:.38,metalness:.12,flatShading:true});
+  const starSurface=new T.MeshStandardMaterial({color:0xb8c5c8,roughness:.38,metalness:.12,flatShading:true});
   const edgeMat=new T.MeshStandardMaterial({color:0x45d9dc,emissive:0x178b91,emissiveIntensity:.42,roughness:.45});
   const geometry=new T.TetrahedronGeometry(.39);
-  const first=new T.Mesh(geometry,gray);
-  const second=new T.Mesh(geometry.clone(),gray);
+  const first=new T.Mesh(geometry,starSurface);
+  const second=new T.Mesh(geometry.clone(),starSurface);
   // A quarter turn about the vertical axis exchanges the two complementary tetrahedra.
   second.rotation.y=Math.PI/2;
   for(const item of [first,second]){
@@ -405,6 +405,10 @@ function makeStar(parent:T.Group) {
   const shadow=part(root,new T.PlaneGeometry(.94,.94),shadowMat,0,.027,0);
   shadow.rotation.x=-Math.PI/2;
   const animate=(time:number)=>{
+    const palette=themes[activeTheme];
+    starSurface.color.setHex(palette.top).lerp(new T.Color(palette.accent),.42);
+    edgeMat.color.setHex(palette.accent);
+    edgeMat.emissive.setHex(palette.accent);
     const t=((time%2.25)+2.25)%2.25;
     const lift=T.MathUtils.smoothstep(t,0,.68);
     const open=T.MathUtils.smoothstep(t,.68,1.22);
