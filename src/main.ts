@@ -173,7 +173,7 @@ function makePalm(parent:T.Group) {
   }
   const leaves:T.Group[]=[];
   for(let i=0;i<6;i++){
-    const pivot=new T.Group();crown.add(pivot);pivot.rotation.y=i*Math.PI/3;
+    const pivot=new T.Group();crown.add(pivot);pivot.rotation.y=i*Math.PI/3;pivot.rotation.order='YXZ';
     const points=[new T.Vector3(0,0,0),new T.Vector3(-.12,0,.26),new T.Vector3(-.15,-.04,.67),new T.Vector3(0,-.12,.91),new T.Vector3(.15,-.04,.67),new T.Vector3(.12,0,.26),new T.Vector3(0,.085,.45)];
     const verts:number[]=[];
     for(let j=0;j<6;j++){for(const k of [j,(j+1)%6,6])verts.push(...points[k].toArray());}
@@ -182,17 +182,16 @@ function makePalm(parent:T.Group) {
     const blade=new T.Mesh(g,[leaf,shade]);pivot.add(blade);blade.castShadow=true;leaves.push(pivot);
   }
   const animate=(t:number)=>{
-    const grow=T.MathUtils.smoothstep(t,.28,.66);
-    const open=T.MathUtils.smoothstep(t,.37,.76);
-    trunk.scale.y=.035+.965*grow;
-    crown.position.y=1.24*trunk.scale.y;
+    const open=T.MathUtils.smoothstep(t,.15,.65);
+    trunk.scale.set(1,1,1);
+    crown.position.set(0,1.24,0);
     bark.color.setHex(activeTheme===4?0xb58238:themes[activeTheme].wood);
     leaf.color.setHex(activeTheme===4?0x19944d:themes[activeTheme].green);
     shade.color.copy(leaf.color).multiplyScalar(.78);
     leaves.forEach((l,i)=>{
-      l.rotation.x=-Math.PI*.49*(1-open)+(.12+(i%3)*.10)*open;
-      l.scale.set(.68+.32*open,1,.78+.22*open);
-      l.position.set(Math.sin(i*Math.PI/3)*.065*(1-open),0,Math.cos(i*Math.PI/3)*.065*(1-open));
+      l.rotation.x=T.MathUtils.lerp(-Math.PI*.46,.25+(i%3)*.09,open);
+      l.scale.set(1,1,1);
+      l.position.set(Math.sin(i*Math.PI/3)*.045,0,Math.cos(i*Math.PI/3)*.045);
     });
   };
   animate(0);return {root,animate};
