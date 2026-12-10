@@ -161,31 +161,39 @@ function addClassicCube(group: T.Group) {
 }
 const palms:{row:number;animate:(t:number)=>void}[]=[];
 function makePalm(parent:T.Group) {
-  const root=new T.Group(); parent.add(root);
-  const trunk=new T.Group(), crown=new T.Group();root.add(trunk,crown);
-  const bark=new T.MeshStandardMaterial({roughness:.92,flatShading:true});
-  const leaf=new T.MeshStandardMaterial({roughness:.86,flatShading:true,side:T.DoubleSide});
-  const ridge=new T.MeshStandardMaterial({roughness:.86,flatShading:true,side:T.DoubleSide});
-  for(let i=0;i<7;i++){
-    const bottom=.19-i*.008,top=bottom-.018;
-    part(trunk,new T.CylinderGeometry(top,bottom,.15,6),bark,0,i*.145+.075,0);
+  const root=new T.Group();parent.add(root);
+  const trunk=new T.Group(),crown=new T.Group();root.add(trunk,crown);
+  const bark=new T.MeshStandardMaterial({roughness:1,flatShading:true});
+  const leaf=new T.MeshStandardMaterial({roughness:1,flatShading:true,side:T.DoubleSide});
+  const shade=leaf.clone();
+  for(let i=0;i<8;i++){
+    const bottom=.23*Math.pow(1-i/9,1.7)+.035;
+    const top=.23*Math.pow(1-(i+1)/9,1.7)+.035;
+    part(trunk,new T.CylinderGeometry(top,bottom,.16,6),bark,0,i*.155+.08,0);
   }
   const leaves:T.Group[]=[];
   for(let i=0;i<6;i++){
     const pivot=new T.Group();crown.add(pivot);pivot.rotation.y=i*Math.PI/3;
-    const g=new T.BufferGeometry();
-    g.setAttribute('position',new T.Float32BufferAttribute([0,0,0,.17,.04,.32,0,.13,.34,0,0,0,0,.13,.34,-.17,.04,.32,.17,.04,.32,.13,-.04,.62,0,.13,.34,.13,-.04,.62,0,-.22,.84,0,.13,.34,0,.13,.34,0,-.22,.84,-.13,-.04,.62,0,.13,.34,-.13,-.04,.62,-.17,.04,.32],3));
-    g.computeVertexNormals();
-    for(let j=0;j<6;j++)g.addGroup(j*3,3,j%2);
-    const blade=new T.Mesh(g,[leaf,ridge]);pivot.add(blade);blade.castShadow=true;leaves.push(pivot);
+    const points=[new T.Vector3(0,0,0),new T.Vector3(-.12,0,.26),new T.Vector3(-.15,-.04,.67),new T.Vector3(0,-.12,.91),new T.Vector3(.15,-.04,.67),new T.Vector3(.12,0,.26),new T.Vector3(0,.085,.45)];
+    const verts:number[]=[];
+    for(let j=0;j<6;j++){for(const k of [j,(j+1)%6,6])verts.push(...points[k].toArray());}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.computeVertexNormals();
+    for(let j=0;j<6;j++)g.addGroup(j*3,3,j<3?0:1);
+    const blade=new T.Mesh(g,[leaf,shade]);pivot.add(blade);blade.castShadow=true;leaves.push(pivot);
   }
   const animate=(t:number)=>{
-    const p=T.MathUtils.smoothstep(t,0,.30),open=T.MathUtils.smoothstep(t,.25,.65);
-    trunk.scale.y=.12+.88*p;crown.position.y=1.02*trunk.scale.y;
-    bark.color.setHex(themes[activeTheme].wood);
-    leaf.color.setHex(themes[activeTheme].green);
-    ridge.color.copy(leaf.color).multiplyScalar(.78);
-    leaves.forEach(l=>{l.scale.setScalar(.22+.78*p);l.rotation.x=-Math.PI*.46*(1-open);});
+    const grow=T.MathUtils.smoothstep(t,.28,.66);
+    const open=T.MathUtils.smoothstep(t,.37,.76);
+    trunk.scale.y=.035+.965*grow;
+    crown.position.y=1.24*trunk.scale.y;
+    bark.color.setHex(activeTheme===4?0xb58238:themes[activeTheme].wood);
+    leaf.color.setHex(activeTheme===4?0x19944d:themes[activeTheme].green);
+    shade.color.copy(leaf.color).multiplyScalar(.78);
+    leaves.forEach((l,i)=>{
+      l.rotation.x=-Math.PI*.49*(1-open)+(.12+(i%3)*.10)*open;
+      l.scale.set(.68+.32*open,1,.78+.22*open);
+      l.position.set(Math.sin(i*Math.PI/3)*.065*(1-open),0,Math.cos(i*Math.PI/3)*.065*(1-open));
+    });
   };
   animate(0);return {root,animate};
 }
