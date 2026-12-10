@@ -42,7 +42,8 @@ let selected = 0;
 const levels = [
   { name: 'Emerald Peaks', length: 220, speed: 6, sky: 0x09bde5, colors: [0x408ee1, 0x519ce9, 0x408ee1], stars: 1 },
   { name: 'Sunset Valley', length: 240, speed: 7, sky: 0xf6b78a, colors: [0xd9a35d, 0xe8b776, 0xd9a35d], stars: 2 },
-  { name: 'Neon Circuit', length: 260, speed: 8, sky: 0x15151e, colors: [0x17192b, 0x202136, 0x17192b], stars: 3 }
+  { name: 'Neon Circuit', length: 260, speed: 8, sky: 0x15151e, colors: [0x17192b, 0x202136, 0x17192b], stars: 3 },
+  { name: 'Theme Test', length: 240, speed: 6, sky: 0x09bde5, colors: [0x408ee1,0x408ee1,0x408ee1], stars: 2 }
 ];
 const course = new T.Group();
 scene.add(course);
@@ -58,7 +59,6 @@ const obstacles: Obstacle[] = [];
 const jumps = new Set<string>();
 const gems: T.Mesh[] = [];
 const jumpPads: T.Mesh[] = [];
-const animatedCrowns: { crown: T.Group; row: number }[] = [];
 const pulseMaterial = new T.MeshStandardMaterial({ color: 0xffdd39, emissive: 0xffa500, emissiveIntensity: 0.3 });
 const lasers: { beam: T.Group; row: number; lane: number }[] = [];
 const lasersMaterial = new T.MeshBasicMaterial({ color: 0x7dffff });
@@ -97,16 +97,15 @@ function makeObstacle(lane: number, row: number) {
   const group = new T.Group();
   group.position.set(lane, 0, -row);
   course.add(group);
-  if (selected === 2 || (selected === 1 && row % 18 !== 0)) {
+  if (selected === 2 || ((selected === 1 || selected === 3) && row % 36 === 9)) {
     part(group, beveledBlock(0.86, 0.08, 0.10), pink, 0, 0, 0);
     part(group, beveledBlock(0.80, 0.54, 0.10), dark, 0, 0.08, 0);
     part(group, beveledBlock(0.86, 0.08, 0.10), cubeTop, 0, 0.62, 0);
     part(group, beveledBlock(0.60, 0.025, 0.07), pink, 0, 0.70, 0);
     part(group, beveledBlock(0.48, 0.025, 0.06), cubeTop, 0, 0.725, 0);
   } else {
-    const { tree, crown } = row % 27 === 0 ? createLargeTree() : row % 18 === 0 ? createMediumTree() : createMiniTree();
+    const { tree } = row % 27 === 0 ? createLargeTree() : row % 18 === 0 ? createMediumTree() : createMiniTree();
     group.add(tree);
-    animatedCrowns.push({ crown, row });
   }
   return group;
 }
@@ -131,6 +130,32 @@ function mesh(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number) {
   course.add(o);
   return o;
 }
+const rockMat = new T.MeshStandardMaterial({ flatShading: true });
+const laserHalo = new T.MeshBasicMaterial({ transparent: true, opacity: 0.22, depthWrite: false });
+let activeTheme = 0;
+function applyTheme(index: number) {
+  activeTheme = index;
+  const theme = themes[index];
+  const level = levels[index];
+  setTreeTheme(theme.tree);
+  dark.color.setHex(theme.body);
+  cubeTop.color.setHex(theme.top);
+  pink.color.setHex(theme.accent);
+  pink.emissive.setHex(theme.accent);
+  wood.color.setHex(theme.wood);
+  green.color.setHex(theme.green);
+  gemMaterial.color.setHex(theme.gem);
+  pulseMaterial.color.setHex(theme.jump);
+  pulseMaterial.emissive.setHex(theme.jump);
+  scene.background = new T.Color(level.sky);
+  scene.fog = new T.Fog(level.sky, 25, 90);
+  mats.forEach(mat => mat.color.setHex(level.colors[0]));
+  trim.color.setHex(level.colors[0]);
+  trim.emissive.setHex(index === 2 ? 0x12aacc : 0);
+  rockMat.color.setHex([0x087d82,0x1aa5ad,0x25252c][index]);
+  lasersMaterial.color.setHex(theme.accent);
+  laserHalo.color.setHex(theme.accent);
+}
 function buildCourse() {
   for (const child of [...course.children]) {
     course.remove(child);
@@ -143,39 +168,29 @@ function buildCourse() {
   obstacles.length = 0;
   gems.length = 0;
   jumpPads.length = 0;
-  animatedCrowns.length = 0;
   hammers.length = 0;
   lasers.length = 0;
   const level = levels[selected];
-  const theme = themes[selected];
-  setTreeTheme(theme.tree);
-  dark.color.setHex(theme.body);
-  cubeTop.color.setHex(theme.top);
-  pink.color.setHex(theme.accent);
-  pink.emissive.setHex(theme.accent);
-  wood.color.setHex(theme.wood);
-  green.color.setHex(theme.green);
-  gemMaterial.color.setHex(theme.gem);
-  pulseMaterial.color.setHex(theme.jump);
+  applyTheme(selected % 3);
   length = level.length;
-  scene.background = new T.Color(level.sky);
-  scene.fog = new T.Fog(level.sky, 25, 90);
-  mats.forEach((mat, i) => mat.color.setHex(level.colors[i]));
-  trim.color.setHex(selected === 2 ? 0x20dfff : selected === 1 ? 0xe9a14d : 0x83c7f5);
-  trim.emissive.setHex(selected === 2 ? 0x12aacc : 0x000000);
   for(let row=-8;row<=length+5;row++) {
   for(let lane=-2;lane<=2;lane++) {
     const pattern = row % 48;
-    const gap = row > 12 && row < length - 8 && ((pattern >= 15 && pattern <= 19 && Math.abs(lane) === 2) || (pattern >= 27 && pattern <= 29 && lane !== 1 && lane !== 0) || (pattern === 37 && lane === 0));
+    const gap = row > 12 && row < length - 8 && (
+      (pattern >= 15 && pattern <= 19 && Math.abs(lane) === 2) ||
+      (pattern >= 21 && pattern <= 24 && lane < 0) ||
+      (pattern >= 27 && pattern <= 29 && lane !== 1 && lane !== 0) ||
+      (pattern >= 33 && pattern <= 35 && lane > 0) ||
+      (pattern === 37 && lane === 0) ||
+      (pattern >= 41 && pattern <= 43 && Math.abs(lane) !== 1)
+    );
     if(gap)continue;
     tiles.add(lane+':'+row);
     mesh(box, trim, lane, -0.12, -row);
-    mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[(lane+row+1000)%3], lane, 0.006, -row);
+    mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], lane, 0.006, -row);
     if(row>12&&row<length-8&&row%9===0&&lane===((row*7)%5)-2) {
       const o = makeObstacle(lane, row);
-      obstacles.push( {
-        mesh:o,lane,row,moving:row%18===0
-      });
+      obstacles.push({mesh:o,lane,row,moving:false});
     }
     if(row>10&&row%27===0&&lane===0) {
       jumps.add(lane+':'+row);
@@ -198,7 +213,7 @@ for (let row = 20; row < length - 8; row += 32) {
     const emitter = part(beam, new T.CylinderGeometry(0.35, 0.35, 0.38, 20), pink, 0, 0, 0);
     emitter.rotation.x = Math.PI / 2;
     const light = part(beam, new T.CylinderGeometry(0.12, 0.12, 3.2, 16), lasersMaterial, 0, 0, 1.65);
-    const halo = part(beam, new T.CylinderGeometry(0.21, 0.21, 3.2, 16), new T.MeshBasicMaterial({ color: 0x26eaff, transparent: true, opacity: 0.22, depthWrite: false }), 0, 0, 1.65);
+    const halo = part(beam, new T.CylinderGeometry(0.21, 0.21, 3.2, 16), laserHalo, 0, 0, 1.65);
     halo.rotation.x = Math.PI / 2;
     halo.castShadow = false;
     light.castShadow = false;
@@ -209,9 +224,7 @@ for (let row = 20; row < length - 8; row += 32) {
 for (let row = 8; row < length; row += 13) {
   if (tiles.has('1:' + row)) gems.push(mesh(new T.OctahedronGeometry(0.23), gemMaterial, 1, 0.55, -row));
 }
-const rockMat=new T.MeshStandardMaterial( {
-  color: selected === 2 ? 0x25252c : 0x087d82, flatShading: true
-});
+
 for(let i=0;i<60;i++) {
   const side=i%2?1:-1;
   const h=4+(i*13%9);
@@ -243,7 +256,7 @@ function selectLevel(index: number) {
   state = 'menu';
   message.textContent = levels[selected].name;
   document.querySelector('#stars')!.textContent = '★'.repeat(levels[selected].stars) + '☆'.repeat(3 - levels[selected].stars);
-  document.querySelector('#level-number')!.textContent = String(selected + 1).padStart(2, '0') + ' / 03';
+  document.querySelector('#level-number')!.textContent = String(selected + 1).padStart(2, '0') + ' / ' + String(levels.length).padStart(2, '0');
   try { best = Number(localStorage.getItem('rollscape-best-' + selected) || 0) || 0; } catch { best = 0; }
   showRecord();
   play.textContent = 'Play';
@@ -252,6 +265,7 @@ function selectLevel(index: number) {
 document.querySelector<HTMLButtonElement>('#prev')!.onclick = () => selectLevel(selected - 1);
 document.querySelector<HTMLButtonElement>('#next')!.onclick = () => selectLevel(selected + 1);
 function start() {
+  applyTheme(selected % 3);
   x=target=distance=0;
   y=BALL_RADIUS;
   vy=0;
@@ -333,6 +347,10 @@ function frame(now:number) {
     const oldX=x;
     x = target;
     distance += levels[selected].speed * dt;
+    if (selected === 3) {
+      const nextTheme = Math.floor(distance / 40) % 3;
+      if (nextTheme !== activeTheme) applyTheme(nextTheme);
+    }
     const row=Math.round(distance),lane=Math.round(x);
     const ground=tiles.has(lane+':'+row);
     if(row!==prevRow&&jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02)vy=5.5;
@@ -393,17 +411,12 @@ function frame(now:number) {
     progress.textContent=Math.min(100,Math.floor(distance/length*100))+'%';
   }
   const animationTime = state === 'menu' ? now / 1000 : distance / levels[selected].speed;
-  for (const { crown, row } of animatedCrowns) {
-    crown.rotation.z = Math.sin(animationTime * 2.2 + row) * 0.12;
-    crown.rotation.x = Math.cos(animationTime * 1.8 + row) * 0.08;
-    crown.scale.y = 1 + Math.sin(animationTime * 3 + row) * 0.045;
-  }
   for (const pad of jumpPads) {
     pad.position.y = 0.035 + Math.sin(animationTime * 5 + pad.position.z) * 0.012;
   }
   pulseMaterial.emissiveIntensity = 0.35 + Math.sin(animationTime * 5) * 0.2;
-  pink.emissiveIntensity = 0.65 + Math.sin(animationTime * 4) * 0.25;
-  trim.emissiveIntensity = selected === 2 ? 0.85 + Math.sin(animationTime * 3) * 0.15 : 0;
+  pink.emissiveIntensity = activeTheme === 2 ? 0.65 : 0.12;
+  trim.emissiveIntensity = activeTheme === 2 ? 0.85 + Math.sin(animationTime * 3) * 0.15 : 0;
   ball.position.set(x, y, -distance);
   camera.position.set(0, 4.65, -distance + 4.5);
   camera.lookAt(0, 0, -distance - 3.8);
