@@ -163,24 +163,57 @@ const palms:{row:number;animate:(t:number)=>void}[]=[];
 function makePalm(parent:T.Group) {
   const root=new T.Group(); parent.add(root);
   const trunk=new T.Group(), crown=new T.Group();root.add(trunk,crown);
-  const bark=new T.MeshStandardMaterial({roughness:.9,flatShading:true});
-  const leaf=new T.MeshStandardMaterial({roughness:.8,flatShading:true,side:T.DoubleSide});
-  for(let i=0;i<8;i++){
-    const bottom=.23-i*.019,top=bottom-.019;
-    part(trunk,new T.CylinderGeometry(top,bottom,.15,5),bark,0,i*.145+.075,0);
+  const bark=new T.MeshStandardMaterial({roughness:.92,flatShading:true});
+  const leaf=new T.MeshStandardMaterial({roughness:.86,flatShading:true,side:T.DoubleSide});
+  const ridge=new T.MeshStandardMaterial({roughness:.86,flatShading:true,side:T.DoubleSide});
+  for(let i=0;i<7;i++){
+    const bottom=.19-i*.008,top=bottom-.018;
+    part(trunk,new T.CylinderGeometry(top,bottom,.15,6),bark,0,i*.145+.075,0);
   }
   const leaves:T.Group[]=[];
   for(let i=0;i<6;i++){
     const pivot=new T.Group();crown.add(pivot);pivot.rotation.y=i*Math.PI/3;
     const g=new T.BufferGeometry();
-    g.setAttribute('position',new T.Float32BufferAttribute([0,0,0,.16,.02,.38,0,-.18,.83,0,0,0,0,-.18,.83,-.16,.02,.38,0,0,0,0,.10,.39,.16,.02,.38,0,0,0,-.16,.02,.38,0,.10,.39,.16,.02,.38,0,.10,.39,0,-.18,.83,-.16,.02,.38,0,-.18,.83,0,.10,.39],3));g.computeVertexNormals();
-    const blade=new T.Mesh(g,leaf);pivot.add(blade);blade.castShadow=true;leaves.push(pivot);
+    g.setAttribute('position',new T.Float32BufferAttribute([0,0,0,.17,.04,.32,0,.13,.34,0,0,0,0,.13,.34,-.17,.04,.32,.17,.04,.32,.13,-.04,.62,0,.13,.34,.13,-.04,.62,0,-.22,.84,0,.13,.34,0,.13,.34,0,-.22,.84,-.13,-.04,.62,0,.13,.34,-.13,-.04,.62,-.17,.04,.32],3));
+    g.computeVertexNormals();
+    for(let j=0;j<6;j++)g.addGroup(j*3,3,j%2);
+    const blade=new T.Mesh(g,[leaf,ridge]);pivot.add(blade);blade.castShadow=true;leaves.push(pivot);
   }
   const animate=(t:number)=>{
-    const p=T.MathUtils.smoothstep(t,0,.85),open=T.MathUtils.smoothstep(t,.25,1.1);
-    trunk.scale.y=Math.max(.001,p);crown.position.y=1.16*p;
-    bark.color.setHex(themes[activeTheme].wood);leaf.color.setHex(themes[activeTheme].green);
-    leaves.forEach((l,i)=>{l.rotation.x=-1.42*(1-open)+Math.sin(t*2+i)*.035*open;});
+    const p=T.MathUtils.smoothstep(t,0,.42),open=T.MathUtils.smoothstep(t,.28,.82);
+    trunk.scale.y=.12+.88*p;crown.position.y=1.02*trunk.scale.y;
+    bark.color.setHex(themes[activeTheme].wood);
+    leaf.color.setHex(themes[activeTheme].green);
+    ridge.color.copy(leaf.color).multiplyScalar(.78);
+    leaves.forEach((l,i)=>{l.scale.setScalar(.28+.72*p);l.rotation.x=-1.42*(1-open)+Math.sin(t*2+i)*.018*open;});
+  };
+  animate(0);return {root,animate};
+}
+function makeLaserTower(parent:T.Group) {
+  const root=new T.Group();parent.add(root);
+  part(root,box,trim,0,-.12,0);
+  part(root,new T.BoxGeometry(.94,.035,.94),mats[0],0,.006,0);
+  const tower=new T.Group();root.add(tower);
+  const blocks:T.Group[]=[];
+  for(let i=0;i<3;i++){
+    const block=new T.Group();tower.add(block);blocks.push(block);
+    part(block,beveledBlock(.52,.46,.035),laserBase,0,0,0);
+    part(block,new T.BoxGeometry(.24,.24,.025),laserHousing,0,.24,.264);
+    part(block,new T.BoxGeometry(.15,.15,.028),laserRing,0,.24,.28);
+  }
+  part(blocks[2],new T.BoxGeometry(.30,.045,.30),laserRing,0,.48,0);
+  part(blocks[2],new T.BoxGeometry(.22,.045,.22),laserBase,0,.52,0);
+  const beam=new T.Group();blocks[0].add(beam);
+  for(const [radius,material] of [[.055,laserCore],[.085,lasersMaterial],[.12,laserHalo]] as [number,T.Material][]){
+    const light=part(beam,new T.CylinderGeometry(radius,radius,3.8,16),material,0,.24,2.18);
+    light.rotation.x=Math.PI/2;light.castShadow=false;light.receiveShadow=false;
+  }
+  const animate=(time:number)=>{
+    const t=((time%3.2)+3.2)%3.2;
+    const rise=T.MathUtils.smoothstep(t,0,.65)*(1-T.MathUtils.smoothstep(t,2.6,3.2));
+    blocks.forEach((block,i)=>{block.position.y=-.46+(i+1)*.47*rise;block.visible=block.position.y>-.44;});
+    const power=T.MathUtils.smoothstep(t,.75,.9)*(1-T.MathUtils.smoothstep(t,2.25,2.45));
+    beam.visible=power>.01;beam.scale.set(Math.max(.001,power),Math.max(.001,power),Math.max(.001,power));
   };
   animate(0);return {root,animate};
 }
@@ -940,7 +973,7 @@ let previewAnimation: (time: number) => void = () => {};
 const previewCenter = new T.Vector3();
 let previewPlaying = true, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower'];
 function loadModel(index: number) {
   for (const child of [...previewRoot.children]) {
     child.traverse(obj => { if (obj instanceof T.Mesh && obj.geometry !== box && obj.geometry !== ball.geometry) obj.geometry.dispose(); });
@@ -971,7 +1004,8 @@ function loadModel(index: number) {
     const cannon = makeThemeCannon(previewRoot);
     previewAnimation = time => { cannon.animate(time); };
   } else if(index===12) { const star=makeStar(previewRoot); previewAnimation=star.animate; }
-  else if(index===13) { const palm=makePalm(previewRoot); previewAnimation=t=>palm.animate(t%5.2); }
+  else if(index===13) { const palm=makePalm(previewRoot); previewAnimation=t=>palm.animate(t%3.2); }
+  else if(index===14) { const tower=makeLaserTower(previewRoot); previewAnimation=tower.animate; }
   else part(previewRoot, new T.ConeGeometry(2, 4, 4), rockMat, 0, 2, 0);
   const bounds = new T.Box3().setFromObject(previewRoot);
   for (let i = 0; i <= 40; i++) {
