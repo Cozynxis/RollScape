@@ -55,6 +55,8 @@ interface Obstacle {
 const obstacles: Obstacle[] = [];
 const jumps = new Set<string>();
 const gems: T.Mesh[] = [];
+const lasers: { beam: T.Group; row: number; lane: number }[] = [];
+const lasersMaterial = new T.MeshBasicMaterial({ color: 0x7dffff });
 const hammers: { pivot: T.Group; row: number; lane: number }[] = [];
 const trim = new T.MeshStandardMaterial({ color: 0x9ad7ff });
 const pink = new T.MeshStandardMaterial({ color: 0xff168c, emissive: 0x9c0751, emissiveIntensity: 0.5 });
@@ -120,6 +122,7 @@ function buildCourse() {
   obstacles.length = 0;
   gems.length = 0;
   hammers.length = 0;
+  lasers.length = 0;
   const level = levels[selected];
   length = level.length;
   scene.background = new T.Color(level.sky);
@@ -152,7 +155,19 @@ function buildCourse() {
   }
 }
 for (let row = 20; row < length - 8; row += 32) {
-  makeHammer(-1, row);
+  if (selected !== 2) {
+    makeHammer(-1, row);
+  } else {
+    const lane = row % 64 === 20 ? -1 : 1;
+    const beam = new T.Group();
+    beam.position.set(lane, 0.48, -row);
+    course.add(beam);
+    const emitter = part(beam, new T.CylinderGeometry(0.35, 0.35, 0.38, 20), pink, 0, 0, 0);
+    emitter.rotation.x = Math.PI / 2;
+    const light = part(beam, new T.CylinderGeometry(0.12, 0.12, 3.2, 16), lasersMaterial, 0, 0, 1.65);
+    light.rotation.x = Math.PI / 2;
+    lasers.push({ beam, row, lane });
+  }
 }
 for (let row = 8; row < length; row += 13) {
   if (tiles.has('1:' + row)) gems.push(mesh(new T.OctahedronGeometry(0.23), gemMaterial, 1, 0.55, -row));
@@ -292,13 +307,21 @@ function frame(now:number) {
       y=0.42;
       vy=0;
     }
-    ball.rotation.x -= levels[selected].speed * dt / 0.36;
-    ball.rotation.z-=(x-oldX)/.36;
+    ball.rotation.x -= levels[selected].speed * dt / 0.42;
+    ball.rotation.z -= (x - oldX) / 0.42;
     for (const gem of gems) {
       gem.rotation.y += dt * 2;
       if (gem.visible && Math.abs(gem.position.z + distance) < 0.6 && Math.abs(gem.position.x - x) < 0.55) gem.visible = false;
     }
+    for (const laser of lasers) {
+      laser.beam.visible = Math.sin(distance * 0.8 + laser.row) > -0.3;
+      if (laser.beam.visible && distance > laser.row - 3.3 && distance < laser.row + 0.3 && Math.abs(x - laser.lane) < 0.5 && y < 0.95) {
+        end(false);
+        break;
+      }
+    }
     for (const hammer of hammers) {
+      if (state !== 'playing') break;
       const angle = Math.sin(distance * 0.65 + hammer.row) * 1.25 + 0.8;
       hammer.pivot.rotation.z = angle;
       const headX = hammer.lane + Math.cos(angle) * 1.18;
