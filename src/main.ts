@@ -48,6 +48,7 @@ scene.add(course);
 const tiles=new Set<string>();
 type SpecialTile = { root: T.Group; lane: number; row: number; dx: number; dz: number; kind: 'move'|'auto'|'fall'|'instant'; age: number; touched: boolean };
 const specialTiles: SpecialTile[] = [];
+const fallingSurfaces: { material:T.MeshStandardMaterial; instant:boolean }[]=[];
 const fragments: T.Mesh[] = [];
 let deathTime = 0, deathCamera = 0, deathFall = false;
 function activateTile(tile: SpecialTile) {
@@ -82,6 +83,8 @@ function makeSpecialTile(lane:number,row:number,kind:SpecialTile['kind'],dx=0,dz
     ctx.clearRect(15,15,98,98);
     const texture=new T.CanvasTexture(stripeCanvas); texture.colorSpace=T.SRGBColorSpace;
     const surface=new T.MeshStandardMaterial({color:instant?0x447caa:0x302438,roughness:.95,transparent:instant,opacity:instant?.48:1,depthWrite:!instant});
+    surface.color.copy(mats[0].color).lerp(new T.Color(instant?0x447caa:0x302438),instant?.35:.72);
+    fallingSurfaces.push({material:surface,instant});
     part(root,new T.BoxGeometry(.78,.09,.78),surface,0,-.025,0);
     const border=part(root,new T.PlaneGeometry(.98,.98),new T.MeshBasicMaterial({map:texture,transparent:true,alphaTest:.1,depthWrite:false}),0,.025,0);
     border.rotation.x=-Math.PI/2;
@@ -444,6 +447,7 @@ function applyTheme(index: number) {
   document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon'][index];
   scene.fog = new T.Fog(level.sky, 25, 90);
   mats.forEach(mat => mat.color.setHex(level.colors[0]));
+  for(const entry of fallingSurfaces) entry.material.color.setHex(level.colors[0]).lerp(new T.Color(entry.instant?0x447caa:0x302438),entry.instant?.35:.72);
   trim.color.setHex(level.colors[0]);
   trim.emissive.setHex(index === 2 ? 0x12aacc : 0);
   rockMat.color.setHex(theme.rock);
@@ -466,6 +470,7 @@ function buildCourse() {
   themeCannons.length = 0;
   tiles.clear();
   specialTiles.length = 0;
+  fallingSurfaces.length = 0;
   jumps.clear();
   obstacles.length = 0;
   gems.length = 0;
@@ -488,7 +493,7 @@ function buildCourse() {
       makeSpecialTile(lane,row,'move',0,1); reserve(lane,row); continue;
     }
     if([31,91,151].includes(row)&&lane===0) continue;
-    if([48,112,176].includes(row)&&lane===0) {
+    if([48,112,176].includes(row)&&lane===center) {
       makeSpecialTile(lane,row,'fall'); reserve(lane,row); continue;
     }
     if([65,129,193].some(start=>row>=start&&row<=start+2)&&lane!==0&&lane!==center) {
@@ -753,7 +758,10 @@ function frame(now:number) {
       const on = Math.abs(x-tile.lane)<.5 && Math.abs(distance-tile.row)<.5 && y<=BALL_RADIUS+.05;
       if(tile.age<0) {
         if(on && (tile.kind==='move'||tile.kind==='instant')) activateTile(tile);
-        if(tile.kind==='fall') { if(on) tile.touched=true; else if(tile.touched && distance > tile.row+.5+BALL_RADIUS) activateTile(tile); }
+        if(tile.kind==='fall') {
+          if(Math.abs(x-tile.lane)<.65 && Math.abs(distance-tile.row)<.65) tile.touched=true;
+          if(tile.touched && distance >= tile.row+.53) activateTile(tile);
+        }
       }
       if(tile.age>=0) {
         tile.age+=dt;
@@ -761,7 +769,7 @@ function frame(now:number) {
         if(tile.kind==='move'||tile.kind==='auto') {
           tile.root.position.set(tile.lane+tile.dx*p,0,-tile.row-tile.dz*p);
         } else {
-          tile.root.position.y=-3.8*tile.age*tile.age;
+          tile.root.position.y=-.12*tile.age-5.2*tile.age*tile.age;
           tile.root.rotation.x=tile.age*.48;
           if(tile.age>1.5) tile.root.visible=false;
         }
