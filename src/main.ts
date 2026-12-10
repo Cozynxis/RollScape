@@ -30,12 +30,6 @@ scene.add(sun,sun.target);
 const mats=[0x67cbb0, 0x79d6b9, 0x67cbb0].map(color=>new T.MeshStandardMaterial( {
   color,roughness:.8
 }));
-const danger=new T.MeshStandardMaterial( {
-  color:0xe98744,roughness:.6
-});
-const jumpMat=new T.MeshStandardMaterial( {
-  color:0xf9db69
-});
 const box=new T.BoxGeometry(0.995, 0.24, 0.995);
 let length = 220;
 let selected = 0;
@@ -93,16 +87,19 @@ function beveledBlock(width: number, height: number, cut: number) {
   geometry.rotateX(-Math.PI/2);
   return geometry;
 }
-function makeObstacle(lane: number, row: number) {
-  const group = new T.Group();
-  group.position.set(lane, 0, -row);
-  course.add(group);
-  if (selected === 2 || ((selected === 1 || selected === 3) && row % 36 === 9)) {
+function addClassicCube(group: T.Group) {
     part(group, beveledBlock(0.86, 0.08, 0.10), pink, 0, 0, 0);
     part(group, beveledBlock(0.80, 0.54, 0.10), dark, 0, 0.08, 0);
     part(group, beveledBlock(0.86, 0.08, 0.10), cubeTop, 0, 0.62, 0);
     part(group, beveledBlock(0.60, 0.025, 0.07), pink, 0, 0.70, 0);
     part(group, beveledBlock(0.48, 0.025, 0.06), cubeTop, 0, 0.725, 0);
+}
+function makeObstacle(lane: number, row: number) {
+  const group = new T.Group();
+  group.position.set(lane, 0, -row);
+  course.add(group);
+  if (selected === 2 || ((selected === 1 || selected === 3) && row % 36 === 9)) {
+    addClassicCube(group);
   } else {
     const { tree } = row % 27 === 0 ? createLargeTree() : row % 18 === 0 ? createMediumTree() : createMiniTree();
     group.add(tree);
@@ -131,15 +128,15 @@ function hammerHead(width: number, height: number, depth: number, bevel: number)
   return geometry;
 }
 
-function makeHammer(lane: number, row: number) {
+function makeHammer(lane: number, row: number, parent: T.Group = course) {
   const pivot = new T.Group();
   pivot.position.set(lane, 0.35, -row);
-  course.add(pivot);
+  parent.add(pivot);
 
   // The stationary circular bearing uses the same palette as the laser.
   const bearing = new T.Group();
   bearing.position.copy(pivot.position);
-  course.add(bearing);
+  parent.add(bearing);
   const cylinder = (parent: T.Group, radius: number, depth: number, material: T.Material, z: number) => {
     const mesh = part(parent, new T.CylinderGeometry(radius, radius, depth, 24), material, 0, 0, z);
     mesh.rotation.x = Math.PI / 2;
@@ -185,10 +182,10 @@ const laserHousing = new T.MeshStandardMaterial({ roughness: 0.8 });
 const laserRing = new T.MeshStandardMaterial({ roughness: 0.55, emissiveIntensity: 0.35 });
 const laserCore = new T.MeshBasicMaterial({ color: 0xffffff });
 
-function makeRotatingLaser(lane: number, row: number) {
+function makeRotatingLaser(lane: number, row: number, parent: T.Group = course) {
   const base = new T.Group();
   base.position.set(lane, 0.02, -row);
-  course.add(base);
+  parent.add(base);
   part(base, beveledBlock(0.94, 0.13, 0.06), laserBase, 0, 0, 0);
   const pivot = new T.Group();
   pivot.position.y = 0.40;
@@ -345,6 +342,7 @@ function selectLevel(index: number) {
 document.querySelector<HTMLButtonElement>('#prev')!.onclick = () => selectLevel(selected - 1);
 document.querySelector<HTMLButtonElement>('#next')!.onclick = () => selectLevel(selected + 1);
 function start() {
+  switchPage('home');
   applyTheme(selected % 3);
   x=target=distance=0;
   y=BALL_RADIUS;
@@ -368,6 +366,7 @@ function end(win:boolean) {
   message.textContent=win?'Level complete!':'Run ended · '+Math.floor(distance/length*100)+'%';
   play.textContent='Play again';
   menu.hidden=false;
+  switchPage('home');
 }
 function pause() {
   if(state==='playing') {
@@ -501,6 +500,114 @@ function frame(now:number) {
   camera.lookAt(0, 0, -distance - 3.8);
   sun.position.set(-8,14,-distance+6);
   sun.target.position.set(0,0,-distance-5);
-  renderer.render(scene,camera);
+  if (!menu.hidden && currentPage === 'models') renderPreview(now);
+  else renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
+
+type MenuPage = 'home' | 'levels' | 'models';
+let currentPage: MenuPage = 'home';
+const previewScene = new T.Scene();
+previewScene.add(new T.HemisphereLight(0xffffff, 0x64778a, 2.4));
+const previewLight = new T.DirectionalLight(0xffffff, 3);
+previewLight.position.set(4, 8, 5);
+previewScene.add(previewLight);
+const previewCamera = new T.PerspectiveCamera(42, 1, 0.1, 100);
+const previewRoot = new T.Group();
+previewScene.add(previewRoot);
+const previewCanvas = document.querySelector<HTMLCanvasElement>('#model-canvas')!;
+const previewRenderer = new T.WebGLRenderer({ canvas: previewCanvas, antialias: true, alpha: true });
+previewRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+let previewAnimation: (time: number) => void = () => {};
+let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain'];
+function loadModel(index: number) {
+  for (const child of [...previewRoot.children]) {
+    child.traverse(obj => { if (obj instanceof T.Mesh && obj.geometry !== box && obj.geometry !== ball.geometry) obj.geometry.dispose(); });
+    previewRoot.remove(child);
+  }
+  previewAnimation = () => {};
+  if (index < 3) previewRoot.add([createMiniTree, createMediumTree, createLargeTree][index]().tree);
+  else if (index === 3) addClassicCube(previewRoot);
+  else if (index === 4) {
+    makeHammer(0, 0, previewRoot);
+    const hammer = hammers.pop()!;
+    previewAnimation = time => { const p = (Math.sin(time * 4.32) + 1) / 2; hammer.pivot.rotation.z = -0.15 + p*p*(3-2*p)*2.45; };
+  } else if (index === 5) {
+    makeRotatingLaser(0, 0, previewRoot);
+    const laser = lasers.pop()!;
+    previewAnimation = time => { laser.beam.rotation.z = Math.sin(time * 3.3) * 1.42; };
+  } else if (index === 6) {
+    const gem = part(previewRoot, new T.OctahedronGeometry(0.23), gemMaterial, 0, 0.55, 0);
+    previewAnimation = time => { gem.rotation.y = time * 3.5; gem.position.y = 0.55 + Math.sin(time * 8.4) * 0.12; };
+  } else if (index === 7) {
+    const pad = part(previewRoot, new T.BoxGeometry(0.94, 0.06, 0.94), pulseMaterial, 0, 0.03, 0);
+    previewAnimation = time => { pad.position.y = 0.035 + Math.sin(time * 5) * 0.012; };
+  } else if (index === 8) part(previewRoot, ball.geometry, ball.material, 0, BALL_RADIUS, 0);
+  else if (index === 9) {
+    part(previewRoot, box, trim, 0, -0.12, 0);
+    part(previewRoot, new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], 0, 0.006, 0);
+  } else part(previewRoot, new T.ConeGeometry(2, 4, 4), rockMat, 0, 2, 0);
+  const bounds = new T.Box3().setFromObject(previewRoot);
+  modelSize = Math.max(0.5, bounds.getSize(new T.Vector3()).length());
+  previewRoot.position.set(0,0,0);
+  zoom = 1;
+  document.querySelector('#model-title')!.textContent = modelNames[index];
+  document.querySelectorAll('#model-list button').forEach((button, i) => button.classList.toggle('active', i === index));
+}
+function renderPreview(now: number) {
+  const w = previewCanvas.clientWidth, h = previewCanvas.clientHeight;
+  if (!w || !h) return;
+  previewRenderer.setSize(w, h, false);
+  previewCamera.aspect = w / h;
+  previewCamera.updateProjectionMatrix();
+  previewAnimation(now / 1000);
+  const center = new T.Box3().setFromObject(previewRoot).getCenter(new T.Vector3());
+  const radius = modelSize * 1.8 * zoom / Math.min(1, w/h);
+  previewCamera.position.set(center.x + Math.sin(orbit)*radius*Math.cos(elevation), center.y + Math.sin(elevation)*radius, center.z + Math.cos(orbit)*radius*Math.cos(elevation));
+  previewCamera.lookAt(center);
+  previewRenderer.render(previewScene, previewCamera);
+}
+function switchPage(page: MenuPage) {
+  currentPage = page;
+  document.querySelectorAll<HTMLElement>('[data-page]').forEach(el => { el.hidden = el.dataset.page !== page; });
+  document.querySelectorAll<HTMLElement>('[data-tab]').forEach(el => el.classList.toggle('active', el.dataset.tab === page));
+  if (page === 'levels') renderLevels();
+  if (page === 'models') {
+    applyTheme(Number(themeSelect.value));
+    if (!previewRoot.children.length) loadModel(0);
+  } else applyTheme(selected % 3);
+}
+function renderLevels() {
+  const list = document.querySelector('#level-list')!;
+  list.replaceChildren();
+  levels.forEach((level, index) => {
+    const card = document.createElement('button');
+    card.className = 'level-entry' + (index === selected ? ' active' : '');
+    let saved = 0;
+    try { saved = Number(localStorage.getItem('rollscape-best-' + index)) || 0; } catch {}
+    const color = '#' + level.colors[0].toString(16).padStart(6,'0');
+    const sky = '#' + level.sky.toString(16).padStart(6,'0');
+    card.innerHTML = '<div class="level-art" style="--sky:'+sky+';--tile:'+color+'"><i></i><b></b></div><div class="level-info"><strong>'+level.name+'</strong><span class="rating">'+ '★'.repeat(level.stars) + '☆'.repeat(3-level.stars)+'</span><span class="percent">'+saved+'%</span><small>'+String(index+1).padStart(2,'0')+' / '+String(levels.length).padStart(2,'0')+'</small></div>';
+    card.onclick = () => { selectLevel(index); switchPage('home'); };
+    list.append(card);
+  });
+}
+const themeSelect = document.querySelector<HTMLSelectElement>('#model-theme')!;
+themeSelect.onchange = () => applyTheme(Number(themeSelect.value));
+modelNames.forEach((name, index) => {
+  const button = document.createElement('button');
+  button.textContent = name;
+  button.onclick = () => loadModel(index);
+  document.querySelector('#model-list')!.append(button);
+});
+document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(button => button.onclick = () => switchPage(button.dataset.tab as MenuPage));
+previewCanvas.onpointerdown = e => previewCanvas.setPointerCapture(e.pointerId);
+previewCanvas.onpointermove = e => {
+  if (!previewCanvas.hasPointerCapture(e.pointerId)) return;
+  orbit -= e.movementX * 0.009;
+  elevation = T.MathUtils.clamp(elevation + e.movementY * 0.009, -1.2, 1.2);
+};
+previewCanvas.onwheel = e => { e.preventDefault(); zoom = T.MathUtils.clamp(zoom + e.deltaY * 0.001, 0.45, 2.5); };
+document.querySelector<HTMLButtonElement>('#reset-view')!.onclick = () => { orbit = 0.65; elevation = 0.35; zoom = 1; };
+switchPage('home');
