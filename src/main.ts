@@ -137,7 +137,7 @@ interface Obstacle {
 const obstacles: Obstacle[] = [];
 const jumps = new Set<string>();
 const gems: T.Mesh[] = [];
-const jumpPads: T.Mesh[] = [];
+const jumpPads:{root:T.Group;animate:(age:number)=>void;hit:number}[]=[];
 const pulseMaterial = new T.MeshStandardMaterial({ color: 0xffdd39, emissive: 0xffa500, emissiveIntensity: 0.3 });
 const lasers: { beam: T.Group; row: number; lane: number }[] = [];
 const lasersMaterial = new T.MeshBasicMaterial({ color: 0x7dffff, transparent: true, opacity: 0.55, depthWrite: false });
@@ -813,11 +813,7 @@ function buildCourse() {
     if(jumpStarts.includes(row)&&lane===0) {
       reserve(lane,row);
       jumps.add(lane+':'+row);
-      jumpPads.push(mesh(new T.BoxGeometry(0.94, 0.06, 0.94), pulseMaterial, lane, 0.03, -row));
-      const arrow = new T.Shape();
-      arrow.moveTo(-0.25, -0.12); arrow.lineTo(0, 0.26); arrow.lineTo(0.25, -0.12); arrow.lineTo(0, 0); arrow.closePath();
-      const mark = mesh(new T.ShapeGeometry(arrow), dark, lane, 0.065, -row);
-      mark.rotation.x = -Math.PI / 2;
+      const pad=makeJumpPad(course);pad.root.position.set(lane,0,-row);jumpPads.push({...pad,hit:-Infinity});
     }
   }
 }
@@ -1160,10 +1156,10 @@ function frame(now:number) {
       }
     }
     const ground=tiles.has(lane+':'+row) || specialTiles.some(t=>t.kind==='fall'&&t.touched&&t.age<0&&Math.abs(t.lane-x)<.5&&distance>=t.row-.5&&distance<=t.row+.5+BALL_RADIUS) || specialTiles.some(t=>t.age>=0&&t.age<.13&&(t.kind==='move'||t.kind==='auto')&&Math.abs(t.root.position.x-x)<.55&&Math.abs(t.root.position.z+distance)<.55);
-    if(row!==prevRow&&jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02){vy=15*5.15/(2*levels[selected].speed);playSound('jump');}
+    if(row!==prevRow&&jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02){vy=23*5.15/(2*levels[selected].speed);for(const pad of jumpPads)if(pad.root.position.x===lane&&pad.root.position.z===-row)pad.hit=distance/levels[selected].speed;playSound('jump');}
     prevRow=row;
     if(y > BALL_RADIUS||vy>0||!ground) {
-      vy-=15*dt;
+      vy-=23*dt;
       y+=vy*dt;
     }
     if(ground&&y <= BALL_RADIUS&&y>-.15&&vy<=0) {
@@ -1249,8 +1245,8 @@ function frame(now:number) {
   for(const palm of palms) palm.animate(Math.max(0,(distance-palm.row+12)/levels[selected].speed));
   const animationTime = state === 'menu' ? now / 1000 : distance / levels[selected].speed;
   for (const pad of jumpPads) {
-    if (pad.position.z + distance > 14 || pad.position.z + distance < -100) continue;
-    pad.position.y = 0.035 + Math.sin(animationTime * 5 + pad.position.z) * 0.012;
+    if (pad.root.position.z + distance > 14 || pad.root.position.z + distance < -100) continue;
+    pad.animate(animationTime-pad.hit);
   }
   pulseMaterial.emissiveIntensity = 0.35 + Math.sin(animationTime * 5) * 0.2;
   pink.emissiveIntensity = activeTheme === 2 ? 0.65 : 0.12;
@@ -1662,6 +1658,24 @@ function makeRoller(parent:T.Group){
  animate(0);return {root,animate};
 }
 
+function makeJumpPad(parent:T.Group){
+ const root=new T.Group();parent.add(root);
+ const base=new T.MeshStandardMaterial({roughness:.48,metalness:.2});
+ const surface=new T.MeshStandardMaterial({roughness:.36,metalness:.15,emissiveIntensity:.24});
+ const accent=new T.MeshBasicMaterial();
+ part(root,beveledBlock(.96,.075,.025),base,0,0,0);
+ part(root,beveledBlock(.83,.035,.012),surface,0,.075,0);
+ for(const x of [-.40,.40])part(root,new T.BoxGeometry(.035,.015,.70),accent,x,.118,0);
+ for(const z of [-.19,.13]){
+ const shape=new T.Shape();shape.moveTo(-.25,-.11);shape.lineTo(0,.15);shape.lineTo(.25,-.11);shape.lineTo(.15,-.11);shape.lineTo(0,.045);shape.lineTo(-.15,-.11);shape.closePath();
+ const mark=part(root,new T.ShapeGeometry(shape),accent,0,.118,z);mark.rotation.x=-Math.PI/2;
+ }
+ const flashMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false});
+ const flash=part(root,new T.PlaneGeometry(.85,.85),flashMat,0,.125,0);flash.rotation.x=-Math.PI/2;
+ const animate=(age:number)=>{const theme=themes[activeTheme],space=activeTheme>=8;base.color.setHex(space?(activeTheme===9?0x253750:0x183e40):theme.housing);surface.color.copy(pulseMaterial.color);surface.emissive.copy(pulseMaterial.color);accent.color.setHex(space?theme.accent:0xffffff);base.metalness=space?.55:.15;flashMat.opacity=age>=0&&age<.24?.85*Math.pow(1-age/.24,2):0;flash.visible=flashMat.opacity>0;};
+ animate(-1);return {root,animate};
+}
+
 function loadModel(index: number) {
   silentPreviewDepth++;
   try {
@@ -1685,8 +1699,8 @@ function loadModel(index: number) {
     const gem = part(previewRoot, new T.OctahedronGeometry(0.23), gemMaterial, 0, 0.55, 0);
     previewAnimation = time => { gem.rotation.y = time * 3.5; gem.position.y = 0.55 + Math.sin(time * 8.4) * 0.12; };
   } else if (index === 7) {
-    const pad = part(previewRoot, new T.BoxGeometry(0.94, 0.06, 0.94), pulseMaterial, 0, 0.03, 0);
-    previewAnimation = time => { pad.position.y = 0.035 + Math.sin(time * 5) * 0.012; };
+    const pad=makeJumpPad(previewRoot);
+    previewAnimation=time=>pad.animate(time%3.2-.65);
   } else if (index === 8) part(previewRoot, ball.geometry, ball.material, 0, BALL_RADIUS, 0);
   else if (index === 9) {
     part(previewRoot, box, trim, 0, -0.12, 0);
