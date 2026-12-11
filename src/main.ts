@@ -55,7 +55,7 @@ const specialTiles: SpecialTile[] = [];
 const fallingSurfaces: { material:T.MeshStandardMaterial; instant:boolean }[]=[];
 const fragments: T.Mesh[] = [];
 let deathTime = 0, deathCamera = 0, deathFall = false;
-const soundFiles={jump:['02_Jump.ogg',.35],crash:['03_Crash.ogg',.40],pickup:['04_Pickup.ogg',.30],fragile:['05_Fragile.ogg',.30],boom:['06_Boom_2.ogg',.30],explosion:['09_Explosion.ogg',.25],movement1:['10_Movement1.ogg',.25],sharp:['10_Sharp.ogg',.25],movement2:['11_Movement2.ogg',.30]} as const;
+const soundFiles={portal:['07_Portal2.ogg',.35],jump:['02_Jump.ogg',.35],crash:['03_Crash.ogg',.40],pickup:['04_Pickup.ogg',.30],fragile:['05_Fragile.ogg',.30],boom:['06_Boom_2.ogg',.30],explosion:['09_Explosion.ogg',.25],movement1:['10_Movement1.ogg',.25],sharp:['10_Sharp.ogg',.25],movement2:['11_Movement2.ogg',.30]} as const;
 type SoundName=keyof typeof soundFiles;
 const soundPool=new Map<SoundName,HTMLAudioElement[]>();
 const soundLast=new Map<SoundName,number>();
@@ -1301,7 +1301,11 @@ function makeUfo(parent:T.Group){
   const halo=new T.MeshBasicMaterial({color:0x00ffdb,transparent:true,opacity:.22,depthWrite:false,blending:T.AdditiveBlending});
   const profile=[[0,-.17],[.36,-.17],[.58,-.09],[.66,.015],[.57,.12],[.43,.19],[.24,.19],[0,.19]].map(([x,y])=>new T.Vector2(x,y));
   part(ship,new T.LatheGeometry(profile,12),hull,0,0,0);
-  part(ship,new T.CylinderGeometry(.24,.24,.025,12),light,0,.202,0);
+  part(ship,new T.CylinderGeometry(.28,.28,.018,12),panel,0,.202,0);
+  part(ship,new T.CylinderGeometry(.235,.235,.025,12),light,0,.218,0);
+  const rim=part(ship,new T.TorusGeometry(.61,.012,6,12),light,0,.055,0);rim.rotation.x=Math.PI/2;
+  const lower=part(ship,new T.TorusGeometry(.36,.018,6,12),light,0,-.155,0);lower.rotation.x=Math.PI/2;
+  for(let i=0;i<12;i++){const a=i*Math.PI/6;const vent=part(ship,new T.BoxGeometry(.075,.018,.035),panel,.49*Math.cos(a),-.102,.49*Math.sin(a));vent.rotation.y=-a;}
   part(ship,new T.CylinderGeometry(.16,.19,.035,12),light,0,-.18,0);
   for(let i=0;i<12;i++){
     const a=i*Math.PI/6,b=a+Math.PI/6;
@@ -1321,16 +1325,16 @@ function makeUfo(parent:T.Group){
     const t=((time%3.6)+3.6)%3.6,theme=themes[activeTheme];
     hull.color.setHex(theme.housing);panel.color.setHex(theme.top);light.color.setHex(theme.accent);halo.color.setHex(theme.accent);ringMat.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.55);
     ship.position.y=1.48+Math.sin(time*2.8)*.055;ship.rotation.y=time*.55;
-    const firing=t>=.85&&t<2.95;
-    if(firing&&!wasFiring)playSound('explosion');wasFiring=firing;
-    const strength=firing?Math.min(T.MathUtils.smoothstep(t,.85,1.02),1-T.MathUtils.smoothstep(t,2.78,2.95)):0;
+    const firing=t>=.85&&t<1.95;
+    if(firing&&!wasFiring)playSound('portal');wasFiring=firing;
+    const strength=firing?Math.min(T.MathUtils.smoothstep(t,.85,1.02),1-T.MathUtils.smoothstep(t,1.79,1.95)):0;
     beam.visible=strength>.001;beam.position.y=ship.position.y-.19;
     const len=beam.position.y*strength;
     for(const m of [shaft,glow]){m.scale.y=Math.max(.001,len);m.position.y=-len/2;}
-    const pulse=((t-.85)*1.8)%1;
+    const pulse=T.MathUtils.clamp((t-.85)/.94,0,1);
     ring.position.y=ringGlow.position.y=-Math.max(0,pulse)*len;
     ring.scale.setScalar(.85+Math.max(0,pulse)*.55);ringGlow.scale.copy(ring.scale);
-    ringMat.opacity=Math.sin(Math.PI*Math.max(0,pulse))*strength;halo.opacity=.22*strength;
+    ringMat.opacity=Math.sin(Math.PI*pulse)*strength;ring.visible=ringGlow.visible=pulse>0&&pulse<1;halo.opacity=.22*strength;
   };
   animate(0);return {root,animate};
 }
