@@ -1325,7 +1325,7 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
@@ -1903,6 +1903,29 @@ function makeSpookyTree(parent:T.Group){
  animate(0);return {root,animate};
 }
 
+function makeGravestone(parent:T.Group){
+ const root=new T.Group();parent.add(root);
+ const stone=new T.MeshStandardMaterial({roughness:.65,flatShading:true});
+ const rim=new T.MeshStandardMaterial({roughness:.52});
+ const cross=new T.MeshStandardMaterial({roughness:.6});
+ function slab(w:number,h:number,d:number,cut:number,bevel:number,mat:T.Material,y:number,z:number){
+ const sh=new T.Shape();sh.moveTo(-w/2,0);sh.lineTo(w/2,0);sh.lineTo(w/2,h-cut);sh.lineTo(w/2-cut,h);sh.lineTo(-w/2+cut,h);sh.lineTo(-w/2,h-cut);sh.closePath();
+ const g=new T.ExtrudeGeometry(sh,{depth:d-2*bevel,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:1,steps:1});g.translate(0,0,-d/2+bevel);return part(root,g,mat,0,y,z);
+ }
+ part(root,beveledBlock(.56,.075,.025),rim,0,0,0);
+ part(root,beveledBlock(.46,.095,.025),stone,0,.075,0);
+ slab(.36,.88,.25,.085,.025,stone,.17,0);
+ slab(.30,.79,.035,.065,.008,rim,.205,.135);
+ slab(.265,.75,.018,.055,.005,stone,.225,.155);
+ part(root,new T.BoxGeometry(.045,.23,.012),cross,0,.66,.173);
+ part(root,new T.BoxGeometry(.14,.045,.012),cross,0,.705,.173);
+ for(const [x,z,k] of [[-.31,.23,0],[.30,.20,1],[-.26,-.22,2],[.34,-.16,3],[-.12,.34,4]]){
+ const rock=part(root,new T.DodecahedronGeometry(.075+(k%2)*.018,0),stone,x,.045,z);rock.scale.set(1,.55,.75);rock.rotation.y=k*1.7;
+ }
+ const animate=(_time:number)=>{const theme=themes[activeTheme];stone.color.setHex(activeTheme===10?0x515778:activeTheme===11?0x777777:theme.body);rim.color.setHex(activeTheme===10?0x777da0:activeTheme===11?0xaaaaaa:theme.top);cross.color.setHex(activeTheme===10||activeTheme===11?0xeeeeee:theme.accent);};
+ animate(0);return {root,animate};
+}
+
 function loadModel(index: number) {
   silentPreviewDepth++;
   try {
@@ -1943,6 +1966,7 @@ function loadModel(index: number) {
   else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
   else if(index===19){const ufo=makeUfo(previewRoot);previewAnimation=ufo.animate;}
   else if(index===20){const crystal=makeSideUfo(previewRoot);previewAnimation=crystal.animate;}
+  else if(index===35){const grave=makeGravestone(previewRoot);previewAnimation=grave.animate;}
   else if(index===34){const tree=makeSpookyTree(previewRoot);previewAnimation=tree.animate;}
   else if(index===33){const knight=makeSkullSword(previewRoot);previewAnimation=knight.animate;}
   else if(index===32){const skeleton=makeDancingSkeleton(previewRoot);previewAnimation=t=>skeleton.animate(t%6.3);}
