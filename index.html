@@ -30,8 +30,9 @@
       </section>
       <section data-page="levels" class="menu-page" hidden><h2>Levels</h2><div id="level-list"></div></section>
       <section data-page="models" class="menu-page model-page" hidden>
-        <div class="model-toolbar"><h2 id="model-title">Mini Tree</h2><select id="model-theme" aria-label="Theme"><option value="3">Untextured</option><option value="0">Forest</option><option value="1">Sunset Valley</option><option value="2">Neon Circuit</option><option value="4">Desert</option><option value="5">Desert Intro</option></select><button id="reset-view">Reset view</button><button id="toggle-animation">Pause animation</button><button id="restart-animation">Restart</button></div>
-        <div class="model-layout"><aside id="model-list"></aside><div class="model-stage"><canvas id="model-canvas"></canvas><small>Drag to rotate · Scroll to zoom</small></div></div>
+        <div class="model-toolbar"><button id="model-back" hidden>← Library</button><h2 id="model-title">Model Library</h2><button id="theme-open">Themes</button><div id="viewer-controls" hidden><button id="reset-view">Reset view</button><button id="toggle-animation">Play animation</button><button id="restart-animation">Restart</button></div></div>
+        <div id="theme-panel" hidden></div>
+        <div id="model-list"></div><div class="model-layout" id="model-viewer" hidden><div class="model-stage"><canvas id="model-canvas"></canvas><small>Left drag · Orbit / Right drag · Pan / Scroll · Zoom</small></div></div>
       </section>
       <nav class="menu-nav"><button data-tab="home">⌂<span>Home</span></button><button data-tab="levels">☰<span>Levels</span></button><button data-tab="models">◇<span>Models</span></button></nav>
     </div>
