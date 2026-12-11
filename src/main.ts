@@ -1774,7 +1774,7 @@ function makePumpkin(parent:T.Group){
  face([[-.045,.27],[.045,.27],[0,.35]]);
  face([[-.28,.25],[-.17,.16],[-.10,.21],[0,.14],[.10,.21],[.17,.16],[.28,.25],[.24,.12],[.10,.09],[0,.12],[-.10,.09],[-.24,.12]]);
  const animate=(time:number)=>{
-  const gray=activeTheme===11;skin.color.setHex(gray?0x777777:0xb6532b);stem.color.setHex(gray?0x555555:0x39712c);cut.color.setHex(gray?0x333333:0x754321);glow.color.setHex(gray?0xffffff:0xffe16a);glow.emissive.copy(glow.color);
+  const gray=activeTheme===11,halloween=activeTheme===10,theme=themes[activeTheme];skin.color.setHex(gray?0x777777:halloween?0xb6532b:theme.body);stem.color.setHex(gray?0x555555:halloween?0x39712c:theme.green);cut.color.setHex(gray?0x333333:halloween?0x754321:theme.housing);glow.color.setHex(gray?0xffffff:halloween?0xffe16a:theme.accent);glow.emissive.copy(glow.color);
   const t=((time%2.6)+2.6)%2.6,p=T.MathUtils.clamp((t-.35)/.8,0,1);
   body.position.y=.48*4*p*(1-p);
   const squash=.10*Math.sin(Math.PI*T.MathUtils.clamp((t-1.15)/.20,0,1));
@@ -1794,7 +1794,7 @@ function makeGhost(parent:T.Group){
  face([[-.20,.85],[-.15,.90],[-.08,.87],[-.025,.79],[-.14,.79]]);
  face([[.20,.85],[.15,.90],[.08,.87],[.025,.79],[.14,.79]]);
  face([[-.20,.76],[-.13,.69],[-.09,.73],[-.045,.67],[0,.73],[.045,.67],[.09,.73],[.13,.69],[.20,.76],[.18,.59],[.10,.52],[.05,.55],[0,.50],[-.05,.55],[-.10,.52],[-.18,.59]]);
- const animate=(t:number)=>{body.position.y=.23+.10*Math.sin(t*3);arms[0].rotation.z=.15+.18*Math.sin(t*3);arms[1].rotation.z=-arms[0].rotation.z;white.emissive.setHex(activeTheme===11?0xffffff:0xdedaff);};animate(0);return {root,animate};
+ const animate=(t:number)=>{body.position.y=.23+.10*Math.sin(t*3);arms[0].rotation.z=.15+.18*Math.sin(t*3);arms[1].rotation.z=-arms[0].rotation.z;const halloween=activeTheme===10||activeTheme===11,theme=themes[activeTheme];white.color.setHex(halloween?0xffffff:theme.top);white.emissive.setHex(halloween?0xffffff:theme.accent);black.color.setHex(halloween?0x111019:theme.housing);};animate(0);return {root,animate};
 }
 
 function loadModel(index: number) {
