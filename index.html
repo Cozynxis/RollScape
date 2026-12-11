@@ -16,7 +16,7 @@
         <h1>ROLL<span>SCAPE</span></h1>
         <small>CLASSIC EDITION · ALPHA</small>
       </header>
-      <section class="home-hero" data-page="home"><div class="hero-orbit"><i></i><b></b><em></em></div><div class="hero-ball"></div><h2>ROLL<span>SCAPE</span></h2><p>CLASSIC EDITION</p><button id="browse-levels">Explore levels</button></section>
+      <section class="home-hero" data-page="home"><div class="hero-orbit"><i></i><b></b><em></em></div><div class="hero-ball"></div><h2>ROLL<span>SCAPE</span></h2><p>CLASSIC EDITION</p><button id="browse-levels">▶ PLAY</button></section>
       <section class="selector" data-page="home">
         <button id="prev" class="arrow" aria-label="Previous level">‹</button>
         <div class="level-card">
@@ -28,9 +28,9 @@
         </div>
         <button id="next" class="arrow" aria-label="Next level">›</button>
       </section>
-      <section data-page="levels" class="menu-page" hidden><h2>Levels</h2><div id="level-list"></div></section>
+      <section data-page="levels" class="menu-page" hidden><h2>Choose your level</h2><div id="level-list"></div></section>
       <section data-page="models" class="menu-page model-page" hidden>
-        <div class="model-toolbar"><button id="model-back" hidden>← Library</button><h2 id="model-title">Model Library</h2><button id="theme-open">Themes</button><div id="viewer-controls" hidden><button id="reset-view">Reset view</button><button id="toggle-animation">Play animation</button><button id="restart-animation">Restart</button></div></div>
+        <div class="model-toolbar"><button id="model-back" hidden>← Library</button><h2 id="model-title">Model Library</h2><input id="model-search" type="search" placeholder="Search models…" aria-label="Search models"><button id="theme-open">Themes</button><div id="viewer-controls" hidden><button id="reset-view">Reset view</button><button id="toggle-animation">Play animation</button><button id="restart-animation">Restart</button></div></div>
         <div id="theme-panel" hidden></div>
         <div id="model-list"></div><div class="model-layout" id="model-viewer" hidden><div class="model-stage"><canvas id="model-canvas"></canvas><small>Left drag · Orbit / Right drag · Pan / Scroll · Zoom</small></div></div>
       </section>
