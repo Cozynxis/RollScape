@@ -88,6 +88,7 @@ function activateTile(tile: SpecialTile) {
     }
   }
   if (tile.kind === 'move' || tile.kind === 'auto') {
+    if(selected===4&&tile.kind==='move'){for(const neighbor of specialTiles){if(neighbor.kind==='move'&&neighbor.age<0&&neighbor.row===tile.row&&Math.abs(neighbor.lane-tile.lane)===1)activateTile(neighbor);}}
     const nextLane = tile.lane + tile.dx, nextRow = tile.row + tile.dz;
     const next = specialTiles.find(t => t.kind === 'auto' && t.age < 0 && t.lane === nextLane && t.row === nextRow);
     if (next) activateTile(next);
@@ -799,16 +800,21 @@ function buildCourse() {
   const reserve = (lane: number, row: number) => occupied.add(lane + ':' + row);
   for(let row=-8;row<=length+5;row++) {
   for(let lane=-2;lane<=2;lane++) {
-    const jumpStarts=selected>=3?[40,104,168,232,296,360,424]:selected===2?[32,88,144,200,256,312,376]:selected===1?[24,112,208,304,400,496,592,688,744]:[24,80,136,200];
+    const jumpStarts=selected===4?[32,40,48,88,96,144,168,176,208,272,280,288,336,344,392,400,440,448]:selected===3?[40,104,168,232,296,360,424]:selected===2?[32,88,144,200,256,312,376]:selected===1?[24,112,208,304,400,496,592,688,744]:[24,80,136,200];
     if(jumpStarts.some(start=>row>start&&row<=start+4)) continue;
     const jumpApproach=jumpStarts.some(start=>row>=start-2&&row<=start+6);
     const section = Math.floor(Math.max(0,row-12)/(selected===1?24:16))%4;
     const center = jumpApproach?0:section===1?-1:section===3?1:0;
-    const width = row<12||row>length-8||(selected===1?row%24<8:row%16<4)?2:1;
+    const width = (selected===4&&[120,121,122,123,124,125,312,313,314,315,316,317].includes(row))||row<12||row>length-8||(selected===1?row%24<8:row%16<4)?2:1;
     if(Math.abs(lane-center)>width && !(selected===1&&Math.abs(row-72)<=1)) continue;
     if(selected===1&&Math.abs(row-72)<=1&&Math.abs(lane)===2) continue;
     if(jumpStarts.includes(row)&&lane!==0) continue;
-    if(selected>=2){
+    if(selected===4&&!jumpApproach){
+      const start=[120,312].find(n=>row>=n&&row<=n+2);
+      if(start!==undefined&&(lane===0||lane===1)){makeSpecialTile(lane,row,row===start?'move':'auto',0,1);reserve(lane,row);continue;}
+      if([123,315].includes(row)&&(lane===0||lane===1))continue;
+    }
+    if(selected>=2&&selected<4&&!jumpApproach){
       const chain=[48,112,168,224,280,344].find(start=>row>=start&&row<=start+3);
       if(chain!==undefined&&lane===0){makeSpecialTile(lane,row,row===chain?'move':'auto',0,1);reserve(lane,row);continue;}
       if([48,112,168,224,280,344].some(start=>row===start+4)&&lane===0)continue;
@@ -901,7 +907,7 @@ if(selected===4){
   const makers=[makePumpkin,makeGhost,makeDancingSkeleton,makeSkullSword,makeSpookyTree,makeGravestone,makeWitchCauldron];
   for(let row=16;row<length-10;row+=7){
     const available=[-2,-1,0,1,2].filter(l=>free(l,row)&&free(l,row-1)&&free(l,row+1));
-    if(available.length<3)continue;
+    if(available.length<3||[120,240,312,380].some(n=>Math.abs(row-n)<8))continue;
     const lane= Math.floor(row/7)%2?available[0]:available[available.length-1];
     const model=makers[Math.floor(row/7)%makers.length](course);
     model.root.position.set(lane,0,-row);
@@ -910,6 +916,20 @@ if(selected===4){
     obstacles.push({mesh:model.root,lane,row,moving:false});
   }
 }
+  if(selected===4){
+    for(const row of [120,240,380]){
+      const gate=makeIronGate(course);gate.root.position.set(0,0,-row);
+      gate.root.scale.x=1.5;
+      palms.push({row,animate:t=>gate.animate(t+1)});
+    }
+    for(const row of [240,380]){
+      for(const side of [-1,1]){
+        const tower=makePumpkinLaserTower(course);tower.root.position.set(side*2.7,0,-row);
+        tower.root.rotation.y=-side*Math.PI/2;
+        palms.push({row,animate:t=>{tower.animate(Math.min(t,3.3));}});
+      }
+    }
+  }
   // Exactly twenty diamonds, distributed across the whole course.
   const candidates:{lane:number;row:number}[]=[];
   for(let row=8;row<length-5;row++){
@@ -1191,7 +1211,7 @@ function frame(now:number) {
       }
     }
     const ground=tiles.has(lane+':'+row) || specialTiles.some(t=>t.kind==='fall'&&t.touched&&t.age<0&&Math.abs(t.lane-x)<.5&&distance>=t.row-.5&&distance<=t.row+.5+BALL_RADIUS) || specialTiles.some(t=>t.age>=0&&t.age<.13&&(t.kind==='move'||t.kind==='auto')&&Math.abs(t.root.position.x-x)<.55&&Math.abs(t.root.position.z+distance)<.55);
-    if(row!==prevRow&&jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02){vy=23*5.15/(2*levels[selected].speed);for(const pad of jumpPads)if(pad.root.position.x===lane&&pad.root.position.z===-row)pad.hit=distance/levels[selected].speed;playSound('jump');}
+    if(jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02&&vy<=0){vy=23*5.65/(2*levels[selected].speed);for(const pad of jumpPads)if(pad.root.position.x===lane&&pad.root.position.z===-row)pad.hit=distance/levels[selected].speed;playSound('jump');}
     prevRow=row;
     if(y > BALL_RADIUS||vy>0||!ground) {
       vy-=23*dt;
