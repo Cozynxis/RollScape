@@ -1472,6 +1472,10 @@ function makeOverheadGate(parent:T.Group,mode:'open'|'static'|'close'='open'){
   const neon=new T.MeshBasicMaterial();
   const details=new T.Group();root.add(details);
   const legs:T.Group[]=[];
+  const normalParts:T.Object3D[]=[];
+  const alloy=new T.MeshStandardMaterial({color:0x303b40,metalness:.48,roughness:.36});
+  const edge=new T.MeshStandardMaterial({color:0x65777b,metalness:.55,roughness:.32});
+  const glow=new T.MeshBasicMaterial({color:0x00eaff});
   function rounded(w:number,h:number,d:number,r:number){
     const x=w/2-r,y=h/2-r;
     const shape=new T.Shape();shape.moveTo(-x,-y);shape.lineTo(x,-y);shape.lineTo(x,y);shape.lineTo(-x,y);shape.closePath();
@@ -1480,29 +1484,39 @@ function makeOverheadGate(parent:T.Group,mode:'open'|'static'|'close'='open'){
   }
   const beam=part(root,rounded(2.84,.43,.55,.14),bar,0,1.53,0);
   for(const x of [-1,1]){
-    part(root,beveledBlock(.69,.12,.10),bar,x,0,0);
-    part(root,beveledBlock(.59,.17,.09),trimMat,x,.12,0);
+    normalParts.push(part(root,beveledBlock(.69,.12,.10),bar,x,0,0));
+    part(details,beveledBlock(.78,.15,.06),alloy,x,0,0);
+    part(details,beveledBlock(.74,.035,.05),glow,x,.15,0);
+    part(details,beveledBlock(.66,.105,.05),alloy,x,.185,0);
+    normalParts.push(part(root,beveledBlock(.59,.17,.09),trimMat,x,.12,0));
     const leg=new T.Group();root.add(leg);leg.position.set(x,.29,0);legs.push(leg);
-    part(leg,rounded(.43,.99,.43,.12),pillars,0,.495,0);
-    part(leg,rounded(.56,.14,.56,.06),trimMat,0,1,0);
+    normalParts.push(part(leg,rounded(.43,.99,.43,.12),pillars,0,.495,0));
+    normalParts.push(part(leg,rounded(.56,.14,.56,.06),trimMat,0,1,0));
     const legDetails=new T.Group();leg.add(legDetails);legDetails.userData.spaceDetail=true;
-    for(const z of [-.225,.225]){
-      part(legDetails,rounded(.28,.78,.045,.015),panel,0,.49,z);
-      part(legDetails,new T.BoxGeometry(.035,.65,.025),neon,-.075,.49,z*1.12);
-      part(legDetails,new T.BoxGeometry(.035,.65,.025),neon,.075,.49,z*1.12);
+    part(legDetails,rounded(.60,.96,.58,.075),alloy,0,.48,0);
+    part(legDetails,rounded(.64,.065,.62,.025),glow,0,.10,0);
+    part(legDetails,rounded(.66,.15,.64,.045),edge,0,.96,0);
+    part(legDetails,rounded(.57,.045,.55,.018),glow,0,1.055,0);
+    for(const z of [-.30,.30]){
+      part(legDetails,rounded(.38,.66,.035,.012),panel,0,.49,z);
+      part(legDetails,new T.BoxGeometry(.035,.65,.025),edge,-.19,.49,z);
+      part(legDetails,new T.BoxGeometry(.035,.65,.025),edge,.19,.49,z);
+      part(legDetails,rounded(.18,.20,.035,.012),glow,0,.79,z*1.08);
     }
-    part(details,beveledBlock(.64,.035,.09),neon,x,.13,0);
   }
   const beamDetails=new T.Group();root.add(beamDetails);
-  for(const z of [-.28,.28]){
-    part(beamDetails,rounded(2.48,.29,.05,.02),panel,0,1.53,z);
-    part(beamDetails,new T.BoxGeometry(2.30,.035,.025),neon,0,1.62,z*1.12);
-    for(const x of [-1.04,0,1.04])part(beamDetails,rounded(.15,.13,.035,.012),neon,x,1.49,z*1.14);
+  part(beamDetails,rounded(2.84,.24,.64,.08),alloy,0,1.46,0);
+  part(beamDetails,rounded(1.48,.30,.57,.12),alloy,0,1.68,0);
+  part(beamDetails,rounded(1.28,.045,.60,.02),glow,0,1.54,0);
+  for(const z of [-.33,.33]){
+    part(beamDetails,rounded(2.75,.09,.05,.02),edge,0,1.49,z);
+    part(beamDetails,rounded(.30,.30,.09,.035),alloy,0,1.43,z);
+    for(const x of [-.57,-.19,.19,.57])part(beamDetails,new T.BoxGeometry(.025,.20,.035),edge,x,1.70,z*.88);
   }
   let lastCycle=-1;
   const animate=(time:number)=>{
     const theme=themes[activeTheme],space=activeTheme>=8;
-    details.visible=space;beamDetails.visible=space;
+    details.visible=space;beamDetails.visible=space;beam.visible=!space;normalParts.forEach(p=>p.visible=!space);glow.color.setHex(activeTheme===9?0x59d9ff:0x00eaff);
     const t=((time%3.6)+3.6)%3.6;
     const progress=T.MathUtils.clamp((t-.18)/.16,0,1);
     const extension=mode==='static'?1:.08+.92*(mode==='close'?1-progress:progress);
@@ -1537,17 +1551,17 @@ function makeMiniCommunicationTower(parent:T.Group){
     collar.rotation.y=Math.PI/6;
   }
   const orb=part(root,new T.IcosahedronGeometry(.225,1),orbMat,0,1.76,0);
-  const pulse=part(root,new T.TorusGeometry(.43,.019,6,32),pulseMat,0,1.6,0);pulse.rotation.x=Math.PI/2;
+  const pulse=part(root,new T.TorusGeometry(.43,.032,8,48),pulseMat,0,1.6,0);pulse.rotation.x=Math.PI/2;
   let previous=-1;
   const animate=(time:number)=>{
     const t=((time%3.2)+3.2)%3.2,theme=themes[activeTheme],space=activeTheme>=8;
     body.color.setHex(space?0x173b4c:theme.housing);
-    frame.color.setHex(space?0x91c6d3:0xf4f4f4);
+    frame.color.setHex(space?0x597781:0xf4f4f4);
     orbMat.color.setHex(theme.accent);orbMat.emissive.setHex(theme.accent);
-    body.metalness=space?.28:0;frame.metalness=space?.22:0;
+    body.metalness=space?.48:0;frame.metalness=space?.55:0;frame.roughness=space?.24:.38;body.roughness=space?.32:.48;
     const p=T.MathUtils.clamp((t-.65)/1.15,0,1);
     pulse.visible=p>0&&p<1;pulse.position.y=1.65-p*1.35;pulse.scale.setScalar(.45+.60*p);
-    pulseMat.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.6);pulseMat.opacity=Math.sin(Math.PI*p)*.75;
+    pulseMat.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.6);pulseMat.opacity=Math.min(1,Math.sin(Math.PI*p)*1.5);
     orbMat.emissiveIntensity=.25+.65*Math.sin(Math.PI*p);
     orb.scale.setScalar(1+.04*Math.sin(Math.PI*p));
     if(t>=.65&&(previous<.65||t<previous))playSound('morse');previous=t;
