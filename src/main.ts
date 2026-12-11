@@ -57,7 +57,10 @@ const soundFiles={jump:['02_Jump.ogg',.35],crash:['03_Crash.ogg',.40],pickup:['0
 type SoundName=keyof typeof soundFiles;
 const soundPool=new Map<SoundName,HTMLAudioElement[]>();
 const soundLast=new Map<SoundName,number>();
+let silentPreviewDepth=0;
+function stopPreviewSounds(){for(const pool of soundPool.values())for(const audio of pool){audio.pause();audio.currentTime=0;}}
 function playSound(name:SoundName){
+  if(silentPreviewDepth>0||(!menu.hidden&&!(currentPage==='models'&&viewerOpen&&previewPlaying)))return;
   const now=performance.now();
   if(now-(soundLast.get(name)??-Infinity)<85)return;
   soundLast.set(name,now);
@@ -1263,6 +1266,8 @@ let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
 const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right'];
 function loadModel(index: number) {
+  silentPreviewDepth++;
+  try {
   for (const child of [...previewRoot.children]) {
     child.traverse(obj => { if (obj instanceof T.Mesh && obj.geometry !== box && obj.geometry !== ball.geometry) obj.geometry.dispose(); });
     previewRoot.remove(child);
@@ -1312,6 +1317,7 @@ function loadModel(index: number) {
   zoom = 1;panOffset.set(0,0,0);
   document.querySelector('#model-title')!.textContent = modelNames[index];
   document.querySelectorAll('#model-list button').forEach((button, i) => button.classList.toggle('active', i === index));
+  } finally {silentPreviewDepth--;}
 }
 function renderPreview(now: number) {
   const w = previewCanvas.clientWidth, h = previewCanvas.clientHeight;
@@ -1329,6 +1335,7 @@ function renderPreview(now: number) {
   previewRenderer.render(previewScene, previewCamera);
 }
 function switchPage(page: MenuPage) {
+  if(currentPage==='models'&&page!=='models'){stopPreviewSounds();previewPlaying=false;}
   currentPage = page;
   if (page !== 'home') menu.classList.remove('run-summary');
   menu.dataset.current = page;
@@ -1367,6 +1374,8 @@ thumbRenderer.setSize(300,190,false);
 const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
 const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8];
 function showLibrary(){
+  stopPreviewSounds();silentPreviewDepth++;
+  try {
   viewerOpen=false;previewPlaying=false;viewer.hidden=true;controls.hidden=true;back.hidden=true;library.hidden=false;
   document.querySelector('#model-title')!.textContent='Model Library';
   if(thumbnailsDirty){
@@ -1386,6 +1395,7 @@ function showLibrary(){
     thumbnailsDirty=false;
   }
   document.querySelector('#model-title')!.textContent='Model Library';
+  } finally {silentPreviewDepth--;}
 }
 back.onclick=showLibrary;
 const themeImages:Record<number,string>={0:'forest-background.svg',4:'desert-background.svg',6:'Tsunami.webp',7:'Purpur_Waters_BG.webp'};
@@ -1393,7 +1403,7 @@ themeLevels.forEach((theme,index)=>{
   const button=document.createElement('button');button.className='theme-card';
   const swatch=document.createElement('span');swatch.style.background=themeImages[index]?'url("'+new URL(themeImages[index],document.baseURI).href+'") center/cover':'linear-gradient(#'+theme.sky.toString(16).padStart(6,'0')+',#'+theme.colors[0].toString(16).padStart(6,'0')+')';
   const name=document.createElement('strong');name.textContent=theme.name;button.append(swatch,name);
-  button.onclick=()=>{libraryTheme=index;applyTheme(index);thumbnailsDirty=true;themePanel.hidden=true;document.querySelector('#theme-open')!.textContent=theme.name;if(!viewerOpen)showLibrary();else previewAnimation(previewTime);};
+  button.onclick=()=>{libraryTheme=index;applyTheme(index);thumbnailsDirty=true;themePanel.hidden=true;document.querySelector('#theme-open')!.textContent=theme.name;if(!viewerOpen)showLibrary();else {silentPreviewDepth++;try{previewAnimation(previewTime);}finally{silentPreviewDepth--;}}};
   themePanel.append(button);
 });
 document.querySelector<HTMLButtonElement>('#theme-open')!.onclick=()=>{themePanel.hidden=!themePanel.hidden;};
@@ -1415,6 +1425,7 @@ document.querySelector<HTMLButtonElement>('#browse-levels')!.onclick = () => swi
 const animationButton = document.querySelector<HTMLButtonElement>('#toggle-animation')!;
 animationButton.onclick = () => {
   previewPlaying = !previewPlaying;
+  if(!previewPlaying)stopPreviewSounds();
   animationButton.textContent = previewPlaying ? 'Pause animation' : 'Play animation';
 };
 document.querySelector<HTMLButtonElement>('#restart-animation')!.onclick = () => { previewTime = 0; };
