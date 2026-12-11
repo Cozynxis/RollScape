@@ -1325,7 +1325,7 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skeleton Knight'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
@@ -1855,6 +1855,42 @@ function makeDancingSkeleton(parent:T.Group){
  animate(0);return {root,animate};
 }
 
+function makeSkeletonKnight(parent:T.Group){
+ const root=new T.Group();parent.add(root);
+ const bone=new T.MeshStandardMaterial({roughness:.7,flatShading:true});
+ const armor=new T.MeshStandardMaterial({roughness:.43,metalness:.4,flatShading:true});
+ const trim=new T.MeshStandardMaterial({roughness:.35,metalness:.45});
+ const dark=new T.MeshBasicMaterial({color:0x101018});
+ const block=(w:number,h:number,d:number,x:number,y:number,z:number,mat:T.Material)=>part(root,new T.BoxGeometry(w,h,d),mat,x,y,z);
+ for(const side of [-1,1]){
+ block(.19,.13,.29,side*.17,.065,.045,armor);
+ block(.11,.43,.12,side*.17,.34,0,bone);
+ block(.16,.18,.17,side*.17,.52,0,armor);
+ block(.13,.36,.13,side*.15,.74,0,bone);
+ block(.24,.18,.24,side*.31,1.43,0,armor);
+ block(.10,.31,.11,side*.33,1.23,0,bone);
+ block(.15,.16,.16,side*.33,1.04,0,armor);
+ }
+ block(.35,.19,.25,0,.94,0,armor);
+ block(.12,.43,.14,0,1.19,0,bone);
+ for(let i=0;i<4;i++)block(.35-i*.025,.055,.23,0,1.07+i*.095,0,bone);
+ block(.36,.20,.27,0,1.46,0,armor);
+ const skull=part(root,new T.SphereGeometry(.24,10,7),bone,0,1.76,0);skull.scale.set(1,1.1,.85);
+ block(.30,.12,.25,0,1.59,.025,bone);
+ for(const side of [-1,1]){const eye=part(root,new T.CircleGeometry(.07,8),dark,side*.09,1.78,.19);eye.rotation.y=side*.25;}
+ const nose=part(root,new T.CircleGeometry(.035,3),dark,0,1.68,.207);nose.rotation.z=Math.PI;
+ for(let i=0;i<5;i++)block(.009,.045,.009,(i-2)*.045,1.59,.155,dark);
+ part(root,new T.CylinderGeometry(.22,.255,.19,8),armor,0,1.98,0);
+ part(root,new T.CylinderGeometry(.26,.26,.055,8),trim,0,1.89,0);
+ const ornament=part(root,new T.OctahedronGeometry(.075),trim,0,2.12,0);ornament.scale.y=1.5;
+ const sword=new T.Group();root.add(sword);sword.position.set(.35,.99,.23);
+ part(sword,new T.CylinderGeometry(.035,.035,.20,6),armor,0,0,0);
+ part(sword,new T.BoxGeometry(.23,.055,.065),trim,0,.13,0);
+ const blade=part(sword,new T.OctahedronGeometry(.10),trim,0,.52,0);blade.scale.set(.65,4.0,.32);
+ const animate=(_time:number)=>{const theme=themes[activeTheme],h=activeTheme===10||activeTheme===11;bone.color.setHex(h?0xffffff:theme.top);armor.color.setHex(activeTheme===10?0x35354e:activeTheme===11?0x333333:theme.housing);trim.color.setHex(activeTheme===10?0x9693bc:activeTheme===11?0xbcbcbc:theme.accent);dark.color.setHex(h?0x08080d:theme.housing);};
+ animate(0);return {root,animate};
+}
+
 function loadModel(index: number) {
   silentPreviewDepth++;
   try {
@@ -1895,6 +1931,7 @@ function loadModel(index: number) {
   else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
   else if(index===19){const ufo=makeUfo(previewRoot);previewAnimation=ufo.animate;}
   else if(index===20){const crystal=makeSideUfo(previewRoot);previewAnimation=crystal.animate;}
+  else if(index===33){const knight=makeSkeletonKnight(previewRoot);previewAnimation=knight.animate;}
   else if(index===32){const skeleton=makeDancingSkeleton(previewRoot);previewAnimation=t=>skeleton.animate(t%6.3);}
   else if(index===31){const ghost=makeGhost(previewRoot);previewAnimation=ghost.animate;}
   else if(index===30){const pumpkin=makePumpkin(previewRoot);previewAnimation=pumpkin.animate;}
