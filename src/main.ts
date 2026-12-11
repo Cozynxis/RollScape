@@ -1654,7 +1654,7 @@ function makeRoller(parent:T.Group){
  part(spaceParts,new T.TorusGeometry(.35,.035,6,12),rimMat,0,0,sign*.245);
  part(spaceParts,new T.TorusGeometry(.285,.019,6,12),glow,0,0,sign*.255);
  for(let i=0;i<3;i++){const shape=new T.Shape();shape.moveTo(0,0);shape.bezierCurveTo(.15,-.09,.29,.03,.24,.17);shape.bezierCurveTo(.20,.05,.08,.08,.025,.13);shape.bezierCurveTo(-.04,.10,-.06,.035,0,0);shape.closePath();const blade=part(spaceParts,new T.ShapeGeometry(shape,16),glow,0,0,sign*.265);blade.rotation.z=i*Math.PI*2/3;}}
- const animate=(time:number)=>{const theme=themes[activeTheme],space=activeTheme>=8;classic.visible=!space;spaceParts.visible=space;rubber.color.setHex(space?(activeTheme===9?0x142344:0x102b29):0x55514d);hub.color.setHex(space?(activeTheme===9?0x4168b5:0x146b65):theme.top);glow.color.setHex(space?(activeTheme===9?0x83baff:0x62ffe0):theme.accent);hub.metalness=space?.55:.15;rimMat.color.setHex(activeTheme===9?0x9aaecb:0x237d75);const p=(1-Math.cos(time*Math.PI/1.30))*.5;root.position.x=-2+4*p;wheel.rotation.z=-4*p/.43;};
+ const animate=(time:number)=>{const theme=themes[activeTheme],space=activeTheme>=8;classic.visible=!space;spaceParts.visible=space;rubber.color.setHex(space?(activeTheme===9?0x142344:0x102b29):0x55514d);hub.color.setHex(space?(activeTheme===9?0x4168b5:0x146b65):theme.top);glow.color.setHex(space?(activeTheme===9?0x83baff:0x62ffe0):theme.accent);hub.metalness=space?.55:.15;rimMat.color.setHex(activeTheme===9?0x9aaecb:0x237d75);const p=(1-Math.cos(time*Math.PI/1.40))*.5;root.position.x=-2+4*p;wheel.rotation.z=-4*p/.43;};
  animate(0);return {root,animate};
 }
 
@@ -1663,12 +1663,15 @@ function makeJumpPad(parent:T.Group){
  const base=new T.MeshStandardMaterial({roughness:.48,metalness:.2});
  const surface=new T.MeshStandardMaterial({roughness:.36,metalness:.15,emissiveIntensity:.24});
  const accent=new T.MeshBasicMaterial();
+ const arrowWhite=new T.MeshBasicMaterial({color:0xffffff});
+ const arrowOutline=new T.MeshBasicMaterial({color:0x101923});
  part(root,beveledBlock(.96,.075,.025),base,0,0,0);
  part(root,beveledBlock(.83,.035,.012),surface,0,.075,0);
  for(const x of [-.40,.40])part(root,new T.BoxGeometry(.035,.015,.70),accent,x,.118,0);
- for(const z of [-.19,.13]){
- const shape=new T.Shape();shape.moveTo(-.25,-.11);shape.lineTo(0,.15);shape.lineTo(.25,-.11);shape.lineTo(.15,-.11);shape.lineTo(0,.045);shape.lineTo(-.15,-.11);shape.closePath();
- const mark=part(root,new T.ShapeGeometry(shape),accent,0,.118,z);mark.rotation.x=-Math.PI/2;
+ for(const z of [-.19,.15]){
+ const shape=new T.Shape();shape.moveTo(-.30,-.12);shape.lineTo(0,.16);shape.lineTo(.30,-.12);shape.lineTo(.17,-.12);shape.lineTo(0,.025);shape.lineTo(-.17,-.12);shape.closePath();
+ const outline=part(root,new T.ShapeGeometry(shape),arrowOutline,0,.119,z);outline.rotation.x=-Math.PI/2;outline.scale.set(1.13,1.15,1);
+ const mark=part(root,new T.ShapeGeometry(shape),arrowWhite,0,.122,z);mark.rotation.x=-Math.PI/2;
  }
  const flashMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false});
  const flash=part(root,new T.PlaneGeometry(.85,.85),flashMat,0,.125,0);flash.rotation.x=-Math.PI/2;
