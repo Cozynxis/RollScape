@@ -1751,6 +1751,27 @@ function makeIronGate(parent:T.Group){
  animate(0);return {root,animate};
 }
 
+// Project face artwork into the surface UVs, rather than adding floating meshes.
+function halloweenFaceTexture(profile:T.Vector2[],segments:number,shapes:number[][][],base:T.Color,face:T.Color,border?:T.Color){
+ const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
+ const ctx=canvas.getContext('2d')!;
+ ctx.fillStyle='#'+base.getHexString();ctx.fillRect(0,0,1024,512);
+ const bottom=profile[0].y,top=profile[profile.length-1].y;
+ function uv(x:number,y:number){
+ let radius=profile[0].x;for(let i=1;i<profile.length;i++){if(y<=profile[i].y){const a=profile[i-1],b=profile[i];radius=T.MathUtils.lerp(a.x,b.x,T.MathUtils.clamp((y-a.y)/Math.max(.00001,b.y-a.y),0,1));break;}}
+ const angle=Math.asin(T.MathUtils.clamp(x/Math.max(radius,.001),-.98,.98));
+ const step=2*Math.PI/segments;
+ const k=Math.floor(angle/step),a=k*step,b=a+step;
+ const f=T.MathUtils.clamp((x-radius*Math.sin(a))/(radius*(Math.sin(b)-Math.sin(a))),0,1);
+ return [(k+f)/segments*1024,(1-(y-bottom)/(top-bottom))*512];
+ }
+ for(const points of shapes){for(const shift of [0,1024]){
+ ctx.beginPath();for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];for(let j=0;j<16;j++){const f=j/16,[u,v]=uv(T.MathUtils.lerp(a[0],b[0],f),T.MathUtils.lerp(a[1],b[1],f));if(i===0&&j===0)ctx.moveTo(u+shift,v);else ctx.lineTo(u+shift,v);}}ctx.closePath();
+ if(border){ctx.strokeStyle='#'+border.getHexString();ctx.lineWidth=8;ctx.lineJoin='round';ctx.stroke();}
+ ctx.fillStyle='#'+face.getHexString();ctx.fill();
+ }}
+ const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;return tex;
+}
 function makePumpkin(parent:T.Group){
  const root=new T.Group();parent.add(root);
  const body=new T.Group();root.add(body);
@@ -1761,20 +1782,13 @@ function makePumpkin(parent:T.Group){
  const profile=[new T.Vector2(0,0),new T.Vector2(.29,.025),new T.Vector2(.40,.14),new T.Vector2(.44,.34),new T.Vector2(.38,.56),new T.Vector2(.27,.65),new T.Vector2(0,.66)];
  part(body,new T.LatheGeometry(profile,12),skin,0,0,0);
  const stalk=part(body,new T.CylinderGeometry(.065,.085,.20,5),stem,0,.72,0);stalk.rotation.z=-.20;
- function face(points:number[][]){
- const cx=points.reduce((a,p)=>a+p[0],0)/points.length,cy=points.reduce((a,p)=>a+p[1],0)/points.length;
- function layer(scale:number,mat:T.Material,offset:number){
- const shape=new T.Shape();points.forEach(([x,y],i)=>{const u=cx+(x-cx)*scale,v=cy+(y-cy)*scale;i?shape.lineTo(u,v):shape.moveTo(u,v);});shape.closePath();
- const g=new T.ShapeGeometry(shape);part(body,g,mat,0,0,offset);
- }
- layer(1.10,cut,.448);layer(.88,glow,.451);
- }
+ const shapes:number[][][]=[];function face(points:number[][]){shapes.push(points);}let paintedTheme=-1;
  face([[-.31,.45],[-.09,.39],[-.22,.30]]);
  face([[.31,.45],[.09,.39],[.22,.30]]);
  face([[-.045,.27],[.045,.27],[0,.35]]);
  face([[-.28,.25],[-.17,.16],[-.10,.21],[0,.14],[.10,.21],[.17,.16],[.28,.25],[.24,.12],[.10,.09],[0,.12],[-.10,.09],[-.24,.12]]);
  const animate=(time:number)=>{
-  const gray=activeTheme===11,halloween=activeTheme===10,theme=themes[activeTheme];skin.color.setHex(gray?0x777777:halloween?0xb6532b:theme.body);stem.color.setHex(gray?0x555555:halloween?0x39712c:theme.green);cut.color.setHex(gray?0x333333:halloween?0x754321:theme.housing);glow.color.setHex(gray?0xffffff:halloween?0xffe16a:theme.accent);glow.emissive.copy(glow.color);
+  const gray=activeTheme===11,halloween=activeTheme===10,theme=themes[activeTheme];skin.color.setHex(gray?0x777777:halloween?0xb6532b:theme.body);stem.color.setHex(gray?0x555555:halloween?0x39712c:theme.green);cut.color.setHex(gray?0x333333:halloween?0x754321:theme.housing);glow.color.setHex(gray?0xffffff:halloween?0xffe16a:theme.accent);glow.emissive.copy(glow.color);if(paintedTheme!==activeTheme){skin.map?.dispose();skin.map=halloweenFaceTexture(profile,12,shapes,skin.color,glow.color,cut.color);skin.needsUpdate=true;paintedTheme=activeTheme;}skin.color.setHex(0xffffff);
   const t=((time%2.6)+2.6)%2.6,p=T.MathUtils.clamp((t-.35)/.8,0,1);
   body.position.y=.48*4*p*(1-p);
   const squash=.10*Math.sin(Math.PI*T.MathUtils.clamp((t-1.15)/.20,0,1));
@@ -1787,14 +1801,14 @@ function makeGhost(parent:T.Group){
  const root=new T.Group();parent.add(root);const body=new T.Group();root.add(body);
  const white=new T.MeshStandardMaterial({color:0xffffff,emissive:0xdedaff,emissiveIntensity:.35,roughness:.7,flatShading:true});
  const black=new T.MeshBasicMaterial({color:0x111019,side:T.DoubleSide});
- const profile=[new T.Vector2(.34,0),new T.Vector2(.29,.28),new T.Vector2(.25,.55),new T.Vector2(.28,.85),new T.Vector2(.25,1.05),new T.Vector2(.16,1.18),new T.Vector2(0,1.23)];
- const g=new T.LatheGeometry(profile,12);const p=g.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)<.01)p.setY(i,Math.round(Math.atan2(p.getX(i),p.getZ(i))*6/Math.PI)%2===0?-.12:.06);g.computeVertexNormals();part(body,g,white,0,0,0);
- const arms:T.Group[]=[];for(const side of [-1,1]){const arm=new T.Group();arm.position.set(side*.24,.73,0);body.add(arm);arms.push(arm);const shoulder=part(arm,new T.IcosahedronGeometry(.15,0),white,side*.12,0,0);shoulder.scale.set(1,1.2,.8);const hand=part(arm,new T.ConeGeometry(.15,.32,4),white,side*.15,-.17,0);hand.rotation.z=Math.PI;}
- function face(points:number[][]){const shape=new T.Shape();points.forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));shape.closePath();part(body,new T.ShapeGeometry(shape),black,0,0,.285);}
+ const profile=[new T.Vector2(.43,0),new T.Vector2(.35,.25),new T.Vector2(.28,.48),new T.Vector2(.33,.85),new T.Vector2(.32,1.08),new T.Vector2(.25,1.24),new T.Vector2(.13,1.32),new T.Vector2(0,1.34)];
+ const g=new T.LatheGeometry(profile,16);const p=g.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)<.01)p.setY(i,Math.round(Math.atan2(p.getX(i),p.getZ(i))*8/Math.PI)%2===0?-.19:.08);g.computeVertexNormals();part(body,g,white,0,0,0);const armMat=white.clone();
+ const arms:T.Group[]=[];for(const side of [-1,1]){const arm=new T.Group();arm.position.set(side*.29,.83,0);body.add(arm);arms.push(arm);const shoulder=part(arm,new T.IcosahedronGeometry(.17,1),armMat,side*.12,0,0);shoulder.scale.set(1,1.2,.8);const hand=part(arm,new T.ConeGeometry(.17,.38,5),armMat,side*.15,-.17,0);hand.rotation.z=Math.PI;}
+ const shapes:number[][][]=[];function face(points:number[][]){shapes.push(points);}let paintedTheme=-1;
  face([[-.20,.85],[-.15,.90],[-.08,.87],[-.025,.79],[-.14,.79]]);
  face([[.20,.85],[.15,.90],[.08,.87],[.025,.79],[.14,.79]]);
  face([[-.20,.76],[-.13,.69],[-.09,.73],[-.045,.67],[0,.73],[.045,.67],[.09,.73],[.13,.69],[.20,.76],[.18,.59],[.10,.52],[.05,.55],[0,.50],[-.05,.55],[-.10,.52],[-.18,.59]]);
- const animate=(t:number)=>{body.position.y=.23+.10*Math.sin(t*3);arms[0].rotation.z=.15+.18*Math.sin(t*3);arms[1].rotation.z=-arms[0].rotation.z;const halloween=activeTheme===10||activeTheme===11,theme=themes[activeTheme];white.color.setHex(halloween?0xffffff:theme.top);white.emissive.setHex(halloween?0xffffff:theme.accent);black.color.setHex(halloween?0x111019:theme.housing);};animate(0);return {root,animate};
+ const animate=(t:number)=>{body.position.y=.23+.10*Math.sin(t*3);arms[0].rotation.z=.15+.18*Math.sin(t*3);arms[1].rotation.z=-arms[0].rotation.z;const halloween=activeTheme===10||activeTheme===11,theme=themes[activeTheme];white.color.setHex(halloween?0xffffff:theme.top);white.emissive.setHex(halloween?0xffffff:theme.accent);black.color.setHex(halloween?0x111019:theme.housing);if(paintedTheme!==activeTheme){white.map?.dispose();white.map=halloweenFaceTexture(profile,16,shapes,white.color,black.color);white.needsUpdate=true;paintedTheme=activeTheme;}armMat.color.copy(white.color);armMat.emissive.copy(white.emissive);white.color.setHex(0xffffff);};animate(0);return {root,animate};
 }
 
 function loadModel(index: number) {
