@@ -1265,6 +1265,11 @@ let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
 const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right'];
+let previewSoundModel=-1, previewSoundTime=-1;
+function previewCue(index:number,from:number,to:number){
+  const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
+  for(const [sound,at,period] of cues[index]??[])if(Math.floor((to-at)/period)>Math.floor((from-at)/period))playSound(sound);
+}
 function loadModel(index: number) {
   silentPreviewDepth++;
   try {
@@ -1272,13 +1277,14 @@ function loadModel(index: number) {
     child.traverse(obj => { if (obj instanceof T.Mesh && obj.geometry !== box && obj.geometry !== ball.geometry) obj.geometry.dispose(); });
     previewRoot.remove(child);
   }
+  previewSoundModel=index;previewSoundTime=-1;
   previewAnimation = () => {};
   if (index < 3) previewRoot.add([createMiniTree, createMediumTree, createLargeTree][index]().tree);
   else if (index === 3) addClassicCube(previewRoot);
   else if (index === 4) {
     makeHammer(0, 0, previewRoot);
     const hammer = hammers.pop()!;
-    previewAnimation = time => { hammer.pivot.rotation.z = hammerSwing(time); };
+    previewAnimation = time => { const old=hammer.pivot.rotation.z;const angle=hammerSwing(time);hammer.pivot.rotation.z=angle;if((old>.18&&angle<=.18)||(old<Math.PI-.18&&angle>=Math.PI-.18))playSound('boom'); };
   } else if (index === 5) {
     makeRotatingLaser(0, 0, previewRoot);
     const laser = lasers.pop()!;
@@ -1295,10 +1301,10 @@ function loadModel(index: number) {
     part(previewRoot, new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], 0, 0.006, 0);
   } else if (index === 11) {
     const cannon = makeThemeCannon(previewRoot);
-    previewAnimation = time => { cannon.animate(time); };
+    let wasFiring=false;previewAnimation = time => {const firing=cannon.animate(time);if(firing&&!wasFiring)playSound('explosion');wasFiring=firing;};
   } else if(index===12) { const star=makeStar(previewRoot); previewAnimation=star.animate; }
   else if(index===13) { const palm=makePalm(previewRoot); previewAnimation=t=>palm.animate(t%3.2); }
-  else if(index===14) { const tower=makeLaserTower(previewRoot); previewAnimation=tower.animate; }
+  else if(index===14) { const tower=makeLaserTower(previewRoot); let wasFiring=false;previewAnimation=t=>{const firing=tower.animate(t);if(firing&&!wasFiring)playSound('explosion');wasFiring=firing;}; }
   else if(index===15) { const cactus=makeCactus(previewRoot); previewAnimation=t=>cactus.animate(t%3.2); }
   else if(index===16) { const scorpion=makeScorpion(previewRoot); previewAnimation=t=>scorpion.animate(t%3.2); }
   else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
@@ -1328,6 +1334,7 @@ function renderPreview(now: number) {
   if (previewPlaying && previewLast) previewTime += Math.min(0.05, (now - previewLast) / 1000);
   previewLast = now;
   previewAnimation(previewTime);
+  if(previewPlaying){previewCue(previewSoundModel,previewSoundTime,previewTime);previewSoundTime=previewTime;}
   const center = previewCenter.clone().add(panOffset);
   const radius = modelSize * 1.8 * zoom / Math.min(1, w/h);
   previewCamera.position.set(center.x + Math.sin(orbit)*radius*Math.cos(elevation), center.y + Math.sin(elevation)*radius, center.z + Math.cos(orbit)*radius*Math.cos(elevation));
@@ -1428,7 +1435,7 @@ animationButton.onclick = () => {
   if(!previewPlaying)stopPreviewSounds();
   animationButton.textContent = previewPlaying ? 'Pause animation' : 'Play animation';
 };
-document.querySelector<HTMLButtonElement>('#restart-animation')!.onclick = () => { previewTime = 0; };
+document.querySelector<HTMLButtonElement>('#restart-animation')!.onclick = () => { stopPreviewSounds();previewTime=0;previewSoundTime=-1;silentPreviewDepth++;try{previewAnimation(0);}finally{silentPreviewDepth--;} };
 const grid = new T.GridHelper(12, 24, 0x52768b, 0x344c60);
 grid.position.y = -0.25;
 previewScene.add(grid);
