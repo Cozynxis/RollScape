@@ -886,7 +886,7 @@ buildCourse();
 const ball=mesh(new T.SphereGeometry(BALL_RADIUS, 48, 32),ballMaterial, 0, BALL_RADIUS, 0);
 
 scene.add(ball);
-let state:'menu'|'ready'|'playing'|'paused'|'dying'|'ended'='menu',x=0,target=0,distance=0,y=BALL_RADIUS,vy=0,last=0,drag=false,px=0,prevRow=-1;
+let state:'menu'|'ready'|'playing'|'paused'|'dying'|'celebrating'|'ended'='menu',x=0,target=0,distance=0,y=BALL_RADIUS,vy=0,last=0,drag=false,px=0,prevRow=-1;
 const keys=new Set<string>();
 let best=0;
 try {
@@ -949,10 +949,28 @@ function beginRun() {
   document.body.classList.add('playing');
 }
 ready.onclick = beginRun;
+let shake=0, lateralVelocity=0, finishTime=0;
+const fxGeometry=new T.OctahedronGeometry(.065);
+const fxMaterials=[0xffe26b,0xffffff,0x68eaff,0xffa64a].map(color=>new T.MeshBasicMaterial({color}));
+const effects:{mesh:T.Mesh;velocity:T.Vector3;age:number;life:number}[]=[];
+function burst(position:T.Vector3,count:number,celebrate=false){
+  for(let i=0;i<count;i++){
+    const m=new T.Mesh(fxGeometry,fxMaterials[i%fxMaterials.length]);
+    m.position.copy(position);scene.add(m);
+    const a=i*2.399;
+    effects.push({mesh:m,velocity:new T.Vector3(Math.cos(a)*(celebrate?3:1.6),1+Math.random()*2,Math.sin(a)*(celebrate?3:1.6)),age:0,life:celebrate?1.4:.65});
+  }
+}
+function clearEffects(){for(const p of effects)scene.remove(p.mesh);effects.length=0;}
+function sphereBox(cx:number,cy:number,cz:number,hx:number,hy:number,hz:number){
+  const dx=Math.max(Math.abs(x-cx)-hx,0),dy=Math.max(Math.abs(y-cy)-hy,0),dz=Math.max(Math.abs(-distance-cz)-hz,0);
+  return dx*dx+dy*dy+dz*dz<=BALL_RADIUS*BALL_RADIUS;
+}
 function start() {
   switchPage('home');
   applyTheme(selected===1?5:0);
   x=target=distance=0;
+  lateralVelocity=shake=finishTime=0;clearEffects();ball.scale.setScalar(1);
   y=BALL_RADIUS;
   vy=0;
   prevRow=-1;
@@ -976,6 +994,7 @@ function start() {
   for (const laser of lasers) laser.beam.rotation.z = laserSwing(0, laser.row);
 }
 function end(win:boolean) {
+  if(win&&state==='playing'){state='celebrating';finishTime=0;distance=length;deathCamera=distance;burst(new T.Vector3(x,y,-distance),64,true);return;}
   if(!win && state==='playing') {
     state='dying'; deathTime=0; deathCamera=distance; deathFall=y< BALL_RADIUS-.08;
     if(!deathFall) {
@@ -1061,7 +1080,10 @@ function frame(now:number) {
     const dx=(Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')))*5*dt;
     target=T.MathUtils.clamp(target+dx,-2.15,2.15);
     const oldX=x;
-    x = T.MathUtils.lerp(x, target, 1-Math.exp(-dt*30));
+    const omega=24, delta=x-target, decay=Math.exp(-omega*dt), temp=(lateralVelocity+omega*delta)*dt;
+    x=target+(delta+temp)*decay;
+    lateralVelocity=(lateralVelocity-omega*temp)*decay;
+    x=T.MathUtils.clamp(x,-2.15,2.15);
     distance += levels[selected].speed * dt;
     for (const cannon of themeCannons) {
       const elapsed = (distance - cannon.row) / levels[selected].speed + (selected===1?1.55:2.65);
@@ -1069,7 +1091,7 @@ function frame(now:number) {
       const firing = cannon.animate(elapsed);
       if (firing && !cannon.fired) {
         cannon.fired = true;
-        playSound('explosion');
+        playSound('explosion');shake=Math.max(shake,.19);
         applyTheme(cannon.theme);
       }
       if (firing && cannon.beam.visible) {
@@ -1119,7 +1141,7 @@ function frame(now:number) {
       gem.rotation.y += dt * 3.5;
       gem.rotation.z = Math.sin(distance * 0.9 + gem.position.z) * 0.18;
       gem.position.y = 0.55 + Math.sin(distance * 1.4 + gem.position.z) * 0.12;
-      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;playSound('pickup');}
+      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;playSound('pickup');burst(gem.position,16);}
     }
     for (const laser of lasers) {
       if (laser.row < distance - 14 || laser.row > distance + 100) continue;
@@ -1140,10 +1162,10 @@ function frame(now:number) {
       const angle = hammerSwing(distance / levels[selected].speed, hammer.row);
       const previousAngle=hammer.pivot.rotation.z;
       hammer.pivot.rotation.z = angle;
-      if(Math.abs(hammer.row-distance)<12&&((previousAngle>.18&&angle<=.18)||(previousAngle<Math.PI-.18&&angle>=Math.PI-.18)))playSound('boom');
+      if(Math.abs(hammer.row-distance)<12&&((previousAngle>.18&&angle<=.18)||(previousAngle<Math.PI-.18&&angle>=Math.PI-.18))){playSound('boom');shake=Math.max(shake,.10);}
       const headX = hammer.lane + Math.cos(angle) * 1.18;
       const headY = 0.35 + Math.sin(angle) * 1.18;
-      if (Math.abs(hammer.row - distance) < 0.65 && Math.abs(headX - x) < 0.65 && Math.abs(headY - y) < 0.75) { end(false); break; }
+      if (sphereBox(headX,headY,-hammer.row,.40,.40,.40)) { end(false); break; }
     }
     for(const o of obstacles) {
       if (o.row < distance - 14 || o.row > distance + 100) continue;
@@ -1152,7 +1174,7 @@ function frame(now:number) {
         o.mesh.position.x = o.lane + Math.sin(distance * 0.7 + o.row) * 0.65;
         o.mesh.rotation.y = Math.sin(distance * 0.7 + o.row) * 0.12;
       }
-      if(state === 'playing' && Math.abs(o.row-distance)<.66&&Math.abs(o.mesh.position.x-x)<.72&&y<1.45&&y>-.3) {
+      if(state === 'playing' && sphereBox(o.mesh.position.x,.48,-o.row,.40,.48,.40)) {
         end(false);
         break;
       }
@@ -1163,6 +1185,13 @@ function frame(now:number) {
     }
     progress.textContent=Math.min(100,Math.floor(distance/length*100))+'%';
   }
+  if(state==='celebrating'){
+    finishTime+=dt;
+    y=BALL_RADIUS+Math.sin(Math.min(1,finishTime/1.2)*Math.PI)*.65;
+    ball.rotation.y+=dt*5;
+    if(finishTime>=1.5){y=BALL_RADIUS;end(true);}
+  }
+  if(state!=='paused')for(let i=effects.length-1;i>=0;i--){const p=effects[i];p.age+=dt;p.velocity.y-=dt*4;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.rotation.x+=dt*5;p.mesh.scale.setScalar(Math.max(.01,1-p.age/p.life));if(p.age>=p.life){scene.remove(p.mesh);effects.splice(i,1);}}
   if(state==='dying') {
     deathTime+=dt;
     deathCamera+=levels[selected].speed*dt*Math.max(0,1-deathTime/.22);
@@ -1191,8 +1220,11 @@ function frame(now:number) {
   }
   ball.position.set(x, y, -distance);
   const cameraDistance=state==='dying'||state==='ended'?deathCamera:distance;
-  camera.position.set(0, 4.65, -cameraDistance + 4.5);
-  camera.lookAt(0, 0, -cameraDistance - 3.8);
+  shake*=Math.exp(-dt*10);
+  const sx=Math.sin(now*.071)*shake,sy=Math.cos(now*.083)*shake*.65;
+  const finishZoom=state==='celebrating'?T.MathUtils.smoothstep(finishTime,0,1)*.65:0;
+  camera.position.set(sx,4.65+sy-finishZoom,-cameraDistance+4.5-finishZoom);
+  camera.lookAt(0,0,-cameraDistance-3.8+finishZoom);
   sun.position.set(-8,14,-distance+6);
   sun.target.position.set(0,0,-distance-5);
   if (!menu.hidden && currentPage === 'models') renderPreview(now);
