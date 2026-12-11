@@ -44,6 +44,8 @@ themeLevels.push({ ...levels[1], name:'Desert',sky:0xd98639,colors:[0xc49b36,0xe
 levels.push({name:'Space',length:480,speed:7,sky:0x071d29,colors:[0x102536,0x18394a,0x0a1928],stars:3});
 themeLevels.push({...levels[2],name:'Seaworld Blue'},{...levels[2],name:'Seaworld Purple',sky:0xe9a087,colors:[0x985cae,0xd18acb,0x633e8c]});
 themeLevels.push({...levels[3],name:'Alien Planet'},{...levels[3],name:'Alien Territory',sky:0x132b40,colors:[0x13273c,0x1b3951,0x101e32]});
+levels.push({name:'Halloween',length:480,speed:7,sky:0x536ee2,colors:[0x423b79,0x665ba3,0x29233f],stars:3});
+themeLevels.push({...levels[4],name:'Skeleton Night'},{...levels[4],name:'Hurricane Night',sky:0x999999,colors:[0x555555,0x999999,0x292929]});
 const forestBackgroundUrl = new URL('./forest-background.svg', document.baseURI).href;
 const course = new T.Group();
 const chunks = new Map<number, T.Group>();
@@ -736,6 +738,7 @@ function makeStar(parent:T.Group) {
   };
   animate(0); return {root,animate};
 }
+themes.push({...themes[3],tree:['#33263d','#40316a','#62508e','#9680c4'],ball:0xff982e,base:0x55417e,housing:0x29213d,rock:0x4c3a72,body:0x34284c,top:0x8173bc,accent:0xbba4ff,wood:0x49364f,green:0x66518e,gem:0xff9a27,jump:0xc2aaff},{...themes[3],tree:['#333333','#555555','#888888','#bbbbbb'],ball:0xff982e,base:0x777777,housing:0x292929,rock:0x555555,body:0x333333,top:0xaaaaaa,accent:0xeeeeee,wood:0x444444,green:0x777777,gem:0xff9a27,jump:0xdddddd});
 function applyTheme(index: number) {
   activeTheme = index;
   const theme = themes[index];
@@ -749,17 +752,17 @@ function applyTheme(index: number) {
   gemMaterial.color.setHex(theme.gem);
   pulseMaterial.color.setHex(theme.jump);
   pulseMaterial.emissive.setHex(theme.jump);
-  scene.background = [0,4,5,6,7,8,9].includes(index) ? null : new T.Color(level.sky);
-  renderer.setClearColor(level.sky, [0,4,5,6,7,8,9].includes(index) ? 0 : 1);
-  canvas.style.background = index>=8?'url("'+new URL(index===8?'./AlienPlanet.webp':'./Alien_Territory_BG.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#071522,#00a8ad)':index===6||index===7?'url("'+new URL(index===6?'./Tsunami.webp':'./Purpur_Waters_BG.webp',document.baseURI).href+'") center / cover no-repeat':index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : index===5?'linear-gradient(#a0e8f7, #ffffff 65%)':index===4?'url("'+new URL('./desert-background.svg',document.baseURI).href+'") center / cover no-repeat':'none';
-  document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon', 'untextured','desert','desert-intro','seaworld-blue','seaworld-purple','alien-planet','alien-territory'][index];
+  scene.background = [0,4,5,6,7,8,9,10,11].includes(index) ? null : new T.Color(level.sky);
+  renderer.setClearColor(level.sky, [0,4,5,6,7,8,9,10,11].includes(index) ? 0 : 1);
+  canvas.style.background = index>=10?'url("'+new URL(index===10?'./Skeleton_Night.webp':'./Hurricane_Night.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#111111,'+(index===10?'#536ee2':'#999999')+')':(index>=8&&index<=9)?'url("'+new URL(index===8?'./AlienPlanet.webp':'./Alien_Territory_BG.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#071522,#00a8ad)':index===6||index===7?'url("'+new URL(index===6?'./Tsunami.webp':'./Purpur_Waters_BG.webp',document.baseURI).href+'") center / cover no-repeat':index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : index===5?'linear-gradient(#a0e8f7, #ffffff 65%)':index===4?'url("'+new URL('./desert-background.svg',document.baseURI).href+'") center / cover no-repeat':'none';
+  document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon', 'untextured','desert','desert-intro','seaworld-blue','seaworld-purple','alien-planet','alien-territory','skeleton-night','hurricane-night'][index];
   scene.fog = new T.Fog(level.sky, 25, 90);
   mats.forEach((mat,i) => mat.color.setHex(level.colors[i]));
-  for(const entry of fallingSurfaces) entry.material.color.setHex(level.colors[0]).lerp(new T.Color(entry.instant?0x447caa:0x302438),entry.instant?.35:.72);
-  trim.color.setHex(index>=8?theme.accent:index===0?level.colors[2]:level.colors[0]);
-  trim.emissive.setHex(index>=8?theme.accent:index === 2 ? 0x12aacc : 0);
-  trim.emissiveIntensity=index>=8?.65:1;
-  for(const mat of [dark,cubeTop,laserBase,laserHousing,rockMat]){mat.metalness=index>=8?.65:0;mat.roughness=index>=8?.32:.7;}
+  for(const entry of fallingSurfaces) entry.material.color.setHex(level.colors[0]).lerp(new T.Color(index===11?(entry.instant?0xaaaaaa:0x333333):(entry.instant?0x447caa:0x302438)),entry.instant?.35:.72);
+  trim.color.setHex((index>=8&&index<=9)?theme.accent:index===0?level.colors[2]:level.colors[0]);
+  trim.emissive.setHex((index>=8&&index<=9)?theme.accent:index === 2 ? 0x12aacc : 0);
+  trim.emissiveIntensity=(index>=8&&index<=9)?.65:1;
+  for(const mat of [dark,cubeTop,laserBase,laserHousing,rockMat]){mat.metalness=(index>=8&&index<=9)?.65:0;mat.roughness=(index>=8&&index<=9)?.32:.7;}
   rockMat.color.setHex(theme.rock);
   lasersMaterial.color.setHex(theme.accent);
   laserHalo.color.setHex(theme.accent);
@@ -789,14 +792,14 @@ function buildCourse() {
   hammers.length = 0;
   lasers.length = 0;
   const level = levels[selected];
-  applyTheme(selected===3?8:selected===2?6:selected===1?5:0);
+  applyTheme(selected===4?10:selected===3?8:selected===2?6:selected===1?5:0);
   length = level.length;
   const occupied = new Set<string>();
   const free = (lane: number, row: number) => tiles.has(lane + ':' + row) && !occupied.has(lane + ':' + row);
   const reserve = (lane: number, row: number) => occupied.add(lane + ':' + row);
   for(let row=-8;row<=length+5;row++) {
   for(let lane=-2;lane<=2;lane++) {
-    const jumpStarts=selected===3?[40,104,168,232,296,360,424]:selected===2?[32,88,144,200,256,312,376]:selected===1?[24,112,208,304,400,496,592,688,744]:[24,80,136,200];
+    const jumpStarts=selected>=3?[40,104,168,232,296,360,424]:selected===2?[32,88,144,200,256,312,376]:selected===1?[24,112,208,304,400,496,592,688,744]:[24,80,136,200];
     if(jumpStarts.some(start=>row>start&&row<=start+4)) continue;
     const jumpApproach=jumpStarts.some(start=>row>=start-2&&row<=start+6);
     const section = Math.floor(Math.max(0,row-12)/(selected===1?24:16))%4;
@@ -894,7 +897,7 @@ if(selected<2) for (let row = 20; row < length - 8; row += 32) {
     if (free(-1,row)) { makeHammer(-1,row); reserve(-1,row); }
   }
 }
-if(selected<2) for (let row = 8; row < length; row += 13) {
+if(selected<2||selected===4) for (let row = 8; row < length; row += 13) {
   const lane = [1, 0, -1, 2, -2].find(lane =>
     free(lane,row) && free(lane,row-1) && free(lane,row+1) &&
     !hammers.some(h => Math.abs(h.row-row)<=2) &&
@@ -1020,7 +1023,7 @@ function sphereBox(cx:number,cy:number,cz:number,hx:number,hy:number,hz:number){
 }
 function start() {
   switchPage('home');
-  applyTheme(selected===3?8:selected===2?6:selected===1?5:0);
+  applyTheme(selected===4?10:selected===3?8:selected===2?6:selected===1?5:0);
   x=target=distance=0;
   shake=finishTime=0;clearEffects();ball.scale.setScalar(1);
   y=BALL_RADIUS;
@@ -1136,6 +1139,7 @@ function frame(now:number) {
     distance += levels[selected].speed * dt;
     if(selected===2&&activeTheme===6&&distance>=210)applyTheme(7);
     if(selected===3&&activeTheme===8&&distance>=240)applyTheme(9);
+    if(selected===4&&activeTheme===10&&distance>=240)applyTheme(11);
     for (const cannon of themeCannons) {
       const elapsed = (distance - cannon.row) / levels[selected].speed + (selected===1?1.55:2.65);
       if (elapsed < 0 || elapsed >= (selected===1?3.2:4.5)) { cannon.animate(0); continue; }
@@ -1298,7 +1302,7 @@ const previewCamera = new T.PerspectiveCamera(42, 1, 0.001, 10000);
 const previewRoot = new T.Group();
 const spaceEdgeMaterial=new T.LineBasicMaterial({color:0x00ffdb,transparent:true,opacity:.22});
 function styleSpacePreview(){
-  const space=activeTheme>=8;
+  const space=(activeTheme>=8&&activeTheme<=9);
   spaceEdgeMaterial.color.setHex(themes[activeTheme].accent);
   const meshes:T.Mesh[]=[];
   previewRoot.traverse(obj=>{if(obj instanceof T.Mesh)meshes.push(obj);});
@@ -1359,8 +1363,8 @@ function makeUfo(parent:T.Group){
   let wasFiring=false;
   const animate=(time:number)=>{
     const t=((time%3.6)+3.6)%3.6,theme=themes[activeTheme];
-    hull.color.setHex(activeTheme>=8?0x30363c:theme.housing);panel.color.setHex(activeTheme>=8?0x42494e:theme.top);hull.metalness=panel.metalness=activeTheme>=8?.28:.65;hull.roughness=panel.roughness=activeTheme>=8?.48:.32;light.color.setHex(theme.accent);halo.color.setHex(theme.accent);ringMat.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.55);
-    ship.children.forEach(child=>{if(child instanceof T.Line&&child.userData.ufoSeam&&child.material instanceof T.LineBasicMaterial){child.material.color.setHex(theme.accent);child.material.opacity=activeTheme>=8?.38:.65;}});
+    hull.color.setHex((activeTheme>=8&&activeTheme<=9)?0x30363c:theme.housing);panel.color.setHex((activeTheme>=8&&activeTheme<=9)?0x42494e:theme.top);hull.metalness=panel.metalness=(activeTheme>=8&&activeTheme<=9)?.28:.65;hull.roughness=panel.roughness=(activeTheme>=8&&activeTheme<=9)?.48:.32;light.color.setHex(theme.accent);halo.color.setHex(theme.accent);ringMat.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.55);
+    ship.children.forEach(child=>{if(child instanceof T.Line&&child.userData.ufoSeam&&child.material instanceof T.LineBasicMaterial){child.material.color.setHex(theme.accent);child.material.opacity=(activeTheme>=8&&activeTheme<=9)?.38:.65;}});
     ship.position.y=1.48+Math.sin(time*2.8)*.055;ship.rotation.y=time*.55;
     const firing=t>=.85&&t<1.95;
     if(firing&&!wasFiring)playSound('portal');wasFiring=firing;
@@ -1404,7 +1408,7 @@ function makeSideUfo(parent:T.Group){
   let fired=false;
   const animate=(time:number)=>{
     const t=((time%3.6)+3.6)%3.6,theme=themes[activeTheme];
-    metal.color.setHex(activeTheme>=8?0x3c474c:theme.housing);metal.metalness=activeTheme>=8?.28:.6;metal.roughness=activeTheme>=8?.48:.36;energy.color.setHex(theme.accent);glow.color.setHex(theme.accent);
+    metal.color.setHex((activeTheme>=8&&activeTheme<=9)?0x3c474c:theme.housing);metal.metalness=(activeTheme>=8&&activeTheme<=9)?.28:.6;metal.roughness=(activeTheme>=8&&activeTheme<=9)?.48:.36;energy.color.setHex(theme.accent);glow.color.setHex(theme.accent);
     crystal.position.set(-.68,1.52+Math.sin(time*2.5)*.035,0);crystal.rotation.z=Math.atan2(.68,crystal.position.y);
     const firing=t>=.85&&t<2.1;
     if(firing&&!fired)playSound('portal');fired=firing;
@@ -1546,7 +1550,7 @@ function makeOverheadGate(parent:T.Group,mode:'open'|'static'|'close'='open'){
   }
   let lastCycle=-1;
   const animate=(time:number)=>{
-    const theme=themes[activeTheme],space=activeTheme>=8;
+    const theme=themes[activeTheme],space=(activeTheme>=8&&activeTheme<=9);
     details.visible=space;beamDetails.visible=space;beam.visible=!space;normalParts.forEach(p=>p.visible=!space);glow.color.setHex(activeTheme===9?0x59d9ff:0x00eaff);
     alloy.color.setHex(activeTheme===9?0x28384e:0x303b40);edge.color.setHex(activeTheme===9?0x758eaa:0x65777b);inset.color.setHex(activeTheme===9?0x14243d:0x102e30);rivet.color.setHex(activeTheme===9?0xb2c9e2:0x91b7b4);
     const t=((time%3.6)+3.6)%3.6;
@@ -1586,7 +1590,7 @@ function makeMiniCommunicationTower(parent:T.Group){
   const pulse=part(root,new T.TorusGeometry(.43,.032,8,48),pulseMat,0,1.6,0);pulse.rotation.x=Math.PI/2;
   let previous=-1;
   const animate=(time:number)=>{
-    const t=((time%3.2)+3.2)%3.2,theme=themes[activeTheme],space=activeTheme>=8;
+    const t=((time%3.2)+3.2)%3.2,theme=themes[activeTheme],space=(activeTheme>=8&&activeTheme<=9);
     body.color.setHex(space?0x173b4c:theme.housing);
     frame.color.setHex(space?0x597781:0xf4f4f4);
     orbMat.color.setHex(theme.accent);orbMat.emissive.setHex(theme.accent);
@@ -1625,7 +1629,7 @@ function makeSpaceTower(parent:T.Group){
     part(panel,new T.BoxGeometry(.12,.52,.045),trim,0,.47,.414);
     part(panel,new T.BoxGeometry(.035,.43,.025),light,0,.49,.445);
   }
-  const animate=(_time:number)=>{const theme=themes[activeTheme],space=activeTheme>=8;metal.color.setHex(space?(activeTheme===9?0x26374a:0x30363b):theme.housing);trim.color.setHex(space?(activeTheme===9?0x526d85:0x505b61):theme.top);light.color.setHex(space?(activeTheme===9?0x59d9ff:0x00eaff):theme.accent);};
+  const animate=(_time:number)=>{const theme=themes[activeTheme],space=(activeTheme>=8&&activeTheme<=9);metal.color.setHex(space?(activeTheme===9?0x26374a:0x30363b):theme.housing);trim.color.setHex(space?(activeTheme===9?0x526d85:0x505b61):theme.top);light.color.setHex(space?(activeTheme===9?0x59d9ff:0x00eaff):theme.accent);};
   animate(0);return {root,animate};
 }
 
@@ -1649,7 +1653,7 @@ function makeSatelliteDish(parent:T.Group){
   const pulseMat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,opacity:0});
   const pulse=part(dish,new T.TorusGeometry(.35,.023,8,40),pulseMat,0,.48,0);pulse.rotation.x=Math.PI/2;
   let previous=-1;
-  const animate=(time:number)=>{const theme=themes[activeTheme],space=activeTheme>=8,t=((time%3.2)+3.2)%3.2;
+  const animate=(time:number)=>{const theme=themes[activeTheme],space=(activeTheme>=8&&activeTheme<=9),t=((time%3.2)+3.2)%3.2;
     swivel.rotation.y=time*Math.PI/2;
     metal.color.setHex(space?(activeTheme===9?0x26374a:0x303b40):theme.housing);shell.color.setHex(space?(activeTheme===9?0x496580:0x486367):theme.top);trim.color.setHex(space?(activeTheme===9?0x7898b4:0x648487):theme.base);
     glow.color.setHex(theme.accent);pulseMat.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.45);
@@ -1673,7 +1677,7 @@ function makeRoller(parent:T.Group){
  part(spaceParts,new T.TorusGeometry(.35,.035,6,12),rimMat,0,0,sign*.245);
  part(spaceParts,new T.TorusGeometry(.285,.019,6,12),glow,0,0,sign*.255);
  for(let i=0;i<3;i++){const shape=new T.Shape();shape.moveTo(0,0);shape.bezierCurveTo(.15,-.09,.29,.03,.24,.17);shape.bezierCurveTo(.20,.05,.08,.08,.025,.13);shape.bezierCurveTo(-.04,.10,-.06,.035,0,0);shape.closePath();const blade=part(spaceParts,new T.ShapeGeometry(shape,16),glow,0,0,sign*.265);blade.rotation.z=i*Math.PI*2/3;}}
- const animate=(time:number)=>{const theme=themes[activeTheme],space=activeTheme>=8;classic.visible=!space;spaceParts.visible=space;rubber.color.setHex(space?(activeTheme===9?0x142344:0x102b29):0x55514d);hub.color.setHex(space?(activeTheme===9?0x4168b5:0x146b65):theme.top);glow.color.setHex(space?(activeTheme===9?0x83baff:0x62ffe0):theme.accent);hub.metalness=space?.55:.15;rimMat.color.setHex(activeTheme===9?0x9aaecb:0x237d75);const p=(1-Math.cos(time*Math.PI/1.40))*.5;root.position.x=-2+4*p;wheel.rotation.z=-4*p/.43;};
+ const animate=(time:number)=>{const theme=themes[activeTheme],space=(activeTheme>=8&&activeTheme<=9);classic.visible=!space;spaceParts.visible=space;rubber.color.setHex(space?(activeTheme===9?0x142344:0x102b29):0x55514d);hub.color.setHex(space?(activeTheme===9?0x4168b5:0x146b65):theme.top);glow.color.setHex(space?(activeTheme===9?0x83baff:0x62ffe0):theme.accent);hub.metalness=space?.55:.15;rimMat.color.setHex(activeTheme===9?0x9aaecb:0x237d75);const p=(1-Math.cos(time*Math.PI/1.40))*.5;root.position.x=-2+4*p;wheel.rotation.z=-4*p/.43;};
  animate(0);return {root,animate};
 }
 
@@ -1694,7 +1698,7 @@ function makeJumpPad(parent:T.Group){
  }
  const flashMat=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,depthWrite:false});
  const flash=part(root,new T.PlaneGeometry(.85,.85),flashMat,0,.125,0);flash.rotation.x=-Math.PI/2;
- const animate=(age:number)=>{const theme=themes[activeTheme],space=activeTheme>=8;base.color.setHex(space?(activeTheme===9?0x253750:0x183e40):theme.housing);surface.color.copy(pulseMaterial.color);surface.emissive.copy(pulseMaterial.color);accent.color.setHex(space?theme.accent:0xffffff);base.metalness=space?.55:.15;flashMat.opacity=age>=0&&age<.24?.85*Math.pow(1-age/.24,2):0;flash.visible=flashMat.opacity>0;};
+ const animate=(age:number)=>{const theme=themes[activeTheme],space=(activeTheme>=8&&activeTheme<=9);base.color.setHex(space?(activeTheme===9?0x253750:0x183e40):theme.housing);surface.color.copy(pulseMaterial.color);surface.emissive.copy(pulseMaterial.color);accent.color.setHex(space?theme.accent:0xffffff);base.metalness=space?.55:.15;flashMat.opacity=age>=0&&age<.24?.85*Math.pow(1-age/.24,2):0;flash.visible=flashMat.opacity>0;};
  animate(-1);return {root,animate};
 }
 
@@ -1791,7 +1795,7 @@ function switchPage(page: MenuPage) {
   if (page === 'models') {
     applyTheme(libraryTheme);
     showLibrary();
-  } else applyTheme(selected===3?8:selected===2?6:selected===1?5:0);
+  } else applyTheme(selected===4?10:selected===3?8:selected===2?6:selected===1?5:0);
 }
 function renderLevels() {
   const list = document.querySelector('#level-list')!;
@@ -1843,7 +1847,7 @@ function showLibrary(){
   } finally {silentPreviewDepth--;}
 }
 back.onclick=showLibrary;
-const themeImages:Record<number,string>={0:'forest-background.svg',4:'desert-background.svg',6:'Tsunami.webp',7:'Purpur_Waters_BG.webp',8:'AlienPlanet.webp',9:'Alien_Territory_BG.webp'};
+const themeImages:Record<number,string>={0:'forest-background.svg',4:'desert-background.svg',6:'Tsunami.webp',7:'Purpur_Waters_BG.webp',8:'AlienPlanet.webp',9:'Alien_Territory_BG.webp',10:'Skeleton_Night.webp',11:'Hurricane_Night.webp'};
 themeLevels.forEach((theme,index)=>{
   const button=document.createElement('button');button.className='theme-card';
   const swatch=document.createElement('span');swatch.style.background=themeImages[index]?'url("'+new URL(themeImages[index],document.baseURI).href+'") center/cover':'linear-gradient(#'+theme.sky.toString(16).padStart(6,'0')+',#'+theme.colors[0].toString(16).padStart(6,'0')+')';
