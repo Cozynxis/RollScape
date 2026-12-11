@@ -980,15 +980,15 @@ async function enterLevel(index: number) {
   try {
     fade.style.opacity = '0';
     await paint();
-    await fade.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-in-out', fill: 'forwards' }).finished;
+    await fade.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-in-out', fill: 'forwards' }).finished;
     fade.style.opacity = '1';
     fade.getAnimations().forEach(animation => animation.cancel());
     await paint();
     selectLevel(index);
     start();
     await paint();
-    await wait(120);
-    await fade.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, easing: 'ease-in-out', fill: 'forwards' }).finished;
+    await wait(0);
+    await fade.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in-out', fill: 'forwards' }).finished;
   } finally {
     fade.style.opacity = '0';
     fade.getAnimations().forEach(animation => animation.cancel());
@@ -1239,7 +1239,7 @@ function frame(now:number) {
       if(y< BALL_RADIUS-.22)end(false);
       else if(distance>=length)end(true);
     }
-    progress.textContent=Math.min(100,Math.floor(distance/length*100))+'%';
+    progress.textContent=Math.min(100,Math.floor(distance/length*100))+'%';document.querySelector<HTMLElement>('#hud')!.style.setProperty('--progress',progress.textContent);
   }
   if(state==='celebrating'){
     finishTime+=dt;
@@ -2126,30 +2126,40 @@ const thumbRenderer=new T.WebGLRenderer({canvas:thumbCanvas,antialias:true,alpha
 thumbRenderer.setSize(300,190,false);
 const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
 const thumbPose=[.8,.8,.8,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.65];
+let galleryGeneration=0;
 function showLibrary(){
-  stopPreviewSounds();silentPreviewDepth++;
-  try {
-  viewerOpen=false;previewPlaying=false;viewer.hidden=true;controls.hidden=true;back.hidden=true;library.hidden=false;
-  document.querySelector('#model-title')!.textContent='Model Library';
-  if(thumbnailsDirty){
-    library.replaceChildren();
-    modelNames.forEach((name,index)=>{
-      loadModel(index);previewAnimation(index===36?.45:index===34?.8:index===32?1.2:thumbPose[index]??0);
-      const bounds=new T.Box3().setFromObject(previewRoot),center=bounds.getCenter(new T.Vector3());
-      const radius=Math.max(.6,bounds.getSize(new T.Vector3()).length())*1.35;
-      thumbCamera.position.copy(center).add(new T.Vector3(.65,.48,1).normalize().multiplyScalar(radius));thumbCamera.lookAt(center);
-      thumbRenderer.render(previewScene,thumbCamera);
-      const button=document.createElement('button');button.className='model-card';
-      const img=document.createElement('img');img.src=thumbCanvas.toDataURL();img.alt=name;
-      const label=document.createElement('strong');label.textContent=name;button.append(img,label);
-      button.onclick=()=>{viewerOpen=true;library.hidden=true;viewer.hidden=false;controls.hidden=false;back.hidden=false;themePanel.hidden=true;loadModel(index);previewPlaying=true;previewLast=0;document.querySelector('#toggle-animation')!.textContent='Pause animation';};
-      library.append(button);
-    });
-    thumbnailsDirty=false;
-  }
-  document.querySelector('#model-title')!.textContent='Model Library';
-  } finally {silentPreviewDepth--;}
+ stopPreviewSounds();viewerOpen=false;previewPlaying=false;viewer.hidden=true;controls.hidden=true;back.hidden=true;library.hidden=false;
+ document.querySelector('#model-title')!.textContent='Model Library';
+ const search=document.querySelector<HTMLInputElement>('#model-search')!;
+ search.hidden=false;
+ if(!thumbnailsDirty)return;
+ const generation=++galleryGeneration;
+ library.replaceChildren();
+ const cards=modelNames.map((name,index)=>{
+ const button=document.createElement('button');button.className='model-card';
+ const img=document.createElement('img');img.alt=name;
+ const label=document.createElement('strong');label.textContent=name;button.append(img,label);
+ button.hidden=!name.toLowerCase().includes(search.value.toLowerCase());
+ button.onclick=()=>{galleryGeneration++;viewerOpen=true;library.hidden=true;search.hidden=true;viewer.hidden=false;controls.hidden=false;back.hidden=false;themePanel.hidden=true;loadModel(index);previewPlaying=true;previewLast=0;document.querySelector('#toggle-animation')!.textContent='Pause animation';};
+ library.append(button);return img;
+ });
+ let index=0;
+ function batch(){
+ if(generation!==galleryGeneration||viewerOpen||currentPage!=='models')return;
+ silentPreviewDepth++;
+ try{
+ const name=modelNames[index];if(!name)return;
+ loadModel(index);previewAnimation(index===37?2:index===36?.45:index===34?.8:index===32?1.2:thumbPose[index]??0);
+ const bounds=new T.Box3().setFromObject(previewRoot),center=bounds.getCenter(new T.Vector3());
+ const radius=Math.max(.6,bounds.getSize(new T.Vector3()).length())*1.35;
+ thumbCamera.position.copy(center).add(new T.Vector3(.65,.48,1).normalize().multiplyScalar(radius));thumbCamera.lookAt(center);
+ thumbRenderer.render(previewScene,thumbCamera);cards[index].src=thumbCanvas.toDataURL();index++;
+ }finally{silentPreviewDepth--;}
+ if(index<cards.length)requestAnimationFrame(batch);else thumbnailsDirty=false;
+ }
+ requestAnimationFrame(batch);
 }
+document.querySelector<HTMLInputElement>('#model-search')!.oninput=()=>{const q=document.querySelector<HTMLInputElement>('#model-search')!.value.toLowerCase();Array.from(library.children).forEach((el,i)=>{(el as HTMLElement).hidden=!modelNames[i].toLowerCase().includes(q);});};
 back.onclick=showLibrary;
 const themeImages:Record<number,string>={0:'forest-background.svg',4:'desert-background.svg',6:'Tsunami.webp',7:'Purpur_Waters_BG.webp',8:'AlienPlanet.webp',9:'Alien_Territory_BG.webp',10:'Skeleton_Night.webp',11:'Hurricane_Night.webp'};
 themeLevels.forEach((theme,index)=>{
