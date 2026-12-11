@@ -1756,14 +1756,14 @@ function halloweenFaceTexture(profile:T.Vector2[],segments:number,shapes:number[
  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=512;
  const ctx=canvas.getContext('2d')!;
  ctx.fillStyle='#'+base.getHexString();ctx.fillRect(0,0,1024,512);
- const bottom=profile[0].y,top=profile[profile.length-1].y;
+ 
  function uv(x:number,y:number){
- let radius=profile[0].x;for(let i=1;i<profile.length;i++){if(y<=profile[i].y){const a=profile[i-1],b=profile[i];radius=T.MathUtils.lerp(a.x,b.x,T.MathUtils.clamp((y-a.y)/Math.max(.00001,b.y-a.y),0,1));break;}}
+ let radius=profile[0].x,v=0;for(let i=1;i<profile.length;i++){if(y<=profile[i].y){const a=profile[i-1],b=profile[i];const fraction=T.MathUtils.clamp((y-a.y)/Math.max(.00001,b.y-a.y),0,1);radius=T.MathUtils.lerp(a.x,b.x,fraction);v=(i-1+fraction)/(profile.length-1);break;}}
  const angle=Math.asin(T.MathUtils.clamp(x/Math.max(radius,.001),-.98,.98));
  const step=2*Math.PI/segments;
  const k=Math.floor(angle/step),a=k*step,b=a+step;
  const f=T.MathUtils.clamp((x-radius*Math.sin(a))/(radius*(Math.sin(b)-Math.sin(a))),0,1);
- return [(k+f)/segments*1024,(1-(y-bottom)/(top-bottom))*512];
+ return [(k+f)/segments*1024,(1-v)*512];
  }
  for(const points of shapes){for(const shift of [0,1024]){
  ctx.beginPath();for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];for(let j=0;j<16;j++){const f=j/16,[u,v]=uv(T.MathUtils.lerp(a[0],b[0],f),T.MathUtils.lerp(a[1],b[1],f));if(i===0&&j===0)ctx.moveTo(u+shift,v);else ctx.lineTo(u+shift,v);}}ctx.closePath();
@@ -1783,10 +1783,10 @@ function makePumpkin(parent:T.Group){
  part(body,new T.LatheGeometry(profile,12),skin,0,0,0);
  const stalk=part(body,new T.CylinderGeometry(.065,.085,.20,5),stem,0,.72,0);stalk.rotation.z=-.20;
  const shapes:number[][][]=[];function face(points:number[][]){shapes.push(points);}let paintedTheme=-1;
- face([[-.31,.45],[-.09,.39],[-.22,.30]]);
- face([[.31,.45],[.09,.39],[.22,.30]]);
- face([[-.045,.27],[.045,.27],[0,.35]]);
- face([[-.28,.25],[-.17,.16],[-.10,.21],[0,.14],[.10,.21],[.17,.16],[.28,.25],[.24,.12],[.10,.09],[0,.12],[-.10,.09],[-.24,.12]]);
+ face([[-.28,.46],[-.075,.38],[-.19,.30]]);
+ face([[.28,.46],[.075,.38],[.19,.30]]);
+ face([[-.045,.255],[.045,.255],[0,.325]]);
+ face([[-.29,.245],[-.18,.18],[-.11,.225],[0,.165],[.11,.225],[.18,.18],[.29,.245],[.25,.13],[.15,.105],[.10,.15],[0,.105],[-.10,.15],[-.15,.105],[-.25,.13]]);
  const animate=(time:number)=>{
   const gray=activeTheme===11,halloween=activeTheme===10,theme=themes[activeTheme];skin.color.setHex(gray?0x777777:halloween?0xb6532b:theme.body);stem.color.setHex(gray?0x555555:halloween?0x39712c:theme.green);cut.color.setHex(gray?0x333333:halloween?0x754321:theme.housing);glow.color.setHex(gray?0xffffff:halloween?0xffe16a:theme.accent);glow.emissive.copy(glow.color);if(paintedTheme!==activeTheme){skin.map?.dispose();skin.map=halloweenFaceTexture(profile,12,shapes,skin.color,glow.color,cut.color);skin.needsUpdate=true;paintedTheme=activeTheme;}skin.color.setHex(0xffffff);
   const t=((time%2.6)+2.6)%2.6,p=T.MathUtils.clamp((t-.35)/.8,0,1);
@@ -1808,7 +1808,7 @@ function makeGhost(parent:T.Group){
  face([[-.20,.85],[-.15,.90],[-.08,.87],[-.025,.79],[-.14,.79]]);
  face([[.20,.85],[.15,.90],[.08,.87],[.025,.79],[.14,.79]]);
  face([[-.20,.76],[-.13,.69],[-.09,.73],[-.045,.67],[0,.73],[.045,.67],[.09,.73],[.13,.69],[.20,.76],[.18,.59],[.10,.52],[.05,.55],[0,.50],[-.05,.55],[-.10,.52],[-.18,.59]]);
- const animate=(t:number)=>{body.position.y=.23+.10*Math.sin(t*3);arms[0].rotation.z=.15+.18*Math.sin(t*3);arms[1].rotation.z=-arms[0].rotation.z;const halloween=activeTheme===10||activeTheme===11,theme=themes[activeTheme];white.color.setHex(halloween?0xffffff:theme.top);white.emissive.setHex(halloween?0xffffff:theme.accent);black.color.setHex(halloween?0x111019:theme.housing);if(paintedTheme!==activeTheme){white.map?.dispose();white.map=halloweenFaceTexture(profile,16,shapes,white.color,black.color);white.needsUpdate=true;paintedTheme=activeTheme;}armMat.color.copy(white.color);armMat.emissive.copy(white.emissive);white.color.setHex(0xffffff);};animate(0);return {root,animate};
+ const animate=(t:number)=>{body.position.y=.23+.10*Math.sin(t*3);arms[0].rotation.z=.15+.18*Math.sin(t*3);arms[1].rotation.z=-arms[0].rotation.z;const halloween=activeTheme===10||activeTheme===11,theme=themes[activeTheme];white.color.setHex(halloween?0xffffff:theme.top);white.emissive.setHex(halloween?0xffffff:theme.accent);black.color.setHex(halloween?0x000000:theme.housing);if(paintedTheme!==activeTheme){white.map?.dispose();white.emissiveMap?.dispose();white.map=halloweenFaceTexture(profile,16,shapes,white.color,black.color);white.emissiveMap=halloweenFaceTexture(profile,16,shapes,new T.Color(0xffffff),new T.Color(0x000000));white.needsUpdate=true;paintedTheme=activeTheme;}armMat.color.copy(white.color);armMat.emissive.copy(white.emissive);white.color.setHex(0xffffff);};animate(0);return {root,animate};
 }
 
 function loadModel(index: number) {
