@@ -39,8 +39,9 @@ const themeLevels = [
   { name: 'Neon Circuit', length: 260, speed: 8, sky: 0x15151e, colors: [0x17192b, 0x202136, 0x17192b], stars: 3 },
   { name: 'Untextured', length: 240, speed: 6, sky: 0x09bde5, colors: [0x408ee1,0x519ce9,0x408ee1], stars: 2 }
 ];
-const levels = [{ ...themeLevels[0] }, {name:'Desert',length:780,speed:6.5,sky:0xe9faff,colors:[0xd0c8a4,0xe6dfc5,0xb6ab89],stars:2}];
+const levels = [{ ...themeLevels[0] }, {name:'Desert',length:780,speed:6.5,sky:0xe9faff,colors:[0xd0c8a4,0xe6dfc5,0xb6ab89],stars:2},{name:'Seaworld',length:420,speed:6.5,sky:0x29bce9,colors:[0x287bb6,0x53c7e9,0x164c87],stars:2}];
 themeLevels.push({ ...levels[1], name:'Desert',sky:0xd98639,colors:[0xc49b36,0xe1b94c,0xa77b25] },{...levels[1],name:'Desert Intro'});
+themeLevels.push({...levels[2],name:'Seaworld Blue'},{...levels[2],name:'Seaworld Purple',sky:0xe9a087,colors:[0x985cae,0xd18acb,0x633e8c]});
 const forestBackgroundUrl = new URL('./forest-background.svg', document.baseURI).href;
 const course = new T.Group();
 const chunks = new Map<number, T.Group>();
@@ -160,6 +161,7 @@ const themes = [
   {tree:['#98632e','#16834b','#209953','#3db65f'],ball:0xe7b23a,base:0xd8ad48,housing:0x916331,rock:0xb95b32,body:0x96602c,top:0xe0b75b,accent:0xffd65b,wood:0xa96b30,green:0x168c49,gem:0xffe994,jump:0xf9e17a},
   {tree:['#888888','#77a9aa','#99cccc','#bceeee'],ball:0x448ecb,base:0xadc4d0,housing:0x637b8a,rock:0xc9e7ed,body:0x647b8a,top:0xc0dce5,accent:0x56c9df,wood:0x9caab0,green:0x75b9bc,gem:0x55cbe5,jump:0xf1d66a}
 ];
+themes.push({...themes[3],ball:0x72e9ff,base:0x185b99,housing:0x18447e,rock:0x256fa8,body:0x154e85,top:0x70d9f3,accent:0x39e8ff,gem:0x8ffaff,jump:0x9ff5ff},{...themes[3],ball:0xffb6df,base:0x8e4a9e,housing:0x61356f,rock:0x995aa5,body:0x743c8a,top:0xe5a1d9,accent:0xff92d8,gem:0xffd5a5,jump:0xffd2a3});
 const cubeTop = new T.MeshStandardMaterial({ roughness: 0.7 });
 function beveledBlock(width: number, height: number, cut: number) {
   const h = width / 2;
@@ -722,10 +724,10 @@ function applyTheme(index: number) {
   gemMaterial.color.setHex(theme.gem);
   pulseMaterial.color.setHex(theme.jump);
   pulseMaterial.emissive.setHex(theme.jump);
-  scene.background = [0,4,5].includes(index) ? null : new T.Color(level.sky);
-  renderer.setClearColor(level.sky, [0,4,5].includes(index) ? 0 : 1);
-  canvas.style.background = index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : index===5?'linear-gradient(#a0e8f7, #ffffff 65%)':index===4?'url("'+new URL('./desert-background.svg',document.baseURI).href+'") center / cover no-repeat':'none';
-  document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon', 'untextured','desert','desert-intro'][index];
+  scene.background = [0,4,5,6,7].includes(index) ? null : new T.Color(level.sky);
+  renderer.setClearColor(level.sky, [0,4,5,6,7].includes(index) ? 0 : 1);
+  canvas.style.background = index===6||index===7?'url("'+new URL(index===6?'./Tsunami.webp':'./Purpur_Waters_BG.webp',document.baseURI).href+'") center / cover no-repeat':index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : index===5?'linear-gradient(#a0e8f7, #ffffff 65%)':index===4?'url("'+new URL('./desert-background.svg',document.baseURI).href+'") center / cover no-repeat':'none';
+  document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon', 'untextured','desert','desert-intro','seaworld-blue','seaworld-purple'][index];
   scene.fog = new T.Fog(level.sky, 25, 90);
   mats.forEach((mat,i) => mat.color.setHex(level.colors[i]));
   for(const entry of fallingSurfaces) entry.material.color.setHex(level.colors[0]).lerp(new T.Color(entry.instant?0x447caa:0x302438),entry.instant?.35:.72);
@@ -760,14 +762,14 @@ function buildCourse() {
   hammers.length = 0;
   lasers.length = 0;
   const level = levels[selected];
-  applyTheme(selected===1?5:0);
+  applyTheme(selected===2?6:selected===1?5:0);
   length = level.length;
   const occupied = new Set<string>();
   const free = (lane: number, row: number) => tiles.has(lane + ':' + row) && !occupied.has(lane + ':' + row);
   const reserve = (lane: number, row: number) => occupied.add(lane + ':' + row);
   for(let row=-8;row<=length+5;row++) {
   for(let lane=-2;lane<=2;lane++) {
-    const jumpStarts=selected===1?[24,112,208,304,400,496,592,688,744]:[24,80,136,200];
+    const jumpStarts=selected===2?[32,88,144,200,256,312,376]:selected===1?[24,112,208,304,400,496,592,688,744]:[24,80,136,200];
     if(jumpStarts.some(start=>row>start&&row<=start+4)) continue;
     const jumpApproach=jumpStarts.some(start=>row>=start-2&&row<=start+6);
     const section = Math.floor(Math.max(0,row-12)/(selected===1?24:16))%4;
@@ -776,20 +778,26 @@ function buildCourse() {
     if(Math.abs(lane-center)>width && !(selected===1&&Math.abs(row-72)<=1)) continue;
     if(selected===1&&Math.abs(row-72)<=1&&Math.abs(lane)===2) continue;
     if(jumpStarts.includes(row)&&lane!==0) continue;
-    if((selected===1?[150,270,366,462,558,654]:[30,90,150]).includes(row)&&lane===0) {
+    if(selected===2){
+      const chain=[48,112,168,224,280,344].find(start=>row>=start&&row<=start+3);
+      if(chain!==undefined&&lane===0){makeSpecialTile(lane,row,row===chain?'move':'auto',0,1);reserve(lane,row);continue;}
+      if([48,112,168,224,280,344].some(start=>row===start+4)&&lane===0)continue;
+      if(row%40>=18&&row%40<=20&&lane!==center&&lane!==0)continue;
+    }
+    if(selected!==2&&(selected===1?[150,270,366,462,558,654]:[30,90,150]).includes(row)&&lane===0) {
       makeSpecialTile(lane,row,'move',0,1); reserve(lane,row); continue;
     }
-    if((selected===1?[151,271,367,463,559,655]:[31,91,151]).includes(row)&&lane===0) continue;
-    if((selected===1?[96,180,252,348,444,540,636,732]:[48,112,176]).includes(row)) {
+    if(selected!==2&&(selected===1?[151,271,367,463,559,655]:[31,91,151]).includes(row)&&lane===0) continue;
+    if(selected!==2&&(selected===1?[96,180,252,348,444,540,636,732]:[48,112,176]).includes(row)) {
       makeSpecialTile(lane,row,'fall'); reserve(lane,row); continue;
     }
-    if((selected===1?[165,237,333,429,525,621,717]:[65,129,193]).some(start=>row>=start&&row<=start+2)&&lane!==0&&lane!==center) {
+    if(selected!==2&&(selected===1?[165,237,333,429,525,621,717]:[65,129,193]).some(start=>row>=start&&row<=start+2)&&lane!==0&&lane!==center) {
       makeSpecialTile(lane,row,'instant'); reserve(lane,row); continue;
     }
     tiles.add(lane+':'+row);
     mesh(box, trim, lane, -0.12, -row);
     mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], lane, 0.006, -row);
-    if(selected!==1&&row>12&&row<length-8&&row%9===0&&lane!==0&&lane===((row*7)%5)-2 && !jumpApproach) {
+    if(selected===0&&row>12&&row<length-8&&row%9===0&&lane!==0&&lane===((row*7)%5)-2 && !jumpApproach) {
       reserve(lane,row);
       const o = makeObstacle(lane, row);
       obstacles.push({mesh:o,lane,row,moving:false});
@@ -835,7 +843,7 @@ if(selected===1) for(const [row,direction] of [[100,-1],[156,1],[228,-1],[288,1]
     obstacles.push({mesh:hit,lane:l,row,moving:false});
   }
 }
-for (let row = 20; row < length - 8; row += 32) {
+if(selected!==2) for (let row = 20; row < length - 8; row += 32) {
   const lane = row % 64 === 20 ? -1 : 1;
   if (row % 64 === 52) {
     if (free(lane,row)) { makeRotatingLaser(lane,row); reserve(lane,row); }
@@ -843,7 +851,7 @@ for (let row = 20; row < length - 8; row += 32) {
     if (free(-1,row)) { makeHammer(-1,row); reserve(-1,row); }
   }
 }
-for (let row = 8; row < length; row += 13) {
+if(selected!==2) for (let row = 8; row < length; row += 13) {
   const lane = [1, 0, -1, 2, -2].find(lane =>
     free(lane,row) && free(lane,row-1) && free(lane,row+1) &&
     !hammers.some(h => Math.abs(h.row-row)<=2) &&
@@ -856,7 +864,7 @@ for (let row = 8; row < length; row += 13) {
 }
 
 
-  for (const [row, theme, side] of (selected===1?[[72,4,-1],[72,4,1]]:[[72,1,-1],[144,2,-1],[204,0,-1]])) {
+  if(selected!==2) for (const [row, theme, side] of (selected===1?[[72,4,-1],[72,4,1]]:[[72,1,-1],[144,2,-1],[204,0,-1]])) {
     const cannon = selected===1?makeLaserTower(course):makeThemeCannon(course);
     const edge = [-2, -1, 0, 1, 2].find(lane => tiles.has(lane + ':' + row)) ?? -2;
     const platform = selected===1?side*2:edge-1;
@@ -870,7 +878,7 @@ for (let row = 8; row < length; row += 13) {
     themeCannons.push({ row, theme, animate: cannon.animate, fired: false, beam: cannon.beam });
   }
   // Low-poly mountain scenery alongside the forest track.
-  for (let i = 0; i < Math.ceil(length / 4) + 4; i++) {
+  if(selected!==2) for (let i = 0; i < Math.ceil(length / 4) + 4; i++) {
     const side = i % 2 ? 1 : -1;
     const height = 4 + (i * 13 % 9);
     mesh(new T.ConeGeometry(2 + i % 4, height, 4), rockMat, side * (8 + i % 5), -5, -i * 4);
@@ -969,7 +977,7 @@ function sphereBox(cx:number,cy:number,cz:number,hx:number,hy:number,hz:number){
 }
 function start() {
   switchPage('home');
-  applyTheme(selected===1?5:0);
+  applyTheme(selected===2?6:selected===1?5:0);
   x=target=distance=0;
   shake=finishTime=0;clearEffects();ball.scale.setScalar(1);
   y=BALL_RADIUS;
@@ -1083,6 +1091,7 @@ function frame(now:number) {
     const oldX=x;
     x=target;
     distance += levels[selected].speed * dt;
+    if(selected===2&&activeTheme===6&&distance>=210)applyTheme(7);
     for (const cannon of themeCannons) {
       const elapsed = (distance - cannon.row) / levels[selected].speed + (selected===1?1.55:2.65);
       if (elapsed < 0 || elapsed >= (selected===1?3.2:4.5)) { cannon.animate(0); continue; }
@@ -1328,7 +1337,7 @@ function switchPage(page: MenuPage) {
   if (page === 'models') {
     applyTheme(Number(themeSelect.value));
     if (!previewRoot.children.length) loadModel(0);
-  } else applyTheme(selected===1?5:0);
+  } else applyTheme(selected===2?6:selected===1?5:0);
 }
 function renderLevels() {
   const list = document.querySelector('#level-list')!;
