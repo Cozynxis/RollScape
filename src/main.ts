@@ -897,18 +897,30 @@ if(selected<2) for (let row = 20; row < length - 8; row += 32) {
     if (free(-1,row)) { makeHammer(-1,row); reserve(-1,row); }
   }
 }
-if(selected<2||selected===4) for (let row = 8; row < length; row += 13) {
-  const lane = [1, 0, -1, 2, -2].find(lane =>
-    free(lane,row) && free(lane,row-1) && free(lane,row+1) &&
-    !hammers.some(h => Math.abs(h.row-row)<=2) &&
-    !lasers.some(l => Math.abs(l.row-row)<=1 && Math.abs(l.lane-lane)<=1) &&
-    !obstacles.some(o => Math.abs(o.row-row)<=1 && o.lane===lane));
-  if (lane !== undefined) {
+if(selected===4){
+  const makers=[makePumpkin,makeGhost,makeDancingSkeleton,makeSkullSword,makeSpookyTree,makeGravestone,makeWitchCauldron];
+  for(let row=16;row<length-10;row+=7){
+    const available=[-2,-1,0,1,2].filter(l=>free(l,row)&&free(l,row-1)&&free(l,row+1));
+    if(available.length<3)continue;
+    const lane= Math.floor(row/7)%2?available[0]:available[available.length-1];
+    const model=makers[Math.floor(row/7)%makers.length](course);
+    model.root.position.set(lane,0,-row);
+    palms.push({row,animate:model.animate});
     reserve(lane,row);
-    gems.push(mesh(new T.OctahedronGeometry(0.23), gemMaterial, lane, 0.55, -row));
+    obstacles.push({mesh:model.root,lane,row,moving:false});
   }
 }
-
+  // Exactly twenty diamonds, distributed across the whole course.
+  const candidates:{lane:number;row:number}[]=[];
+  for(let row=8;row<length-5;row++){
+    const lane=[0,1,-1,2,-2].find(l=>free(l,row)&&free(l,row-1)&&free(l,row+1)&&!hammers.some(h=>Math.abs(h.row-row)<=2)&&!lasers.some(o=>Math.abs(o.row-row)<=2)&&!obstacles.some(o=>Math.abs(o.row-row)<=1&&o.lane===l));
+    if(lane!==undefined)candidates.push({lane,row});
+  }
+  for(let i=0;i<Math.min(20,candidates.length);i++){
+    const {lane,row}=candidates[Math.floor((i+.5)*candidates.length/20)];
+    reserve(lane,row);
+    gems.push(mesh(new T.OctahedronGeometry(.23),gemMaterial,lane,.55,-row));
+  }
 
   if(selected<2) for (const [row, theme, side] of (selected===1?[[72,4,-1],[72,4,1]]:[[72,1,-1],[144,2,-1],[204,0,-1]])) {
     const cannon = selected===1?makeLaserTower(course):makeThemeCannon(course);
@@ -964,7 +976,7 @@ function selectLevel(index: number) {
   try { best = Number(localStorage.getItem('rollscape-best-' + selected) || 0) || 0; } catch { best = 0; }
   showRecord();
   play.textContent = 'Play';
-  progress.textContent = '0%';
+  progress.textContent = '0%'; document.querySelector('#diamond-count')!.textContent='◆ 0 / 20'; document.querySelector<HTMLElement>('#hud')!.style.setProperty('--progress','0%');
 }
 document.querySelector<HTMLButtonElement>('#prev')!.onclick = () => selectLevel(selected - 1);
 document.querySelector<HTMLButtonElement>('#next')!.onclick = () => selectLevel(selected + 1);
@@ -1042,7 +1054,7 @@ function start() {
   document.body.classList.remove('playing');
   document.body.classList.add('ready');
   ready.hidden = false;
-  progress.textContent = '0%';
+  progress.textContent = '0%'; document.querySelector('#diamond-count')!.textContent='◆ 0 / 20'; document.querySelector<HTMLElement>('#hud')!.style.setProperty('--progress','0%');
   for (const chunk of chunks.values()) chunk.visible = true;
   for (const cannon of themeCannons) { cannon.fired = false; cannon.animate(0); }
   for (const hammer of hammers) hammer.pivot.rotation.z = hammerSwing(0, hammer.row);
@@ -1196,7 +1208,7 @@ function frame(now:number) {
       gem.rotation.y += dt * 3.5;
       gem.rotation.z = Math.sin(distance * 0.9 + gem.position.z) * 0.18;
       gem.position.y = 0.55 + Math.sin(distance * 1.4 + gem.position.z) * 0.12;
-      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;playSound('pickup');burst(gem.position,16);}
+      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;document.querySelector('#diamond-count')!.textContent='◆ '+gems.filter(g=>!g.visible).length+' / 20';playSound('pickup');burst(gem.position,16);}
     }
     for (const laser of lasers) {
       if (laser.row < distance - 14 || laser.row > distance + 100) continue;
