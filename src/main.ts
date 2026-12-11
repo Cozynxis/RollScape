@@ -443,10 +443,20 @@ function makeObstacle(lane: number, row: number) {
 }
 
 function animateTreeRise(tree:T.Group,time:number){
- const p=T.MathUtils.clamp((time-.12)/.28,0,1);
- const eased=p*p*(3-2*p);
- const full=tree.userData.fullTreeScale??(tree.userData.fullTreeScale=tree.scale.y);
- tree.scale.y=full*(.035+.965*eased);
+ const crown=tree.children.find(child=>child instanceof T.Group);
+ const trunk=tree.children.find(child=>child instanceof T.Mesh);
+ if(!crown||!trunk)return;
+ const pieces=[trunk,...crown.children];
+ const mini=crown.children.some(child=>child.name.startsWith('side_'));
+ for(let i=0;i<pieces.length;i++){
+   const piece=pieces[i];
+   const stage=mini?(i===0?0:i===1?1:2):i===0?0:1+Math.floor((i-1)/2);
+   const p=T.MathUtils.clamp((time-.08-stage*.095)/.09,0,1);
+   const rise=1-Math.pow(1-p,2);
+   if(piece.userData.treeRestY===undefined)piece.userData.treeRestY=piece.position.y;
+   piece.visible=p>0;
+   piece.position.y=piece.userData.treeRestY-(1-rise)*.65;
+ }
 }
 
 function hammerHead(width: number, height: number, depth: number, bevel: number) {
