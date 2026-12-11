@@ -1285,12 +1285,56 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
   for(const [sound,at,period] of cues[index]??[])if(Math.floor((to-at)/period)>Math.floor((from-at)/period))playSound(sound);
 }
+function makeUfo(parent:T.Group){
+  const root=new T.Group();parent.add(root);
+  const ship=new T.Group();root.add(ship);
+  const hull=new T.MeshStandardMaterial({metalness:.65,roughness:.32,flatShading:true});
+  const panel=hull.clone();
+  const light=new T.MeshBasicMaterial({color:0x00ffdb});
+  const core=new T.MeshBasicMaterial({color:0xffffff});
+  const halo=new T.MeshBasicMaterial({color:0x00ffdb,transparent:true,opacity:.22,depthWrite:false,blending:T.AdditiveBlending});
+  const profile=[[0,-.17],[.36,-.17],[.58,-.09],[.66,.015],[.57,.12],[.43,.19],[.24,.19],[0,.19]].map(([x,y])=>new T.Vector2(x,y));
+  part(ship,new T.LatheGeometry(profile,12),hull,0,0,0);
+  part(ship,new T.CylinderGeometry(.24,.24,.025,12),light,0,.202,0);
+  part(ship,new T.CylinderGeometry(.16,.19,.035,12),light,0,-.18,0);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6,b=a+Math.PI/6;
+    const points=[new T.Vector3(.43*Math.cos(a),.197,.43*Math.sin(a)),new T.Vector3(.57*Math.cos(a),.125,.57*Math.sin(a)),new T.Vector3(.57*Math.cos(b),.125,.57*Math.sin(b)),new T.Vector3(.43*Math.cos(b),.197,.43*Math.sin(b))];
+    const g=new T.BufferGeometry().setFromPoints(points);g.setIndex([0,2,1,0,3,2]);g.computeVertexNormals();
+    part(ship,g,i%3===0?light:panel,0,0,0);
+    const seam=new T.Line(new T.BufferGeometry().setFromPoints([...points,points[0]]),new T.LineBasicMaterial({color:0x46dce8,transparent:true,opacity:.65}));ship.add(seam);
+  }
+  const beam=new T.Group();root.add(beam);
+  const shaft=part(beam,new T.CylinderGeometry(.055,.055,1,16),core,0,-.5,0);
+  const glow=part(beam,new T.CylinderGeometry(.105,.105,1,16),halo,0,-.5,0);
+  const ringMat=new T.MeshBasicMaterial({color:0x00ffdb,transparent:true,opacity:1,depthWrite:false});
+  const ring=part(beam,new T.TorusGeometry(.23,.027,8,12),ringMat,0,0,0);ring.rotation.x=Math.PI/2;
+  const ringGlow=part(beam,new T.TorusGeometry(.23,.052,8,12),halo,0,0,0);ringGlow.rotation.x=Math.PI/2;
+  let wasFiring=false;
+  const animate=(time:number)=>{
+    const t=((time%3.6)+3.6)%3.6,theme=themes[activeTheme];
+    hull.color.setHex(theme.housing);panel.color.setHex(theme.top);light.color.setHex(theme.accent);halo.color.setHex(theme.accent);ringMat.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.55);
+    ship.position.y=1.48+Math.sin(time*2.8)*.055;ship.rotation.y=time*.55;
+    const firing=t>=.85&&t<2.95;
+    if(firing&&!wasFiring)playSound('explosion');wasFiring=firing;
+    const strength=firing?Math.min(T.MathUtils.smoothstep(t,.85,1.02),1-T.MathUtils.smoothstep(t,2.78,2.95)):0;
+    beam.visible=strength>.001;beam.position.y=ship.position.y-.19;
+    const len=beam.position.y*strength;
+    for(const m of [shaft,glow]){m.scale.y=Math.max(.001,len);m.position.y=-len/2;}
+    const pulse=((t-.85)*1.8)%1;
+    ring.position.y=ringGlow.position.y=-Math.max(0,pulse)*len;
+    ring.scale.setScalar(.85+Math.max(0,pulse)*.55);ringGlow.scale.copy(ring.scale);
+    ringMat.opacity=Math.sin(Math.PI*Math.max(0,pulse))*strength;halo.opacity=.22*strength;
+  };
+  animate(0);return {root,animate};
+}
+
 function loadModel(index: number) {
   silentPreviewDepth++;
   try {
@@ -1329,6 +1373,7 @@ function loadModel(index: number) {
   else if(index===15) { const cactus=makeCactus(previewRoot); previewAnimation=t=>cactus.animate(t%3.2); }
   else if(index===16) { const scorpion=makeScorpion(previewRoot); previewAnimation=t=>scorpion.animate(t%3.2); }
   else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
+  else if(index===19){const ufo=makeUfo(previewRoot);previewAnimation=ufo.animate;}
   else part(previewRoot, new T.ConeGeometry(2, 4, 4), rockMat, 0, 2, 0);
   styleSpacePreview();
   const bounds = new T.Box3().setFromObject(previewRoot);
@@ -1401,7 +1446,7 @@ const thumbCanvas=document.createElement('canvas');
 const thumbRenderer=new T.WebGLRenderer({canvas:thumbCanvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
 thumbRenderer.setSize(300,190,false);
 const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
-const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8];
+const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65];
 function showLibrary(){
   stopPreviewSounds();silentPreviewDepth++;
   try {
