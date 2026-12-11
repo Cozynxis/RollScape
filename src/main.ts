@@ -806,7 +806,7 @@ function buildCourse() {
     const section = Math.floor(Math.max(0,row-12)/(selected===1?24:16))%4;
     const center = jumpApproach?0:section===1?-1:section===3?1:0;
     const width = (selected===4&&[120,121,122,123,124,125,312,313,314,315,316,317].includes(row))||row<12||row>length-8||(selected===1?row%24<8:row%16<4)?2:1;
-    if(Math.abs(lane-center)>width && !(selected===1&&Math.abs(row-72)<=1)) continue;
+    if(Math.abs(lane-center)>width && !(selected===1&&Math.abs(row-72)<=1) && !(selected===4&&[120,236,240,376,380].includes(row))) continue;
     if(selected===1&&Math.abs(row-72)<=1&&Math.abs(lane)===2) continue;
     if(jumpStarts.includes(row)&&lane!==0) continue;
     if(selected===4&&!jumpApproach){
@@ -917,24 +917,18 @@ if(selected===4){
   }
 }
   if(selected===4){
-    // Build dedicated side platforms without changing the playable lane layout.
-    const support=(lane:number,row:number)=>{
-      if(tiles.has(lane+':'+row))return;
-      mesh(box,trim,lane,-.12,-row);
-      mesh(new T.BoxGeometry(.94,.035,.94),mats[0],lane,.006,-row);
-    };
     for(const row of [120,240,380]){
       const gate=makeIronGate(course);gate.root.position.set(0,.024,-row);
-      gate.root.scale.x=1.5;
-      for(const side of [-1,1])for(const lane of [2,3])for(let dz=-1;dz<=1;dz++)support(side*lane,row+dz);
-      palms.push({row,animate:t=>gate.animate(Math.max(0,t-.55))});
+      gate.root.scale.x=2/1.65;
+      palms.push({row,animate:t=>gate.animate(Math.max(0,t-.35))});
     }
     for(const row of [240,380]){
       for(const side of [-1,1]){
-        const tower=makePumpkinLaserTower(course);tower.root.position.set(side*4,.024,-row+2);
+        const tower=makePumpkinLaserTower(course);tower.root.position.set(side*2,.024,-row+4);
         tower.root.rotation.y=0;
-        for(const lane of [3,4])for(let dz=-3;dz<=-1;dz++)support(side*lane,row+dz);
-        palms.push({row,animate:t=>{tower.animate(Math.min(t+.65,3.3));}});
+        palms.push({row,animate:t=>{tower.animate(Math.min(Math.max(0,t+.2),3.3));}});
+        reserve(side*2,row-4);
+        obstacles.push({mesh:tower.root,lane:side*2,row:row-4,moving:false});
       }
     }
   }
@@ -1179,7 +1173,7 @@ function frame(now:number) {
     distance += levels[selected].speed * dt;
     if(selected===2&&activeTheme===6&&distance>=210)applyTheme(7);
     if(selected===3&&activeTheme===8&&distance>=240)applyTheme(9);
-    if(selected===4&&activeTheme===10&&distance>=232)applyTheme(11);
+    if(selected===4&&activeTheme===10&&distance>=237)applyTheme(11);
     for (const cannon of themeCannons) {
       const elapsed = (distance - cannon.row) / levels[selected].speed + (selected===1?1.55:2.65);
       if (elapsed < 0 || elapsed >= (selected===1?3.2:4.5)) { cannon.animate(0); continue; }
