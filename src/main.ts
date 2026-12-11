@@ -1504,15 +1504,10 @@ function makeOverheadGate(parent:T.Group){
     const theme=themes[activeTheme],space=activeTheme>=8;
     details.visible=space;beamDetails.visible=space;
     const t=((time%3.6)+3.6)%3.6;
-    const unfold=T.MathUtils.smoothstep(t,.18,1.05);
-    const lift=T.MathUtils.smoothstep(t,.85,1.48);
-    const angle=(1-lift)*Math.PI*.44;
-    const extension=.25+.75*unfold;
-    legs.forEach(leg=>{leg.rotation.x=angle;leg.scale.y=extension;leg.children.forEach(c=>{if(c.userData.spaceDetail)c.visible=space;});});
-    // Both hinges share the same transform. The crossbar follows their upper ends.
-    const tip=new T.Vector3(0,1.0,0).multiply(new T.Vector3(1,extension,1)).applyAxisAngle(new T.Vector3(1,0,0),angle);
-    beam.position.set(0,.29+tip.y+.24,tip.z);
-    beamDetails.position.set(0,beam.position.y-1.53,beam.position.z);
+    const extension=.08+.92*T.MathUtils.smoothstep(t,.18,1.48);
+    legs.forEach(leg=>{leg.rotation.set(0,0,0);leg.scale.y=extension;leg.children.forEach(c=>{if(c.userData.spaceDetail)c.visible=space;});});
+    beam.position.set(0,.29+1.07*extension+.215,0);
+    beamDetails.position.set(0,beam.position.y-1.53,0);
     beam.scale.x=1;beamDetails.scale.x=1;
     if(t>=.18&&(lastCycle<.18||t<lastCycle))playSound('movement2');lastCycle=t;
     pillars.color.setHex(space?0x263e49:theme.housing);
