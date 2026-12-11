@@ -920,12 +920,12 @@ if(selected===4){
     for(const row of [120,240,380]){
       const gate=makeIronGate(course);gate.root.position.set(0,0,-row);
       gate.root.scale.x=1.5;
-      palms.push({row,animate:t=>gate.animate(t+1)});
+      palms.push({row,animate:t=>gate.animate(Math.max(0,t-.55))});
     }
     for(const row of [240,380]){
       for(const side of [-1,1]){
-        const tower=makePumpkinLaserTower(course);tower.root.position.set(side*2.7,0,-row);
-        tower.root.rotation.y=-side*Math.PI/2;
+        const tower=makePumpkinLaserTower(course);tower.root.position.set(side*3.65,0,-row+2);
+        tower.root.rotation.y=0;
         palms.push({row,animate:t=>{tower.animate(Math.min(t,3.3));}});
       }
     }
