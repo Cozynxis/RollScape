@@ -55,7 +55,7 @@ const specialTiles: SpecialTile[] = [];
 const fallingSurfaces: { material:T.MeshStandardMaterial; instant:boolean }[]=[];
 const fragments: T.Mesh[] = [];
 let deathTime = 0, deathCamera = 0, deathFall = false;
-const soundFiles={portal:['07_Portal2.ogg',.35],jump:['02_Jump.ogg',.35],crash:['03_Crash.ogg',.40],pickup:['04_Pickup.ogg',.30],fragile:['05_Fragile.ogg',.30],boom:['06_Boom_2.ogg',.30],explosion:['09_Explosion.ogg',.25],movement1:['10_Movement1.ogg',.25],sharp:['10_Sharp.ogg',.25],movement2:['11_Movement2.ogg',.30]} as const;
+const soundFiles={morse:['Morse Code.ogg',.35],portal:['07_Portal2.ogg',.35],jump:['02_Jump.ogg',.35],crash:['03_Crash.ogg',.40],pickup:['04_Pickup.ogg',.30],fragile:['05_Fragile.ogg',.30],boom:['06_Boom_2.ogg',.30],explosion:['09_Explosion.ogg',.25],movement1:['10_Movement1.ogg',.25],sharp:['10_Sharp.ogg',.25],movement2:['11_Movement2.ogg',.30]} as const;
 type SoundName=keyof typeof soundFiles;
 const soundPool=new Map<SoundName,HTMLAudioElement[]>();
 const soundLast=new Map<SoundName,number>();
@@ -821,6 +821,20 @@ function buildCourse() {
     }
   }
 }
+if(selected===3){
+  const footprint=[[0,0],[-1,0],[1,0],[0,-1],[0,1]];
+  for(let row=20;row<length-12;row+=24){
+    const lane=[-1,1,0].find(l=>footprint.every(([dx,dz])=>free(l+dx,row+dz))&&[-2,-1,0,1,2].some(side=>Math.abs(side-l)>1&&[-2,-1,0,1,2].every(dz=>free(side,row+dz))));
+    if(lane===undefined)continue;
+    const tower=makeCommunicationTower(course);tower.root.position.set(lane,0,-row);
+    palms.push({row,animate:t=>{if(t<3.2)tower.animate(t);}});
+    for(const [dx,dz] of footprint){
+      reserve(lane+dx,row+dz);
+      const hit=new T.Group();hit.position.set(lane+dx,0,-row-dz);course.add(hit);
+      obstacles.push({mesh:hit,lane:lane+dx,row:row+dz,moving:false});
+    }
+  }
+}
 if(selected===1) {
   // Alternate sides with a clear escape lane; place only after all tiles exist.
   for(let row=18;row<length-12;row+=6){
@@ -1432,7 +1446,7 @@ function makeCommunicationTower(parent:T.Group){
     pulseMat.color.copy(luminous.color);
     const p=T.MathUtils.clamp((t-.65)/1.15,0,1);
     pulse.visible=p>0&&p<1;pulse.position.y=1.48-p*1.12;pulse.scale.setScalar(.42+p*.68);pulseMat.opacity=Math.sin(p*Math.PI)*.8;
-    if(t>=.65&&(previous<.65||t<previous))playSound('portal');previous=t;
+    if(t>=.65&&(previous<.65||t<previous))playSound('morse');previous=t;
   };
   animate(0);return {root,animate};
 }
