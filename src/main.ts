@@ -1658,7 +1658,7 @@ function makeRoller(parent:T.Group){
  part(spaceParts,new T.TorusGeometry(.35,.035,6,12),rimMat,0,0,sign*.245);
  part(spaceParts,new T.TorusGeometry(.285,.019,6,12),glow,0,0,sign*.255);
  for(let i=0;i<3;i++){const shape=new T.Shape();shape.moveTo(0,0);shape.bezierCurveTo(.15,-.09,.29,.03,.24,.17);shape.bezierCurveTo(.20,.05,.08,.08,.025,.13);shape.bezierCurveTo(-.04,.10,-.06,.035,0,0);shape.closePath();const blade=part(spaceParts,new T.ShapeGeometry(shape,16),glow,0,0,sign*.265);blade.rotation.z=i*Math.PI*2/3;}}
- const animate=(time:number)=>{const theme=themes[activeTheme],space=activeTheme>=8;classic.visible=!space;spaceParts.visible=space;rubber.color.setHex(space?0x10232b:0x55514d);hub.color.setHex(space?(activeTheme===9?0x38698a:0x287a80):theme.top);glow.color.setHex(space?(activeTheme===9?0x9deaff:0xb5ffff):theme.accent);hub.metalness=space?.55:.15;rimMat.color.setHex(activeTheme===9?0x477f9e:0x258e91);const p=(1-Math.cos(time*Math.PI/1.05))*.5;root.position.x=-2+4*p;wheel.rotation.z=-4*p/.43;};
+ const animate=(time:number)=>{const theme=themes[activeTheme],space=activeTheme>=8;classic.visible=!space;spaceParts.visible=space;rubber.color.setHex(space?(activeTheme===9?0x142344:0x102b29):0x55514d);hub.color.setHex(space?(activeTheme===9?0x4168b5:0x146b65):theme.top);glow.color.setHex(space?(activeTheme===9?0x83baff:0x62ffe0):theme.accent);hub.metalness=space?.55:.15;rimMat.color.setHex(activeTheme===9?0x9aaecb:0x237d75);const p=(1-Math.cos(time*Math.PI/1.30))*.5;root.position.x=-2+4*p;wheel.rotation.z=-4*p/.43;};
  animate(0);return {root,animate};
 }
 
@@ -1781,7 +1781,7 @@ const thumbCanvas=document.createElement('canvas');
 const thumbRenderer=new T.WebGLRenderer({canvas:thumbCanvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
 thumbRenderer.setSize(300,190,false);
 const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
-const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.525];
+const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.65];
 function showLibrary(){
   stopPreviewSounds();silentPreviewDepth++;
   try {
