@@ -1260,7 +1260,7 @@ previewLight.position.set(4, 8, 5);
 previewScene.add(previewLight);
 const previewCamera = new T.PerspectiveCamera(42, 1, 0.001, 10000);
 const previewRoot = new T.Group();
-const spaceEdgeMaterial=new T.LineBasicMaterial({color:0x00ffdb,transparent:true,opacity:.8});
+const spaceEdgeMaterial=new T.LineBasicMaterial({color:0x00ffdb,transparent:true,opacity:.22});
 function styleSpacePreview(){
   const space=activeTheme>=8;
   spaceEdgeMaterial.color.setHex(themes[activeTheme].accent);
@@ -1268,11 +1268,11 @@ function styleSpacePreview(){
   previewRoot.traverse(obj=>{if(obj instanceof T.Mesh)meshes.push(obj);});
   for(const obj of meshes){
     let edge=obj.children.find(child=>child.userData.spaceEdge);
-    if(space&&!edge&&obj.geometry!==ball.geometry){
-      edge=new T.LineSegments(new T.EdgesGeometry(obj.geometry,32),spaceEdgeMaterial);
+    if(space&&!edge&&obj.geometry!==ball.geometry&&obj.material instanceof T.MeshStandardMaterial){
+      edge=new T.LineSegments(new T.EdgesGeometry(obj.geometry,55),spaceEdgeMaterial);
       edge.userData.spaceEdge=true;obj.add(edge);
     }
-    if(edge)edge.visible=space;
+    if(edge)edge.visible=space&&previewSoundModel!==19&&previewSoundModel!==20;
   }
 }
 previewScene.add(previewRoot);
@@ -1312,7 +1312,7 @@ function makeUfo(parent:T.Group){
     const points=[new T.Vector3(.43*Math.cos(a),.197,.43*Math.sin(a)),new T.Vector3(.57*Math.cos(a),.125,.57*Math.sin(a)),new T.Vector3(.57*Math.cos(b),.125,.57*Math.sin(b)),new T.Vector3(.43*Math.cos(b),.197,.43*Math.sin(b))];
     const g=new T.BufferGeometry().setFromPoints(points);g.setIndex([0,2,1,0,3,2]);g.computeVertexNormals();
     part(ship,g,i%3===0?light:panel,0,0,0);
-    const seam=new T.Line(new T.BufferGeometry().setFromPoints([...points,points[0]]),new T.LineBasicMaterial({color:0x46dce8,transparent:true,opacity:.65}));ship.add(seam);
+    const seam=new T.Line(new T.BufferGeometry().setFromPoints([...points,points[0]]),new T.LineBasicMaterial({color:0x46dce8,transparent:true,opacity:.38}));seam.userData.ufoSeam=true;ship.add(seam);
   }
   const beam=new T.Group();root.add(beam);
   const shaft=part(beam,new T.CylinderGeometry(.055,.055,1,16),core,0,-.5,0);
@@ -1323,7 +1323,8 @@ function makeUfo(parent:T.Group){
   let wasFiring=false;
   const animate=(time:number)=>{
     const t=((time%3.6)+3.6)%3.6,theme=themes[activeTheme];
-    hull.color.setHex(theme.housing);panel.color.setHex(theme.top);light.color.setHex(theme.accent);halo.color.setHex(theme.accent);ringMat.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.55);
+    hull.color.setHex(activeTheme>=8?0x30363c:theme.housing);panel.color.setHex(activeTheme>=8?0x42494e:theme.top);hull.metalness=panel.metalness=activeTheme>=8?.28:.65;hull.roughness=panel.roughness=activeTheme>=8?.48:.32;light.color.setHex(theme.accent);halo.color.setHex(theme.accent);ringMat.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.55);
+    ship.children.forEach(child=>{if(child instanceof T.Line&&child.userData.ufoSeam&&child.material instanceof T.LineBasicMaterial){child.material.color.setHex(theme.accent);child.material.opacity=activeTheme>=8?.38:.65;}});
     ship.position.y=1.48+Math.sin(time*2.8)*.055;ship.rotation.y=time*.55;
     const firing=t>=.85&&t<1.95;
     if(firing&&!wasFiring)playSound('portal');wasFiring=firing;
@@ -1367,7 +1368,7 @@ function makeSideUfo(parent:T.Group){
   let fired=false;
   const animate=(time:number)=>{
     const t=((time%3.6)+3.6)%3.6,theme=themes[activeTheme];
-    metal.color.setHex(theme.housing);energy.color.setHex(theme.accent);glow.color.setHex(theme.accent);
+    metal.color.setHex(activeTheme>=8?0x3c474c:theme.housing);metal.metalness=activeTheme>=8?.28:.6;metal.roughness=activeTheme>=8?.48:.36;energy.color.setHex(theme.accent);glow.color.setHex(theme.accent);
     crystal.position.set(-.68,1.52+Math.sin(time*2.5)*.035,0);crystal.rotation.z=Math.atan2(.68,crystal.position.y);
     const firing=t>=.85&&t<2.1;
     if(firing&&!fired)playSound('portal');fired=firing;
