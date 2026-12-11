@@ -65,10 +65,10 @@ const medium = mediumData as unknown as TreeModel;
 const mini = miniData as unknown as TreeModel;
 const detail = mini.elements[2];
 mini.elements = [...mini.elements.slice(0, 3), ...[
-  { origin: [0, 6.5, -2.35], rotation: [-90, 0, 0] },
-  { origin: [2.35, 6.5, 0], rotation: [0, 0, -90] },
-  { origin: [-2.35, 6.5, 0], rotation: [0, 0, 90] },
-  { origin: [0, 6.5, 2.35], rotation: [90, 0, 0] }
+  { origin: [0, 7, -2.25], rotation: [-90, 0, 0] },
+  { origin: [2.25, 7, 0], rotation: [0, 0, -90] },
+  { origin: [-2.25, 7, 0], rotation: [0, 0, 90] },
+  { origin: [0, 7, 2.25], rotation: [90, 0, 0] }
 ].map((transform, index) => ({ ...detail, ...transform, name: 'side_' + index }))];
 const large: TreeModel = {
   ...medium,
