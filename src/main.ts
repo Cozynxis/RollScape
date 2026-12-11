@@ -1325,7 +1325,7 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
@@ -1954,9 +1954,9 @@ function makePumpkinLaserTower(parent:T.Group){
  for(const [radius,mat] of [[.055,core],[.105,halo]] as [number,T.Material][]){const m=part(beam,new T.CylinderGeometry(radius,radius,6,12),mat,0,0,3);m.rotation.x=Math.PI/2;}
  let painted=-1,wasFiring=false;
  const animate=(time:number)=>{
- const gray=activeTheme===11;const color=new T.Color(gray?0x777777:0x438e29),light=new T.Color(gray?0xffffff:0xffe66a);
+ const gray=activeTheme===11,h=activeTheme===10,theme=themes[activeTheme];const color=new T.Color(gray?0x777777:h?0x438e29:theme.body),light=new T.Color(gray?0xffffff:h?0xffe66a:theme.accent);
  if(painted!==activeTheme){skins.forEach((skin,i)=>{skin.map?.dispose();skin.emissiveMap?.dispose();skin.map=halloweenFaceTexture(profile,12,faces[i],color,light);skin.emissiveMap=halloweenFaceTexture(profile,12,faces[i],new T.Color(0),new T.Color(0xffffff));skin.emissive.copy(light);skin.needsUpdate=true;});painted=activeTheme;}
- hatMat.color.setHex(gray?0x555555:0x49436d);band.color.setHex(gray?0xaaaaaa:0x8c83ae);core.color.setHex(gray?0xffffff:0xffffdf);halo.color.setHex(gray?0xdddddd:0xffcb35);
+ hatMat.color.setHex(gray?0x555555:h?0x49436d:theme.housing);band.color.setHex(gray?0xaaaaaa:h?0x8c83ae:theme.top);core.color.setHex(gray?0xffffff:h?0xffffdf:theme.accent);halo.color.setHex(gray?0xdddddd:h?0xffcb35:theme.accent);
  const t=((time%4.5)+4.5)%4.5;const charge=T.MathUtils.smoothstep(t,.55,1.55);const firing=t>=1.55&&t<3.15;
  stack.scale.y=.035+.965*T.MathUtils.clamp((t-.12)/.22,0,1);
  stack.position.x=t>.55&&t<1.55?Math.sin(t*90)*.012*charge:0;
@@ -1965,6 +1965,26 @@ function makePumpkinLaserTower(parent:T.Group){
  if(firing&&!wasFiring)playSound('explosion');wasFiring=firing;return firing;
  };
  animate(0);return {root,animate,beam};
+}
+
+function makeWitchCauldron(parent:T.Group){
+ const root=new T.Group();parent.add(root);
+ const pot=new T.MeshStandardMaterial({roughness:.48,flatShading:true});
+ const rim=new T.MeshStandardMaterial({roughness:.38});
+ const liquid=new T.MeshStandardMaterial({roughness:.22,emissiveIntensity:.65});
+ const iris=new T.MeshStandardMaterial({roughness:.35});
+ const white=new T.MeshStandardMaterial({color:0xffffff,flatShading:true});
+ const pupil=new T.MeshBasicMaterial({color:0x101018});
+ const profile=[new T.Vector2(0,0),new T.Vector2(.24,0),new T.Vector2(.36,.12),new T.Vector2(.44,.35),new T.Vector2(.38,.57),new T.Vector2(.40,.65),new T.Vector2(.32,.65),new T.Vector2(.30,.48)];
+ part(root,new T.LatheGeometry(profile,10),pot,0,0,0);
+ const lip=part(root,new T.TorusGeometry(.36,.055,5,10),rim,0,.65,0);lip.rotation.x=Math.PI/2;
+ part(root,new T.CylinderGeometry(.32,.32,.025,10),liquid,0,.60,0);
+ const eye=new T.Group();root.add(eye);
+ part(eye,new T.IcosahedronGeometry(.20,1),white,0,0,0);
+ part(eye,new T.SphereGeometry(.125,10,6),iris,0,0,.115);
+ part(eye,new T.SphereGeometry(.066,8,5),pupil,0,0,.212);
+ const animate=(t:number)=>{const theme=themes[activeTheme],gray=activeTheme===11,h=activeTheme===10;pot.color.setHex(gray?0x555555:h?0x225d65:theme.housing);rim.color.setHex(gray?0x999999:h?0x36b8bf:theme.top);liquid.color.setHex(gray?0xdddddd:h?0x16e9d8:theme.accent);liquid.emissive.copy(liquid.color);iris.color.copy(liquid.color);eye.position.set(0,1.04+.23*Math.sin(t*3),0);eye.rotation.y=.35*Math.sin(t*2);};
+ animate(0);return {root,animate};
 }
 
 function loadModel(index: number) {
@@ -2007,6 +2027,7 @@ function loadModel(index: number) {
   else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
   else if(index===19){const ufo=makeUfo(previewRoot);previewAnimation=ufo.animate;}
   else if(index===20){const crystal=makeSideUfo(previewRoot);previewAnimation=crystal.animate;}
+  else if(index===37){const cauldron=makeWitchCauldron(previewRoot);previewAnimation=cauldron.animate;}
   else if(index===36){const tower=makePumpkinLaserTower(previewRoot);previewAnimation=t=>{tower.animate(t);};}
   else if(index===35){const grave=makeGravestone(previewRoot);previewAnimation=grave.animate;}
   else if(index===34){const tree=makeSpookyTree(previewRoot);previewAnimation=tree.animate;}
