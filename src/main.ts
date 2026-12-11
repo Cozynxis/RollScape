@@ -823,6 +823,12 @@ function buildCourse() {
 }
 if(selected===3){
   const footprint=[[0,0],[-1,0],[1,0],[0,-1],[0,1]];
+  for(let row=36;row<length-12;row+=48){
+    if(![-2,-1,0,1,2].every(l=>free(l,row)))continue;
+    const roller=makeRoller(course);roller.root.position.z=-row;roller.root.userData.roller=roller.animate;
+    obstacles.push({mesh:roller.root,lane:0,row,moving:false});
+    for(let l=-2;l<=2;l++)reserve(l,row);
+  }
   for(let row=20;row<length-12;row+=24){
     const lane=[-1,1,0].find(l=>footprint.every(([dx,dz])=>free(l+dx,row+dz))&&[-2,-1,0,1,2].some(side=>Math.abs(side-l)>1&&[-2,-1,0,1,2].every(dz=>free(side,row+dz))));
     if(lane===undefined)continue;
@@ -1200,11 +1206,12 @@ function frame(now:number) {
     for(const o of obstacles) {
       if (o.row < distance - 14 || o.row > distance + 100) continue;
       if(o.mesh.userData.classicCube&&!heardCubes.has(o.mesh)&&o.row-distance<=10&&o.row>=distance){heardCubes.add(o.mesh);playSound('movement1');}
+      if(o.mesh.userData.roller){o.mesh.userData.roller(T.MathUtils.clamp((distance-o.row+4)/levels[selected].speed,0,1.3));}
       if (o.moving) {
         o.mesh.position.x = o.lane + Math.sin(distance * 0.7 + o.row) * 0.65;
         o.mesh.rotation.y = Math.sin(distance * 0.7 + o.row) * 0.12;
       }
-      if(state === 'playing' && sphereBox(o.mesh.position.x,.48,-o.row,.40,.48,.40)) {
+      if(state === 'playing' && sphereBox(o.mesh.position.x,o.mesh.userData.roller?.43:.48,-o.row,o.mesh.userData.roller?.43:.40,o.mesh.userData.roller?.43:.48,o.mesh.userData.roller?.22:.40)) {
         end(false);
         break;
       }
@@ -1286,7 +1293,7 @@ function styleSpacePreview(){
       edge=new T.LineSegments(new T.EdgesGeometry(obj.geometry,55),spaceEdgeMaterial);
       edge.userData.spaceEdge=true;obj.add(edge);
     }
-    if(edge)edge.visible=space&&previewSoundModel!==19&&previewSoundModel!==20&&previewSoundModel!==21&&previewSoundModel!==22&&previewSoundModel!==23&&previewSoundModel!==24&&previewSoundModel!==25&&previewSoundModel!==26&&previewSoundModel!==27;
+    if(edge)edge.visible=space&&previewSoundModel!==19&&previewSoundModel!==20&&previewSoundModel!==21&&previewSoundModel!==22&&previewSoundModel!==23&&previewSoundModel!==24&&previewSoundModel!==25&&previewSoundModel!==26&&previewSoundModel!==27&&previewSoundModel!==28;
   }
 }
 previewScene.add(previewRoot);
@@ -1299,7 +1306,7 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
@@ -1636,6 +1643,20 @@ function makeSatelliteDish(parent:T.Group){
   };animate(0);return {root,animate};
 }
 
+function makeRoller(parent:T.Group){
+ const root=new T.Group();parent.add(root);const wheel=new T.Group();root.add(wheel);wheel.position.y=.43;
+ const rubber=new T.MeshStandardMaterial({roughness:.7,flatShading:true}),hub=new T.MeshStandardMaterial({roughness:.38,metalness:.3,flatShading:true}),glow=new T.MeshBasicMaterial({side:T.DoubleSide});
+ const classic=new T.Group(),spaceParts=new T.Group();wheel.add(classic,spaceParts);
+ function disc(group:T.Group,r:number,d:number,mat:T.Material,z=0){const m=part(group,new T.CylinderGeometry(r,r,d,12),mat,0,0,z);m.rotation.x=Math.PI/2;}
+ disc(classic,.43,.38,rubber);disc(spaceParts,.43,.40,hub);
+ for(let i=0;i<12;i++){const a=i*Math.PI/6;const m=part(classic,new T.BoxGeometry(.17,.035,.32),hub,Math.sin(a)*.416,Math.cos(a)*.416,0);m.rotation.z=-a;}
+ for(const sign of [-1,1]){disc(classic,.35,.035,hub,sign*.20);disc(classic,.15,.045,rubber,sign*.23);disc(spaceParts,.35,.035,rubber,sign*.21);
+ for(const radius of [.405,.29])part(spaceParts,new T.TorusGeometry(radius,.023,6,12),glow,0,0,sign*.24);
+ for(let i=0;i<3;i++){const shape=new T.Shape();shape.moveTo(0,0);shape.bezierCurveTo(.12,-.05,.25,.02,.26,.15);shape.bezierCurveTo(.10,.09,.04,.18,-.025,.09);shape.closePath();const blade=part(spaceParts,new T.ShapeGeometry(shape,16),glow,0,0,sign*.245);blade.rotation.z=i*Math.PI*2/3;}}
+ const animate=(time:number)=>{const theme=themes[activeTheme],space=activeTheme>=8;classic.visible=!space;spaceParts.visible=space;rubber.color.setHex(space?0x10232b:0x55514d);hub.color.setHex(space?(activeTheme===9?0x38698a:0x287a80):theme.top);glow.color.setHex(space?(activeTheme===9?0x9deaff:0xb5ffff):theme.accent);hub.metalness=space?.55:.15;const t=((time%3.2)+3.2)%3.2,p=T.MathUtils.clamp((t-.35)/.85,0,1);root.position.x=-2+4*p;wheel.rotation.z=-4*p/.43;};
+ animate(0);return {root,animate};
+}
+
 function loadModel(index: number) {
   silentPreviewDepth++;
   try {
@@ -1676,6 +1697,7 @@ function loadModel(index: number) {
   else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
   else if(index===19){const ufo=makeUfo(previewRoot);previewAnimation=ufo.animate;}
   else if(index===20){const crystal=makeSideUfo(previewRoot);previewAnimation=crystal.animate;}
+  else if(index===28){const roller=makeRoller(previewRoot);previewAnimation=roller.animate;}
   else if(index===27){const satellite=makeSatelliteDish(previewRoot);previewAnimation=satellite.animate;}
   else if(index===26){const tower=makeSpaceTower(previewRoot);previewAnimation=tower.animate;}
   else if(index===25){const tower=makeMiniCommunicationTower(previewRoot);previewAnimation=tower.animate;}
@@ -1754,7 +1776,7 @@ const thumbCanvas=document.createElement('canvas');
 const thumbRenderer=new T.WebGLRenderer({canvas:thumbCanvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
 thumbRenderer.setSize(300,190,false);
 const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
-const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2];
+const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.775];
 function showLibrary(){
   stopPreviewSounds();silentPreviewDepth++;
   try {
