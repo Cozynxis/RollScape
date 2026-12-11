@@ -1471,33 +1471,45 @@ function makeOverheadGate(parent:T.Group){
   const panel=new T.MeshStandardMaterial({roughness:.4,metalness:.25});
   const neon=new T.MeshBasicMaterial();
   const details=new T.Group();root.add(details);
+  const legs:T.Group[]=[];
   function rounded(w:number,h:number,d:number,r:number){
     const x=w/2-r,y=h/2-r;
     const shape=new T.Shape();shape.moveTo(-x,-y);shape.lineTo(x,-y);shape.lineTo(x,y);shape.lineTo(-x,y);shape.closePath();
-    const g=new T.ExtrudeGeometry(shape,{depth:d-2*r,bevelEnabled:true,bevelSize:r,bevelThickness:r,bevelSegments:3,steps:1});
+    const g=new T.ExtrudeGeometry(shape,{depth:d-2*r,bevelEnabled:true,bevelSize:r,bevelThickness:r,bevelSegments:6,steps:1});
     g.translate(0,0,-(d-2*r)/2);return g;
   }
-  part(root,rounded(2.84,.43,.55,.09),bar,0,1.53,0);
+  const beam=part(root,rounded(2.84,.43,.55,.14),bar,0,1.53,0);
   for(const x of [-1,1]){
     part(root,beveledBlock(.69,.12,.10),bar,x,0,0);
     part(root,beveledBlock(.59,.17,.09),trimMat,x,.12,0);
-    part(root,beveledBlock(.43,.99,.065),pillars,x,.29,0);
-    part(root,beveledBlock(.56,.14,.08),trimMat,x,1.22,0);
+    const leg=new T.Group();root.add(leg);leg.position.set(x,.29,0);legs.push(leg);
+    part(leg,rounded(.43,.99,.43,.12),pillars,0,.495,0);
+    part(leg,rounded(.56,.14,.56,.06),trimMat,0,1,0);
+    const legDetails=new T.Group();leg.add(legDetails);legDetails.userData.spaceDetail=true;
     for(const z of [-.225,.225]){
-      part(details,rounded(.28,.78,.045,.015),panel,x,.78,z);
-      part(details,new T.BoxGeometry(.035,.65,.025),neon,x-.075,.78,z*1.12);
-      part(details,new T.BoxGeometry(.035,.65,.025),neon,x+.075,.78,z*1.12);
+      part(legDetails,rounded(.28,.78,.045,.015),panel,0,.49,z);
+      part(legDetails,new T.BoxGeometry(.035,.65,.025),neon,-.075,.49,z*1.12);
+      part(legDetails,new T.BoxGeometry(.035,.65,.025),neon,.075,.49,z*1.12);
     }
     part(details,beveledBlock(.64,.035,.09),neon,x,.13,0);
   }
+  const beamDetails=new T.Group();root.add(beamDetails);
   for(const z of [-.28,.28]){
-    part(details,rounded(2.48,.29,.05,.02),panel,0,1.53,z);
-    part(details,new T.BoxGeometry(2.30,.035,.025),neon,0,1.62,z*1.12);
-    for(const x of [-1.04,0,1.04])part(details,rounded(.15,.13,.035,.012),neon,x,1.49,z*1.14);
+    part(beamDetails,rounded(2.48,.29,.05,.02),panel,0,1.53,z);
+    part(beamDetails,new T.BoxGeometry(2.30,.035,.025),neon,0,1.62,z*1.12);
+    for(const x of [-1.04,0,1.04])part(beamDetails,rounded(.15,.13,.035,.012),neon,x,1.49,z*1.14);
   }
-  const animate=(_time:number)=>{
+  let lastCycle=-1;
+  const animate=(time:number)=>{
     const theme=themes[activeTheme],space=activeTheme>=8;
-    details.visible=space;
+    details.visible=space;beamDetails.visible=space;
+    const t=((time%3.6)+3.6)%3.6;
+    const unfold=T.MathUtils.smoothstep(t,.18,1.05);
+    const lift=T.MathUtils.smoothstep(t,.85,1.48);
+    legs.forEach((leg,i)=>{leg.rotation.x=(1-unfold)*Math.PI/2;leg.scale.y=.72+.28*lift;leg.children.forEach(c=>{if(c.userData.spaceDetail)c.visible=space;});});
+    beam.position.y=.43+1.10*lift;beamDetails.position.y=beam.position.y-1.53;
+    beam.scale.x=.72+.28*unfold;beamDetails.scale.x=beam.scale.x;
+    if(t>=.18&&(lastCycle<.18||t<lastCycle))playSound('movement2');lastCycle=t;
     pillars.color.setHex(space?0x263e49:theme.housing);
     bar.color.setHex(space?0x344c58:theme.top);
     trimMat.color.setHex(space?0x52717c:theme.base);
@@ -1622,7 +1634,7 @@ const thumbCanvas=document.createElement('canvas');
 const thumbRenderer=new T.WebGLRenderer({canvas:thumbCanvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
 thumbRenderer.setSize(300,190,false);
 const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
-const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,0];
+const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8];
 function showLibrary(){
   stopPreviewSounds();silentPreviewDepth++;
   try {
