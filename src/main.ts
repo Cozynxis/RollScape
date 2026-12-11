@@ -917,16 +917,24 @@ if(selected===4){
   }
 }
   if(selected===4){
+    // Build dedicated side platforms without changing the playable lane layout.
+    const support=(lane:number,row:number)=>{
+      if(tiles.has(lane+':'+row))return;
+      mesh(box,trim,lane,-.12,-row);
+      mesh(new T.BoxGeometry(.94,.035,.94),mats[0],lane,.006,-row);
+    };
     for(const row of [120,240,380]){
-      const gate=makeIronGate(course);gate.root.position.set(0,0,-row);
+      const gate=makeIronGate(course);gate.root.position.set(0,.024,-row);
       gate.root.scale.x=1.5;
+      for(const side of [-1,1])for(const lane of [2,3])for(let dz=-1;dz<=1;dz++)support(side*lane,row+dz);
       palms.push({row,animate:t=>gate.animate(Math.max(0,t-.55))});
     }
     for(const row of [240,380]){
       for(const side of [-1,1]){
-        const tower=makePumpkinLaserTower(course);tower.root.position.set(side*3.65,0,-row+2);
+        const tower=makePumpkinLaserTower(course);tower.root.position.set(side*4,.024,-row+2);
         tower.root.rotation.y=0;
-        palms.push({row,animate:t=>{tower.animate(Math.min(t,3.3));}});
+        for(const lane of [3,4])for(let dz=-3;dz<=-1;dz++)support(side*lane,row+dz);
+        palms.push({row,animate:t=>{tower.animate(Math.min(t+.65,3.3));}});
       }
     }
   }
@@ -1171,7 +1179,7 @@ function frame(now:number) {
     distance += levels[selected].speed * dt;
     if(selected===2&&activeTheme===6&&distance>=210)applyTheme(7);
     if(selected===3&&activeTheme===8&&distance>=240)applyTheme(9);
-    if(selected===4&&activeTheme===10&&distance>=240)applyTheme(11);
+    if(selected===4&&activeTheme===10&&distance>=232)applyTheme(11);
     for (const cannon of themeCannons) {
       const elapsed = (distance - cannon.row) / levels[selected].speed + (selected===1?1.55:2.65);
       if (elapsed < 0 || elapsed >= (selected===1?3.2:4.5)) { cannon.animate(0); continue; }
