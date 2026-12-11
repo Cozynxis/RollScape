@@ -436,8 +436,17 @@ function makeObstacle(lane: number, row: number) {
   } else {
     const { tree } = row % 27 === 0 ? createLargeTree() : row % 18 === 0 ? createMediumTree() : createMiniTree();
     group.add(tree);
+    animateTreeRise(tree,0);
+    palms.push({row,animate:t=>animateTreeRise(tree,t)});
   }
   return group;
+}
+
+function animateTreeRise(tree:T.Group,time:number){
+ const p=T.MathUtils.clamp((time-.12)/.28,0,1);
+ const eased=p*p*(3-2*p);
+ const full=tree.userData.fullTreeScale??(tree.userData.fullTreeScale=tree.scale.y);
+ tree.scale.y=full*(.035+.965*eased);
 }
 
 function hammerHead(width: number, height: number, depth: number, bevel: number) {
@@ -1688,7 +1697,7 @@ function loadModel(index: number) {
   }
   previewSoundModel=index;previewSoundTime=-1;
   previewAnimation = () => {};
-  if (index < 3) previewRoot.add([createMiniTree, createMediumTree, createLargeTree][index]().tree);
+  if (index < 3) {const {tree}=[createMiniTree,createMediumTree,createLargeTree][index]();previewRoot.add(tree);previewAnimation=t=>animateTreeRise(tree,t%3.2);}
   else if (index === 3) addClassicCube(previewRoot);
   else if (index === 4) {
     makeHammer(0, 0, previewRoot);
@@ -1798,7 +1807,7 @@ const thumbCanvas=document.createElement('canvas');
 const thumbRenderer=new T.WebGLRenderer({canvas:thumbCanvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
 thumbRenderer.setSize(300,190,false);
 const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
-const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.65];
+const thumbPose=[.8,.8,.8,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.65];
 function showLibrary(){
   stopPreviewSounds();silentPreviewDepth++;
   try {
