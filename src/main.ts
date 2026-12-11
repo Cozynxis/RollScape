@@ -1325,7 +1325,7 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
@@ -1751,6 +1751,41 @@ function makeIronGate(parent:T.Group){
  animate(0);return {root,animate};
 }
 
+function makePumpkin(parent:T.Group){
+ const root=new T.Group();parent.add(root);
+ const body=new T.Group();root.add(body);
+ const skin=new T.MeshStandardMaterial({roughness:.72,flatShading:true});
+ const stem=new T.MeshStandardMaterial({roughness:.65,flatShading:true});
+ const cut=new T.MeshStandardMaterial({roughness:.8});
+ const glow=new T.MeshStandardMaterial({emissiveIntensity:.65,roughness:.5});
+ const profile=[new T.Vector2(0,0),new T.Vector2(.29,.025),new T.Vector2(.40,.14),new T.Vector2(.44,.34),new T.Vector2(.38,.56),new T.Vector2(.27,.65),new T.Vector2(0,.66)];
+ part(body,new T.LatheGeometry(profile,12),skin,0,0,0);
+ const stalk=part(body,new T.CylinderGeometry(.065,.085,.20,5),stem,0,.72,0);stalk.rotation.z=-.20;
+ function face(points:number[][]){
+  const shape=new T.Shape();points.forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));shape.closePath();
+  const g=new T.ShapeGeometry(shape);
+  const pos=g.attributes.position;
+  for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i);pos.setZ(i,Math.sqrt(Math.max(.02,.425*.425-x*x))-.025-Math.max(0,Math.abs(y-.33)-.13)*.45);}
+  g.computeVertexNormals();
+  const backing=part(body,g,cut,0,0,.018);
+  const inner=part(body,g.clone(),glow,0,0,.023);
+  inner.scale.set(.79,.79,1);const cx=points.reduce((a,p)=>a+p[0],0)/points.length,cy=points.reduce((a,p)=>a+p[1],0)/points.length;inner.position.x=cx*.21;inner.position.y=cy*.21;
+  backing.material.side=T.DoubleSide;inner.material.side=T.DoubleSide;
+ }
+ face([[-.31,.45],[-.09,.39],[-.22,.30]]);
+ face([[.31,.45],[.09,.39],[.22,.30]]);
+ face([[-.045,.27],[.045,.27],[0,.35]]);
+ face([[-.29,.22],[-.18,.13],[-.10,.18],[0,.11],[.11,.18],[.19,.13],[.29,.22],[.26,.08],[.14,.04],[.06,.08],[-.06,.04],[-.18,.08],[-.26,.08]]);
+ const animate=(time:number)=>{
+  const gray=activeTheme===11;skin.color.setHex(gray?0x777777:0xb6532b);stem.color.setHex(gray?0x555555:0x39712c);cut.color.setHex(gray?0x333333:0x754321);glow.color.setHex(gray?0xffffff:0xffe16a);glow.emissive.copy(glow.color);
+  const t=((time%2.6)+2.6)%2.6,p=T.MathUtils.clamp((t-.35)/.8,0,1);
+  body.position.y=.48*4*p*(1-p);
+  const squash=.10*Math.sin(Math.PI*T.MathUtils.clamp((t-1.15)/.20,0,1));
+  body.scale.set(1+squash*.5,1-squash,1+squash*.5);
+ };
+ animate(0);return {root,animate};
+}
+
 function loadModel(index: number) {
   silentPreviewDepth++;
   try {
@@ -1791,6 +1826,7 @@ function loadModel(index: number) {
   else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
   else if(index===19){const ufo=makeUfo(previewRoot);previewAnimation=ufo.animate;}
   else if(index===20){const crystal=makeSideUfo(previewRoot);previewAnimation=crystal.animate;}
+  else if(index===30){const pumpkin=makePumpkin(previewRoot);previewAnimation=pumpkin.animate;}
   else if(index===29){const gate=makeIronGate(previewRoot);previewAnimation=t=>gate.animate(t%4.5);}
   else if(index===28){const roller=makeRoller(previewRoot);previewAnimation=roller.animate;}
   else if(index===27){const satellite=makeSatelliteDish(previewRoot);previewAnimation=satellite.animate;}
