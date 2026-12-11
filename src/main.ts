@@ -1206,7 +1206,7 @@ function frame(now:number) {
     for(const o of obstacles) {
       if (o.row < distance - 14 || o.row > distance + 100) continue;
       if(o.mesh.userData.classicCube&&!heardCubes.has(o.mesh)&&o.row-distance<=10&&o.row>=distance){heardCubes.add(o.mesh);playSound('movement1');}
-      if(o.mesh.userData.roller){o.mesh.userData.roller(T.MathUtils.clamp((distance-o.row+4)/levels[selected].speed,0,1.3));}
+      if(o.mesh.userData.roller){o.mesh.userData.roller(Math.max(0,(distance-o.row+4)/levels[selected].speed));}
       if (o.moving) {
         o.mesh.position.x = o.lane + Math.sin(distance * 0.7 + o.row) * 0.65;
         o.mesh.rotation.y = Math.sin(distance * 0.7 + o.row) * 0.12;
@@ -1646,14 +1646,19 @@ function makeSatelliteDish(parent:T.Group){
 function makeRoller(parent:T.Group){
  const root=new T.Group();parent.add(root);const wheel=new T.Group();root.add(wheel);wheel.position.y=.43;
  const rubber=new T.MeshStandardMaterial({roughness:.7,flatShading:true}),hub=new T.MeshStandardMaterial({roughness:.38,metalness:.3,flatShading:true}),glow=new T.MeshBasicMaterial({side:T.DoubleSide});
+ const rimMat=new T.MeshStandardMaterial({metalness:.65,roughness:.27,flatShading:true});
  const classic=new T.Group(),spaceParts=new T.Group();wheel.add(classic,spaceParts);
  function disc(group:T.Group,r:number,d:number,mat:T.Material,z=0){const m=part(group,new T.CylinderGeometry(r,r,d,12),mat,0,0,z);m.rotation.x=Math.PI/2;}
  disc(classic,.43,.38,rubber);disc(spaceParts,.43,.40,hub);
+ for(let i=0;i<12;i++){const angle=i*Math.PI/6;const panel=part(spaceParts,new T.BoxGeometry(.195,.035,.32),rimMat,Math.sin(angle)*.416,Math.cos(angle)*.416,0);panel.rotation.z=-angle;}
+
  for(let i=0;i<12;i++){const a=i*Math.PI/6;const m=part(classic,new T.BoxGeometry(.17,.035,.32),hub,Math.sin(a)*.416,Math.cos(a)*.416,0);m.rotation.z=-a;}
  for(const sign of [-1,1]){disc(classic,.35,.035,hub,sign*.20);disc(classic,.15,.045,rubber,sign*.23);disc(spaceParts,.35,.035,rubber,sign*.21);
- for(const radius of [.405,.29])part(spaceParts,new T.TorusGeometry(radius,.023,6,12),glow,0,0,sign*.24);
- for(let i=0;i<3;i++){const shape=new T.Shape();shape.moveTo(0,0);shape.bezierCurveTo(.12,-.05,.25,.02,.26,.15);shape.bezierCurveTo(.10,.09,.04,.18,-.025,.09);shape.closePath();const blade=part(spaceParts,new T.ShapeGeometry(shape,16),glow,0,0,sign*.245);blade.rotation.z=i*Math.PI*2/3;}}
- const animate=(time:number)=>{const theme=themes[activeTheme],space=activeTheme>=8;classic.visible=!space;spaceParts.visible=space;rubber.color.setHex(space?0x10232b:0x55514d);hub.color.setHex(space?(activeTheme===9?0x38698a:0x287a80):theme.top);glow.color.setHex(space?(activeTheme===9?0x9deaff:0xb5ffff):theme.accent);hub.metalness=space?.55:.15;const t=((time%3.2)+3.2)%3.2,p=T.MathUtils.clamp((t-.35)/.85,0,1);root.position.x=-2+4*p;wheel.rotation.z=-4*p/.43;};
+ part(spaceParts,new T.TorusGeometry(.402,.031,6,12),glow,0,0,sign*.24);
+ part(spaceParts,new T.TorusGeometry(.35,.035,6,12),rimMat,0,0,sign*.245);
+ part(spaceParts,new T.TorusGeometry(.285,.019,6,12),glow,0,0,sign*.255);
+ for(let i=0;i<3;i++){const shape=new T.Shape();shape.moveTo(0,0);shape.bezierCurveTo(.15,-.09,.29,.03,.24,.17);shape.bezierCurveTo(.20,.05,.08,.08,.025,.13);shape.bezierCurveTo(-.04,.10,-.06,.035,0,0);shape.closePath();const blade=part(spaceParts,new T.ShapeGeometry(shape,16),glow,0,0,sign*.265);blade.rotation.z=i*Math.PI*2/3;}}
+ const animate=(time:number)=>{const theme=themes[activeTheme],space=activeTheme>=8;classic.visible=!space;spaceParts.visible=space;rubber.color.setHex(space?0x10232b:0x55514d);hub.color.setHex(space?(activeTheme===9?0x38698a:0x287a80):theme.top);glow.color.setHex(space?(activeTheme===9?0x9deaff:0xb5ffff):theme.accent);hub.metalness=space?.55:.15;rimMat.color.setHex(activeTheme===9?0x477f9e:0x258e91);const p=(1-Math.cos(time*Math.PI/1.05))*.5;root.position.x=-2+4*p;wheel.rotation.z=-4*p/.43;};
  animate(0);return {root,animate};
 }
 
@@ -1776,7 +1781,7 @@ const thumbCanvas=document.createElement('canvas');
 const thumbRenderer=new T.WebGLRenderer({canvas:thumbCanvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
 thumbRenderer.setSize(300,190,false);
 const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
-const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.775];
+const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.525];
 function showLibrary(){
   stopPreviewSounds();silentPreviewDepth++;
   try {
