@@ -1325,7 +1325,7 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
@@ -1702,6 +1702,47 @@ function makeJumpPad(parent:T.Group){
  animate(-1);return {root,animate};
 }
 
+function makeIronGate(parent:T.Group){
+ const root=new T.Group();parent.add(root);
+ const stone=new T.MeshStandardMaterial({roughness:.7,flatShading:true});
+ const edge=new T.MeshStandardMaterial({roughness:.48,flatShading:true});
+ const iron=new T.MeshStandardMaterial({roughness:.45,metalness:.35});
+ const skull=new T.MeshStandardMaterial({roughness:.45});
+ const socket=new T.MeshBasicMaterial({color:0x17171c});
+ const doors:T.Group[]=[];
+ function rod(g:T.Group,x1:number,y1:number,x2:number,y2:number,w=.055){
+  const dx=x2-x1,dy=y2-y1;
+  const m=part(g,new T.BoxGeometry(w,Math.hypot(dx,dy),w),iron,(x1+x2)/2,(y1+y2)/2,0);
+  m.rotation.z=-Math.atan2(dx,dy);
+ }
+ for(const side of [-1,1]){
+  const x=side*1.65;
+  for(const [w,h,y,mat] of [[.66,.10,0,edge],[.57,.14,.10,stone],[.48,.29,.24,stone],[.64,.15,.53,edge],[.45,1.12,.68,stone],[.64,.22,1.80,edge],[.54,.09,2.02,stone]] as [number,number,number,T.Material][])part(root,beveledBlock(w,h,.07),mat,x,y,0);
+  const door=new T.Group();door.position.set(x-side*.23,0,0);root.add(door);doors.push(door);
+  const leaf=new T.Group();leaf.scale.x=-side;door.add(leaf);
+  const width=1.42;
+  for(let i=0;i<4;i++){
+   const u=.04+i*(width-.08)/3,h=1.48+i*.16;
+   rod(leaf,u,.10,u,h,.065);
+   part(leaf,new T.ConeGeometry(.085,.24,4),edge,u,h+.12,0);
+   if(i>0){const prev=.04+(i-1)*(width-.08)/3;rod(leaf,prev,h-.16,u,h);rod(leaf,prev,.15,u,.15);rod(leaf,prev,.83+(i-1)*.08,u,.83+i*.08);}
+  }
+  rod(leaf,.20,.25,.68,.78);rod(leaf,.68,.78,1.12,.34);rod(leaf,.40,.35,.40,.63);rod(leaf,.40,.63,.88,.63);rod(leaf,.88,.63,.88,.40);
+  for(const z of [-.055,.055]){
+   const emblem=part(leaf,new T.CylinderGeometry(.19,.19,.055,8),skull,1.18,1.03,z);emblem.rotation.x=Math.PI/2;
+   part(leaf,new T.BoxGeometry(.20,.12,.055),skull,1.18,.88,z);
+   for(const eye of [-1,1])part(leaf,new T.BoxGeometry(.065,.075,.015),socket,1.18+eye*.075,1.055,z+Math.sign(z)*.036);
+   for(const tooth of [-1,0,1])part(leaf,new T.BoxGeometry(.018,.055,.015),socket,1.18+tooth*.055,.86,z+Math.sign(z)*.036);
+  }
+ }
+ const animate=(time:number)=>{
+  const theme=themes[activeTheme];stone.color.setHex(activeTheme===10?0x48466b:theme.housing);edge.color.setHex(activeTheme===10?0x77759a:theme.top);iron.color.setHex(activeTheme===10?0x303047:theme.body);skull.color.setHex(activeTheme===10?0x9bd52b:activeTheme===11?0xdddddd:theme.accent);
+  const p=T.MathUtils.smoothstep(time,.35,1.95);
+  doors[0].rotation.y=p*Math.PI/2;doors[1].rotation.y=-p*Math.PI/2;
+ };
+ animate(0);return {root,animate};
+}
+
 function loadModel(index: number) {
   silentPreviewDepth++;
   try {
@@ -1742,6 +1783,7 @@ function loadModel(index: number) {
   else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
   else if(index===19){const ufo=makeUfo(previewRoot);previewAnimation=ufo.animate;}
   else if(index===20){const crystal=makeSideUfo(previewRoot);previewAnimation=crystal.animate;}
+  else if(index===29){const gate=makeIronGate(previewRoot);previewAnimation=t=>gate.animate(t%4.5);}
   else if(index===28){const roller=makeRoller(previewRoot);previewAnimation=roller.animate;}
   else if(index===27){const satellite=makeSatelliteDish(previewRoot);previewAnimation=satellite.animate;}
   else if(index===26){const tower=makeSpaceTower(previewRoot);previewAnimation=tower.animate;}
