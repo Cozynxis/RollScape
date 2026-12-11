@@ -1237,7 +1237,7 @@ function frame(now:number) {
   camera.lookAt(0,.15,-cameraDistance-4.1+finishZoom);
   sun.position.set(-8,14,-distance+6);
   sun.target.position.set(0,0,-distance-5);
-  if (!menu.hidden && currentPage === 'models') renderPreview(now);
+  if (!menu.hidden && currentPage === 'models') { if(viewerOpen)renderPreview(now); }
   else renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
@@ -1249,7 +1249,7 @@ previewScene.add(new T.HemisphereLight(0xffffff, 0x64778a, 2.4));
 const previewLight = new T.DirectionalLight(0xffffff, 3);
 previewLight.position.set(4, 8, 5);
 previewScene.add(previewLight);
-const previewCamera = new T.PerspectiveCamera(42, 1, 0.1, 100);
+const previewCamera = new T.PerspectiveCamera(42, 1, 0.001, 10000);
 const previewRoot = new T.Group();
 previewScene.add(previewRoot);
 const previewCanvas = document.querySelector<HTMLCanvasElement>('#model-canvas')!;
@@ -1257,8 +1257,10 @@ const previewRenderer = new T.WebGLRenderer({ canvas: previewCanvas, antialias: 
 previewRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 let previewAnimation: (time: number) => void = () => {};
 const previewCenter = new T.Vector3();
-let previewPlaying = true, previewTime = 0, previewLast = 0;
+let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
+let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
+const panOffset=new T.Vector3();
 const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right'];
 function loadModel(index: number) {
   for (const child of [...previewRoot.children]) {
@@ -1307,7 +1309,7 @@ function loadModel(index: number) {
   previewLast = 0;
   modelSize = Math.max(0.5, bounds.getSize(new T.Vector3()).length());
   previewRoot.position.set(0,0,0);
-  zoom = 1;
+  zoom = 1;panOffset.set(0,0,0);
   document.querySelector('#model-title')!.textContent = modelNames[index];
   document.querySelectorAll('#model-list button').forEach((button, i) => button.classList.toggle('active', i === index));
 }
@@ -1320,7 +1322,7 @@ function renderPreview(now: number) {
   if (previewPlaying && previewLast) previewTime += Math.min(0.05, (now - previewLast) / 1000);
   previewLast = now;
   previewAnimation(previewTime);
-  const center = previewCenter;
+  const center = previewCenter.clone().add(panOffset);
   const radius = modelSize * 1.8 * zoom / Math.min(1, w/h);
   previewCamera.position.set(center.x + Math.sin(orbit)*radius*Math.cos(elevation), center.y + Math.sin(elevation)*radius, center.z + Math.cos(orbit)*radius*Math.cos(elevation));
   previewCamera.lookAt(center);
@@ -1335,8 +1337,8 @@ function switchPage(page: MenuPage) {
   document.querySelectorAll<HTMLElement>('[data-tab]').forEach(el => el.classList.toggle('active', el.dataset.tab === page));
   if (page === 'levels') renderLevels();
   if (page === 'models') {
-    applyTheme(Number(themeSelect.value));
-    if (!previewRoot.children.length) loadModel(0);
+    applyTheme(libraryTheme);
+    showLibrary();
   } else applyTheme(selected===2?6:selected===1?5:0);
 }
 function renderLevels() {
@@ -1354,23 +1356,59 @@ function renderLevels() {
     list.append(card);
   });
 }
-const themeSelect = document.querySelector<HTMLSelectElement>('#model-theme')!;
-themeSelect.onchange = () => applyTheme(Number(themeSelect.value));
-modelNames.forEach((name, index) => {
-  const button = document.createElement('button');
-  button.textContent = name;
-  button.onclick = () => loadModel(index);
-  document.querySelector('#model-list')!.append(button);
+const library=document.querySelector<HTMLElement>('#model-list')!;
+const viewer=document.querySelector<HTMLElement>('#model-viewer')!;
+const themePanel=document.querySelector<HTMLElement>('#theme-panel')!;
+const controls=document.querySelector<HTMLElement>('#viewer-controls')!;
+const back=document.querySelector<HTMLButtonElement>('#model-back')!;
+const thumbCanvas=document.createElement('canvas');
+const thumbRenderer=new T.WebGLRenderer({canvas:thumbCanvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
+thumbRenderer.setSize(300,190,false);
+const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
+const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8];
+function showLibrary(){
+  viewerOpen=false;previewPlaying=false;viewer.hidden=true;controls.hidden=true;back.hidden=true;library.hidden=false;
+  document.querySelector('#model-title')!.textContent='Model Library';
+  if(thumbnailsDirty){
+    library.replaceChildren();
+    modelNames.forEach((name,index)=>{
+      loadModel(index);previewAnimation(thumbPose[index]??0);
+      const bounds=new T.Box3().setFromObject(previewRoot),center=bounds.getCenter(new T.Vector3());
+      const radius=Math.max(.6,bounds.getSize(new T.Vector3()).length())*1.35;
+      thumbCamera.position.copy(center).add(new T.Vector3(.65,.48,1).normalize().multiplyScalar(radius));thumbCamera.lookAt(center);
+      thumbRenderer.render(previewScene,thumbCamera);
+      const button=document.createElement('button');button.className='model-card';
+      const img=document.createElement('img');img.src=thumbCanvas.toDataURL();img.alt=name;
+      const label=document.createElement('strong');label.textContent=name;button.append(img,label);
+      button.onclick=()=>{viewerOpen=true;library.hidden=true;viewer.hidden=false;controls.hidden=false;back.hidden=false;themePanel.hidden=true;loadModel(index);previewPlaying=false;document.querySelector('#toggle-animation')!.textContent='Play animation';};
+      library.append(button);
+    });
+    thumbnailsDirty=false;
+  }
+  document.querySelector('#model-title')!.textContent='Model Library';
+}
+back.onclick=showLibrary;
+const themeImages:Record<number,string>={0:'forest-background.svg',4:'desert-background.svg',6:'Tsunami.webp',7:'Purpur_Waters_BG.webp'};
+themeLevels.forEach((theme,index)=>{
+  const button=document.createElement('button');button.className='theme-card';
+  const swatch=document.createElement('span');swatch.style.background=themeImages[index]?'url("'+new URL(themeImages[index],document.baseURI).href+'") center/cover':'linear-gradient(#'+theme.sky.toString(16).padStart(6,'0')+',#'+theme.colors[0].toString(16).padStart(6,'0')+')';
+  const name=document.createElement('strong');name.textContent=theme.name;button.append(swatch,name);
+  button.onclick=()=>{libraryTheme=index;applyTheme(index);thumbnailsDirty=true;themePanel.hidden=true;document.querySelector('#theme-open')!.textContent=theme.name;if(!viewerOpen)showLibrary();else previewAnimation(previewTime);};
+  themePanel.append(button);
 });
+document.querySelector<HTMLButtonElement>('#theme-open')!.onclick=()=>{themePanel.hidden=!themePanel.hidden;};
 document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(button => button.onclick = () => switchPage(button.dataset.tab as MenuPage));
-previewCanvas.onpointerdown = e => previewCanvas.setPointerCapture(e.pointerId);
-previewCanvas.onpointermove = e => {
-  if (!previewCanvas.hasPointerCapture(e.pointerId)) return;
-  orbit -= e.movementX * 0.009;
-  elevation = T.MathUtils.clamp(elevation + e.movementY * 0.009, -1.2, 1.2);
+let dragButton=-1;
+previewCanvas.oncontextmenu=e=>e.preventDefault();
+previewCanvas.onpointerdown=e=>{if(e.button!==0&&e.button!==2)return;dragButton=e.button;previewCanvas.setPointerCapture(e.pointerId);};
+previewCanvas.onpointerup=previewCanvas.onpointercancel=()=>{dragButton=-1;};
+previewCanvas.onpointermove=e=>{
+  if(!previewCanvas.hasPointerCapture(e.pointerId))return;
+  if(dragButton===0){orbit-=e.movementX*.009;elevation=T.MathUtils.clamp(elevation+e.movementY*.009,-1.55,1.55);}
+  if(dragButton===2){const right=new T.Vector3(1,0,0).applyQuaternion(previewCamera.quaternion),up=new T.Vector3(0,1,0).applyQuaternion(previewCamera.quaternion);const scale=modelSize*zoom/Math.max(1,previewCanvas.clientHeight)*2;panOffset.addScaledVector(right,-e.movementX*scale).addScaledVector(up,e.movementY*scale);}
 };
-previewCanvas.onwheel = e => { e.preventDefault(); zoom = T.MathUtils.clamp(zoom + e.deltaY * 0.001, 0.45, 2.5); };
-document.querySelector<HTMLButtonElement>('#reset-view')!.onclick = () => { orbit = 0.65; elevation = 0.35; zoom = 1; };
+previewCanvas.onwheel=e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.0015),.008,150);};
+document.querySelector<HTMLButtonElement>('#reset-view')!.onclick=()=>{orbit=.65;elevation=.35;zoom=1;panOffset.set(0,0,0);};
 switchPage('home');
 
 document.querySelector<HTMLButtonElement>('#browse-levels')!.onclick = () => switchPage('levels');
