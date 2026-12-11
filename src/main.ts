@@ -1325,7 +1325,7 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
@@ -1926,6 +1926,47 @@ function makeGravestone(parent:T.Group){
  animate(0);return {root,animate};
 }
 
+function makePumpkinLaserTower(parent:T.Group){
+ const root=new T.Group();parent.add(root);
+ const stack=new T.Group();root.add(stack);
+ const profile=[new T.Vector2(0,0),new T.Vector2(.29,.025),new T.Vector2(.40,.14),new T.Vector2(.44,.34),new T.Vector2(.38,.56),new T.Vector2(.27,.65),new T.Vector2(0,.66)];
+ const skins:T.MeshStandardMaterial[]=[];
+ const hatMat=new T.MeshStandardMaterial({roughness:.65,flatShading:true});
+ const band=new T.MeshStandardMaterial({roughness:.45});
+ const faces:number[][][][]=[];
+ let height=0;
+ for(let i=0;i<3;i++){
+ const scale=1-i*.12;
+ const skin=new T.MeshStandardMaterial({roughness:.55,flatShading:true,emissiveIntensity:.65});skins.push(skin);
+ const pumpkin=part(stack,new T.LatheGeometry(profile,12),skin,0,height,0);pumpkin.scale.setScalar(scale);
+ faces.push([[[-.28,.46],[-.075,.38],[-.19,.30]],[[.28,.46],[.075,.38],[.19,.30]],[[-.045,.255],[.045,.255],[0,.325]],i===0?[[-.27,.24],[-.16,.17],[-.09,.22],[0,.16],[.09,.22],[.16,.17],[.27,.24],[.24,.12],[0,.095],[-.24,.12]]:i===1?[[-.26,.22],[-.13,.14],[0,.20],[.13,.14],[.26,.22],[.20,.10],[0,.14],[-.20,.10]]:[[-.25,.23],[-.13,.15],[0,.18],[.13,.15],[.25,.23],[.20,.12],[0,.10],[-.20,.12]]]);
+ height+=.61*scale;
+ }
+ part(stack,new T.CylinderGeometry(.40,.44,.065,7),hatMat,0,height+.025,0);
+ const hatGeo=new T.LatheGeometry([new T.Vector2(.25,0),new T.Vector2(.21,.12),new T.Vector2(.13,.33),new T.Vector2(.07,.49),new T.Vector2(.015,.57),new T.Vector2(0,.57)],7);
+ const hp=hatGeo.attributes.position;for(let i=0;i<hp.count;i++){const y=hp.getY(i);hp.setX(i,hp.getX(i)+.21*Math.pow(y/.57,2));}hatGeo.computeVertexNormals();
+ part(stack,hatGeo,hatMat,0,height+.05,0);
+ part(stack,new T.CylinderGeometry(.235,.25,.075,7),band,0,height+.10,0);
+ part(stack,new T.BoxGeometry(.09,.08,.025),band,0,height+.11,.24);
+ const beam=new T.Group();root.add(beam);beam.position.set(0,.17,.35);
+ const core=new T.MeshBasicMaterial({color:0xffffdf});
+ const halo=new T.MeshBasicMaterial({color:0xffcb35,transparent:true,opacity:.35,depthWrite:false,blending:T.AdditiveBlending});
+ for(const [radius,mat] of [[.055,core],[.105,halo]] as [number,T.Material][]){const m=part(beam,new T.CylinderGeometry(radius,radius,6,12),mat,0,0,3);m.rotation.x=Math.PI/2;}
+ let painted=-1,wasFiring=false;
+ const animate=(time:number)=>{
+ const gray=activeTheme===11;const color=new T.Color(gray?0x777777:0x438e29),light=new T.Color(gray?0xffffff:0xffe66a);
+ if(painted!==activeTheme){skins.forEach((skin,i)=>{skin.map?.dispose();skin.emissiveMap?.dispose();skin.map=halloweenFaceTexture(profile,12,faces[i],color,light);skin.emissiveMap=halloweenFaceTexture(profile,12,faces[i],new T.Color(0),new T.Color(0xffffff));skin.emissive.copy(light);skin.needsUpdate=true;});painted=activeTheme;}
+ hatMat.color.setHex(gray?0x555555:0x49436d);band.color.setHex(gray?0xaaaaaa:0x8c83ae);core.color.setHex(gray?0xffffff:0xffffdf);halo.color.setHex(gray?0xdddddd:0xffcb35);
+ const t=((time%4.5)+4.5)%4.5;const charge=T.MathUtils.smoothstep(t,.55,1.55);const firing=t>=1.55&&t<3.15;
+ stack.scale.y=.035+.965*T.MathUtils.clamp((t-.12)/.22,0,1);
+ stack.position.x=t>.55&&t<1.55?Math.sin(t*90)*.012*charge:0;
+ skins[0].emissiveIntensity=.65+charge*(firing?1.8:.65);
+ beam.visible=firing;const power=T.MathUtils.smoothstep(t,1.55,1.65)*(1-T.MathUtils.smoothstep(t,3.0,3.15));beam.scale.set(Math.max(.01,power),Math.max(.01,power),1);
+ if(firing&&!wasFiring)playSound('explosion');wasFiring=firing;return firing;
+ };
+ animate(0);return {root,animate,beam};
+}
+
 function loadModel(index: number) {
   silentPreviewDepth++;
   try {
@@ -1966,6 +2007,7 @@ function loadModel(index: number) {
   else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
   else if(index===19){const ufo=makeUfo(previewRoot);previewAnimation=ufo.animate;}
   else if(index===20){const crystal=makeSideUfo(previewRoot);previewAnimation=crystal.animate;}
+  else if(index===36){const tower=makePumpkinLaserTower(previewRoot);previewAnimation=t=>{tower.animate(t);};}
   else if(index===35){const grave=makeGravestone(previewRoot);previewAnimation=grave.animate;}
   else if(index===34){const tree=makeSpookyTree(previewRoot);previewAnimation=tree.animate;}
   else if(index===33){const knight=makeSkullSword(previewRoot);previewAnimation=knight.animate;}
@@ -2061,7 +2103,7 @@ function showLibrary(){
   if(thumbnailsDirty){
     library.replaceChildren();
     modelNames.forEach((name,index)=>{
-      loadModel(index);previewAnimation(index===34?.8:index===32?1.2:thumbPose[index]??0);
+      loadModel(index);previewAnimation(index===36?.45:index===34?.8:index===32?1.2:thumbPose[index]??0);
       const bounds=new T.Box3().setFromObject(previewRoot),center=bounds.getCenter(new T.Vector3());
       const radius=Math.max(.6,bounds.getSize(new T.Vector3()).length())*1.35;
       thumbCamera.position.copy(center).add(new T.Vector3(.65,.48,1).normalize().multiplyScalar(radius));thumbCamera.lookAt(center);
