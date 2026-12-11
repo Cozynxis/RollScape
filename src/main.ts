@@ -1285,7 +1285,7 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
@@ -1381,6 +1381,62 @@ function makeSideUfo(parent:T.Group){
   animate(0);return {root,animate};
 }
 
+function makeCommunicationTower(parent:T.Group){
+  const root=new T.Group();parent.add(root);
+  const metal=new T.MeshStandardMaterial({metalness:.3,roughness:.43,flatShading:true});
+  const trimMat=metal.clone();
+  const luminous=new T.MeshBasicMaterial({color:0xeaffff});
+  const pulseMat=new T.MeshBasicMaterial({transparent:true,opacity:.65,depthWrite:false,side:T.DoubleSide});
+  const cylinder=(top:number,bottom:number,h:number,y:number,mat:T.Material)=>part(root,new T.CylinderGeometry(top,bottom,h,6),mat,0,y,0);
+  cylinder(.36,.43,.12,.06,trimMat);
+  cylinder(.37,.34,.65,.445,metal);
+  cylinder(.46,.37,.14,.82,trimMat);
+  cylinder(.43,.43,.035,.905,luminous);
+  cylinder(.31,.43,.17,1.005,metal);
+  cylinder(.34,.34,.035,1.11,luminous);
+  cylinder(.27,.34,.15,1.205,trimMat);
+  cylinder(.23,.27,.25,1.405,metal);
+  cylinder(.29,.23,.12,1.59,trimMat);
+  cylinder(.235,.235,.48,1.89,luminous);
+  cylinder(.25,.30,.13,2.195,trimMat);
+  cylinder(.18,.24,.45,2.485,metal);
+  cylinder(.025,.18,.17,2.795,trimMat);
+  function link(a:T.Vector3,b:T.Vector3,width:number,mat:T.Material){
+    const d=b.clone().sub(a),mid=a.clone().add(b).multiplyScalar(.5);
+    const m=part(root,new T.BoxGeometry(width,d.length(),width),mat,mid.x,mid.y,mid.z);
+    m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return m;
+  }
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2,dx=Math.cos(a),dz=Math.sin(a);
+    const p=(r:number,y:number)=>new T.Vector3(dx*r,y,dz*r);
+    for(const [top,bottom,h,y,mat] of [[.23,.27,.12,.06,trimMat],[.19,.23,.37,.305,metal],[.25,.19,.10,.54,trimMat],[.20,.20,.035,.607,luminous]] as [number,number,number,number,T.Material][])
+      part(root,new T.CylinderGeometry(top,bottom,h,6),mat,dx,y,dz);
+    const points=[p(.25,1.46),p(.55,1.46),p(1.13,1.10),p(1,.62)];
+    for(let j=1;j<points.length;j++){
+      link(points[j-1],points[j],.17,metal);
+      const offset=new T.Vector3(-dz*.089,0,dx*.089);
+      link(points[j-1].clone().add(offset),points[j].clone().add(offset),.028,luminous);
+    }
+    for(const point of points.slice(1,-1))part(root,new T.BoxGeometry(.23,.23,.23),trimMat,point.x,point.y,point.z);
+  }
+  for(let i=0;i<6;i++){
+    const a=(i+.5)*Math.PI/3;
+    part(root,new T.BoxGeometry(.024,.33,.024),luminous,.195*Math.cos(a),2.48,.195*Math.sin(a));
+  }
+  const pulse=part(root,new T.TorusGeometry(1.12,.038,8,48),pulseMat,0,.7,0);pulse.rotation.x=Math.PI/2;
+  let previous=-1;
+  const animate=(time:number)=>{
+    const t=((time%3.2)+3.2)%3.2,theme=themes[activeTheme];
+    metal.color.setHex(activeTheme>=8?0x17566b:theme.housing);trimMat.color.setHex(activeTheme>=8?0x307d91:theme.top);
+    luminous.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.83);
+    pulseMat.color.copy(luminous.color);
+    const p=T.MathUtils.clamp((t-.65)/1.15,0,1);
+    pulse.visible=p>0&&p<1;pulse.position.y=1.48-p*1.12;pulse.scale.setScalar(.42+p*.68);pulseMat.opacity=Math.sin(p*Math.PI)*.8;
+    if(t>=.65&&(previous<.65||t<previous))playSound('portal');previous=t;
+  };
+  animate(0);return {root,animate};
+}
+
 function loadModel(index: number) {
   silentPreviewDepth++;
   try {
@@ -1421,6 +1477,7 @@ function loadModel(index: number) {
   else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
   else if(index===19){const ufo=makeUfo(previewRoot);previewAnimation=ufo.animate;}
   else if(index===20){const crystal=makeSideUfo(previewRoot);previewAnimation=crystal.animate;}
+  else if(index===21){const tower=makeCommunicationTower(previewRoot);previewAnimation=tower.animate;}
   else part(previewRoot, new T.ConeGeometry(2, 4, 4), rockMat, 0, 2, 0);
   styleSpacePreview();
   const bounds = new T.Box3().setFromObject(previewRoot);
@@ -1493,7 +1550,7 @@ const thumbCanvas=document.createElement('canvas');
 const thumbRenderer=new T.WebGLRenderer({canvas:thumbCanvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
 thumbRenderer.setSize(300,190,false);
 const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
-const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45];
+const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25];
 function showLibrary(){
   stopPreviewSounds();silentPreviewDepth++;
   try {
