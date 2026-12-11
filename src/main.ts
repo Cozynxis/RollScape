@@ -1389,7 +1389,7 @@ function showLibrary(){
       const button=document.createElement('button');button.className='model-card';
       const img=document.createElement('img');img.src=thumbCanvas.toDataURL();img.alt=name;
       const label=document.createElement('strong');label.textContent=name;button.append(img,label);
-      button.onclick=()=>{viewerOpen=true;library.hidden=true;viewer.hidden=false;controls.hidden=false;back.hidden=false;themePanel.hidden=true;loadModel(index);previewPlaying=false;document.querySelector('#toggle-animation')!.textContent='Play animation';};
+      button.onclick=()=>{viewerOpen=true;library.hidden=true;viewer.hidden=false;controls.hidden=false;back.hidden=false;themePanel.hidden=true;loadModel(index);previewPlaying=true;previewLast=0;document.querySelector('#toggle-animation')!.textContent='Pause animation';};
       library.append(button);
     });
     thumbnailsDirty=false;
