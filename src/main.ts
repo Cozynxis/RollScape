@@ -1285,7 +1285,7 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'Alien Crystal'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
@@ -1339,7 +1339,7 @@ function makeUfo(parent:T.Group){
   animate(0);return {root,animate};
 }
 
-function makeAlienCrystal(parent:T.Group){
+function makeSideUfo(parent:T.Group){
   const root=new T.Group();parent.add(root);
   const crystal=new T.Group();root.add(crystal);
   const metal=new T.MeshStandardMaterial({metalness:.6,roughness:.36,flatShading:true});
@@ -1363,17 +1363,17 @@ function makeAlienCrystal(parent:T.Group){
   const beam=new T.Group();crystal.add(beam);beam.position.y=-.4;
   const shaft=part(beam,new T.CylinderGeometry(.045,.045,1,12),white,0,-.5,0);
   const halo=part(beam,new T.CylinderGeometry(.085,.085,1,12),glow,0,-.5,0);
-  const rings=[0,1].map(()=>{const mat=new T.MeshBasicMaterial({transparent:true,depthWrite:false});const ring=part(beam,new T.TorusGeometry(.14,.015,6,12),mat,0,0,0);ring.rotation.x=Math.PI/2;return {ring,mat};});
+  const rings=[0].map(()=>{const mat=new T.MeshBasicMaterial({transparent:true,depthWrite:false});const ring=part(beam,new T.TorusGeometry(.14,.015,6,12),mat,0,0,0);ring.rotation.x=Math.PI/2;return {ring,mat};});
   let fired=false;
   const animate=(time:number)=>{
     const t=((time%3.6)+3.6)%3.6,theme=themes[activeTheme];
     metal.color.setHex(theme.housing);energy.color.setHex(theme.accent);glow.color.setHex(theme.accent);
-    crystal.position.set(-.42,1.52+Math.sin(time*2.5)*.035,0);crystal.rotation.z=.32;
+    crystal.position.set(-.68,1.52+Math.sin(time*2.5)*.035,0);crystal.rotation.z=Math.atan2(.68,crystal.position.y);
     const firing=t>=.85&&t<2.1;
     if(firing&&!fired)playSound('portal');fired=firing;
     const power=firing?Math.min(T.MathUtils.smoothstep(t,.85,1.02),1-T.MathUtils.smoothstep(t,1.94,2.1)):0;
     beam.visible=power>.001;
-    const len=Math.max(.001,(crystal.position.y/Math.cos(.32)-.4)*power);
+    const len=Math.max(.001,(Math.hypot(crystal.position.y,.68)-.4)*power);
     for(const m of [shaft,halo]){m.scale.y=len;m.position.y=-len/2;}
     rings.forEach(({ring,mat},i)=>{const p=T.MathUtils.clamp((t-.85-i*.24)/.78,0,1);ring.visible=p>0&&p<1;ring.position.y=-p*len;ring.scale.setScalar(.85+p*.4);mat.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.65);mat.opacity=Math.sin(Math.PI*p)*power;});
   };
@@ -1419,7 +1419,7 @@ function loadModel(index: number) {
   else if(index===16) { const scorpion=makeScorpion(previewRoot); previewAnimation=t=>scorpion.animate(t%3.2); }
   else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
   else if(index===19){const ufo=makeUfo(previewRoot);previewAnimation=ufo.animate;}
-  else if(index===20){const crystal=makeAlienCrystal(previewRoot);previewAnimation=crystal.animate;}
+  else if(index===20){const crystal=makeSideUfo(previewRoot);previewAnimation=crystal.animate;}
   else part(previewRoot, new T.ConeGeometry(2, 4, 4), rockMat, 0, 2, 0);
   styleSpacePreview();
   const bounds = new T.Box3().setFromObject(previewRoot);
