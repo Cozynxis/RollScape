@@ -1286,7 +1286,7 @@ function styleSpacePreview(){
       edge=new T.LineSegments(new T.EdgesGeometry(obj.geometry,55),spaceEdgeMaterial);
       edge.userData.spaceEdge=true;obj.add(edge);
     }
-    if(edge)edge.visible=space&&previewSoundModel!==19&&previewSoundModel!==20&&previewSoundModel!==21&&previewSoundModel!==22;
+    if(edge)edge.visible=space&&previewSoundModel!==19&&previewSoundModel!==20&&previewSoundModel!==21&&previewSoundModel!==22&&previewSoundModel!==23&&previewSoundModel!==24;
   }
 }
 previewScene.add(previewRoot);
@@ -1299,7 +1299,7 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
@@ -1464,7 +1464,7 @@ function makeCommunicationTower(parent:T.Group){
   animate(0);return {root,animate};
 }
 
-function makeOverheadGate(parent:T.Group){
+function makeOverheadGate(parent:T.Group,mode:'open'|'static'|'close'='open'){
   const root=new T.Group();parent.add(root);
   const pillars=new T.MeshStandardMaterial({roughness:.65});
   const bar=pillars.clone(),trimMat=pillars.clone();
@@ -1504,12 +1504,13 @@ function makeOverheadGate(parent:T.Group){
     const theme=themes[activeTheme],space=activeTheme>=8;
     details.visible=space;beamDetails.visible=space;
     const t=((time%3.6)+3.6)%3.6;
-    const extension=.08+.92*T.MathUtils.clamp((t-.18)/.16,0,1);
+    const progress=T.MathUtils.clamp((t-.18)/.16,0,1);
+    const extension=mode==='static'?1:.08+.92*(mode==='close'?1-progress:progress);
     legs.forEach(leg=>{leg.rotation.set(0,0,0);leg.scale.y=extension;leg.children.forEach(c=>{if(c.userData.spaceDetail)c.visible=space;});});
     beam.position.set(0,.29+1.07*extension+.215,0);
     beamDetails.position.set(0,beam.position.y-1.53,0);
     beam.scale.x=1;beamDetails.scale.x=1;
-    if(t>=.18&&(lastCycle<.18||t<lastCycle))playSound('movement2');lastCycle=t;
+    if(mode!=='static'&&t>=.18&&(lastCycle<.18||t<lastCycle))playSound('movement2');lastCycle=t;
     pillars.color.setHex(space?0x263e49:theme.housing);
     bar.color.setHex(space?0x344c58:theme.top);
     trimMat.color.setHex(space?0x52717c:theme.base);
@@ -1560,6 +1561,7 @@ function loadModel(index: number) {
   else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
   else if(index===19){const ufo=makeUfo(previewRoot);previewAnimation=ufo.animate;}
   else if(index===20){const crystal=makeSideUfo(previewRoot);previewAnimation=crystal.animate;}
+  else if(index===23||index===24){const gate=makeOverheadGate(previewRoot,index===23?'static':'close');previewAnimation=gate.animate;}
   else if(index===22){const gate=makeOverheadGate(previewRoot);previewAnimation=gate.animate;}
   else if(index===21){const tower=makeCommunicationTower(previewRoot);previewAnimation=tower.animate;}
   else part(previewRoot, new T.ConeGeometry(2, 4, 4), rockMat, 0, 2, 0);
@@ -1634,7 +1636,7 @@ const thumbCanvas=document.createElement('canvas');
 const thumbRenderer=new T.WebGLRenderer({canvas:thumbCanvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
 thumbRenderer.setSize(300,190,false);
 const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
-const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8];
+const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0];
 function showLibrary(){
   stopPreviewSounds();silentPreviewDepth++;
   try {
