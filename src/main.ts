@@ -1286,7 +1286,7 @@ function styleSpacePreview(){
       edge=new T.LineSegments(new T.EdgesGeometry(obj.geometry,55),spaceEdgeMaterial);
       edge.userData.spaceEdge=true;obj.add(edge);
     }
-    if(edge)edge.visible=space&&previewSoundModel!==19&&previewSoundModel!==20&&previewSoundModel!==21;
+    if(edge)edge.visible=space&&previewSoundModel!==19&&previewSoundModel!==20&&previewSoundModel!==21&&previewSoundModel!==22;
   }
 }
 previewScene.add(previewRoot);
@@ -1299,7 +1299,7 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
@@ -1464,6 +1464,50 @@ function makeCommunicationTower(parent:T.Group){
   animate(0);return {root,animate};
 }
 
+function makeOverheadGate(parent:T.Group){
+  const root=new T.Group();parent.add(root);
+  const pillars=new T.MeshStandardMaterial({roughness:.65});
+  const bar=pillars.clone(),trimMat=pillars.clone();
+  const panel=new T.MeshStandardMaterial({roughness:.4,metalness:.25});
+  const neon=new T.MeshBasicMaterial();
+  const details=new T.Group();root.add(details);
+  function rounded(w:number,h:number,d:number,r:number){
+    const x=w/2-r,y=h/2-r;
+    const shape=new T.Shape();shape.moveTo(-x,-y);shape.lineTo(x,-y);shape.lineTo(x,y);shape.lineTo(-x,y);shape.closePath();
+    const g=new T.ExtrudeGeometry(shape,{depth:d-2*r,bevelEnabled:true,bevelSize:r,bevelThickness:r,bevelSegments:3,steps:1});
+    g.translate(0,0,-(d-2*r)/2);return g;
+  }
+  part(root,rounded(2.84,.43,.55,.09),bar,0,1.53,0);
+  for(const x of [-1,1]){
+    part(root,beveledBlock(.69,.12,.10),bar,x,0,0);
+    part(root,beveledBlock(.59,.17,.09),trimMat,x,.12,0);
+    part(root,beveledBlock(.43,.99,.065),pillars,x,.29,0);
+    part(root,beveledBlock(.56,.14,.08),trimMat,x,1.22,0);
+    for(const z of [-.225,.225]){
+      part(details,rounded(.28,.78,.045,.015),panel,x,.78,z);
+      part(details,new T.BoxGeometry(.035,.65,.025),neon,x-.075,.78,z*1.12);
+      part(details,new T.BoxGeometry(.035,.65,.025),neon,x+.075,.78,z*1.12);
+    }
+    part(details,beveledBlock(.64,.035,.09),neon,x,.13,0);
+  }
+  for(const z of [-.28,.28]){
+    part(details,rounded(2.48,.29,.05,.02),panel,0,1.53,z);
+    part(details,new T.BoxGeometry(2.30,.035,.025),neon,0,1.62,z*1.12);
+    for(const x of [-1.04,0,1.04])part(details,rounded(.15,.13,.035,.012),neon,x,1.49,z*1.14);
+  }
+  const animate=(_time:number)=>{
+    const theme=themes[activeTheme],space=activeTheme>=8;
+    details.visible=space;
+    pillars.color.setHex(space?0x263e49:theme.housing);
+    bar.color.setHex(space?0x344c58:theme.top);
+    trimMat.color.setHex(space?0x52717c:theme.base);
+    panel.color.setHex(activeTheme===9?0x183a50:0x17454b);
+    neon.color.setHex(theme.accent);
+    for(const m of [pillars,bar,trimMat]){m.metalness=space?.28:0;m.roughness=space?.42:.65;}
+  };
+  animate(0);return {root,animate};
+}
+
 function loadModel(index: number) {
   silentPreviewDepth++;
   try {
@@ -1504,6 +1548,7 @@ function loadModel(index: number) {
   else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
   else if(index===19){const ufo=makeUfo(previewRoot);previewAnimation=ufo.animate;}
   else if(index===20){const crystal=makeSideUfo(previewRoot);previewAnimation=crystal.animate;}
+  else if(index===22){const gate=makeOverheadGate(previewRoot);previewAnimation=gate.animate;}
   else if(index===21){const tower=makeCommunicationTower(previewRoot);previewAnimation=tower.animate;}
   else part(previewRoot, new T.ConeGeometry(2, 4, 4), rockMat, 0, 2, 0);
   styleSpacePreview();
@@ -1577,7 +1622,7 @@ const thumbCanvas=document.createElement('canvas');
 const thumbRenderer=new T.WebGLRenderer({canvas:thumbCanvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
 thumbRenderer.setSize(300,190,false);
 const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
-const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25];
+const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,0];
 function showLibrary(){
   stopPreviewSounds();silentPreviewDepth++;
   try {
