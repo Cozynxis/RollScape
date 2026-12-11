@@ -1286,7 +1286,7 @@ function styleSpacePreview(){
       edge=new T.LineSegments(new T.EdgesGeometry(obj.geometry,55),spaceEdgeMaterial);
       edge.userData.spaceEdge=true;obj.add(edge);
     }
-    if(edge)edge.visible=space&&previewSoundModel!==19&&previewSoundModel!==20&&previewSoundModel!==21&&previewSoundModel!==22&&previewSoundModel!==23&&previewSoundModel!==24&&previewSoundModel!==25&&previewSoundModel!==26;
+    if(edge)edge.visible=space&&previewSoundModel!==19&&previewSoundModel!==20&&previewSoundModel!==21&&previewSoundModel!==22&&previewSoundModel!==23&&previewSoundModel!==24&&previewSoundModel!==25&&previewSoundModel!==26&&previewSoundModel!==27;
   }
 }
 previewScene.add(previewRoot);
@@ -1299,7 +1299,7 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
 const panOffset=new T.Vector3();
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
@@ -1607,6 +1607,35 @@ function makeSpaceTower(parent:T.Group){
   animate(0);return {root,animate};
 }
 
+function makeSatelliteDish(parent:T.Group){
+  const root=new T.Group();parent.add(root);
+  const metal=new T.MeshStandardMaterial({metalness:.45,roughness:.36,flatShading:true});
+  const trim=new T.MeshStandardMaterial({metalness:.55,roughness:.28});
+  const glow=new T.MeshBasicMaterial();
+  part(root,beveledBlock(.76,.15,.055),metal,0,0,0);
+  part(root,new T.CylinderGeometry(.24,.32,.24,8),trim,0,.25,0);
+  part(root,new T.CylinderGeometry(.13,.19,.38,8),metal,0,.53,0);
+  const swivel=new T.Group();root.add(swivel);swivel.position.y=.79;
+  part(swivel,new T.SphereGeometry(.19,12,8),trim,0,0,0);
+  const dish=new T.Group();swivel.add(dish);dish.rotation.x=Math.PI*.29;
+  const profile=Array.from({length:13},(_,i)=>{const r=.43*i/12;return new T.Vector2(r,.18*(r/.43)**2);});
+  const shell=metal.clone();shell.side=T.DoubleSide;
+  part(dish,new T.LatheGeometry(profile,32),shell,0,.10,0);
+  const rim=part(dish,new T.TorusGeometry(.43,.025,8,40),trim,0,.28,0);rim.rotation.x=Math.PI/2;
+  for(let i=0;i<4;i++){const a=i*Math.PI/2;const p=new T.Vector3(Math.cos(a)*.35,.22,Math.sin(a)*.35),q=new T.Vector3(0,.48,0),d=q.clone().sub(p),c=p.clone().add(q).multiplyScalar(.5);const rod=part(dish,new T.CylinderGeometry(.018,.018,d.length(),8),trim,c.x,c.y,c.z);rod.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());}
+  part(dish,new T.SphereGeometry(.075,12,8),glow,0,.48,0);
+  const pulseMat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,opacity:0});
+  const pulse=part(dish,new T.TorusGeometry(.35,.023,8,40),pulseMat,0,.48,0);pulse.rotation.x=Math.PI/2;
+  let previous=-1;
+  const animate=(time:number)=>{const theme=themes[activeTheme],space=activeTheme>=8,t=((time%3.2)+3.2)%3.2;
+    swivel.rotation.y=time*Math.PI/2;
+    metal.color.setHex(space?(activeTheme===9?0x26374a:0x303b40):theme.housing);shell.color.setHex(space?(activeTheme===9?0x496580:0x486367):theme.top);trim.color.setHex(space?(activeTheme===9?0x7898b4:0x648487):theme.base);
+    glow.color.setHex(theme.accent);pulseMat.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.45);
+    const p=T.MathUtils.clamp((t-.65)/1.15,0,1);pulse.visible=p>0&&p<1;pulse.position.y=.48+p*.95;pulse.scale.setScalar(.2+1.15*p);pulseMat.opacity=Math.min(1,Math.sin(Math.PI*p)*1.5);
+    if(t>=.65&&(previous<.65||t<previous))playSound('morse');previous=t;
+  };animate(0);return {root,animate};
+}
+
 function loadModel(index: number) {
   silentPreviewDepth++;
   try {
@@ -1647,6 +1676,7 @@ function loadModel(index: number) {
   else if(index===17||index===18) { const camel=makeCamel(previewRoot,index===17?-1:1); previewAnimation=t=>camel.animate(t%3.2); }
   else if(index===19){const ufo=makeUfo(previewRoot);previewAnimation=ufo.animate;}
   else if(index===20){const crystal=makeSideUfo(previewRoot);previewAnimation=crystal.animate;}
+  else if(index===27){const satellite=makeSatelliteDish(previewRoot);previewAnimation=satellite.animate;}
   else if(index===26){const tower=makeSpaceTower(previewRoot);previewAnimation=tower.animate;}
   else if(index===25){const tower=makeMiniCommunicationTower(previewRoot);previewAnimation=tower.animate;}
   else if(index===23||index===24){const gate=makeOverheadGate(previewRoot,index===23?'static':'close');previewAnimation=gate.animate;}
@@ -1724,7 +1754,7 @@ const thumbCanvas=document.createElement('canvas');
 const thumbRenderer=new T.WebGLRenderer({canvas:thumbCanvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
 thumbRenderer.setSize(300,190,false);
 const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
-const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0];
+const thumbPose=[0,0,0,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2];
 function showLibrary(){
   stopPreviewSounds();silentPreviewDepth++;
   try {
