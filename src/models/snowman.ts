@@ -36,11 +36,14 @@ export function makeSnowman(parent:T.Group){
  const tail=part(actor,new T.BoxGeometry(.14,.55,.055),scarf,-.15,.48,.35);tail.rotation.z=-.12;
  for(let i=0;i<5;i++)rod(actor,new T.Vector3(-.21+i*.027,.21,.35),new T.Vector3(-.21+i*.027,.15,.35),.008,green);
  for(let i=0;i<3;i++){const y=.48-i*.14;oval(actor,red,.08,y,.36*Math.sqrt(1-((y-.43)/.45)**2),.034,.034,.022);}
+ const arms:{pivot:T.Group,side:number}[]=[];
  for(const side of [-1,1]){
-  const a=new T.Vector3(side*.32,.56,0),b=new T.Vector3(side*.53,.73,.02),c=new T.Vector3(side*.67,.79,.04);
-  rod(actor,a,b,.035,wood);rod(actor,b,c,.028,wood);
-  rod(actor,b,new T.Vector3(side*.54,.90,.02),.023,wood);
-  rod(actor,c,new T.Vector3(side*.75,.87,.04),.019,wood);
+  const pivot=new T.Group();actor.add(pivot);pivot.position.set(side*.32,.56,0);
+  const a=new T.Vector3(),b=new T.Vector3(side*.21,.17,.02),c=new T.Vector3(side*.35,.23,.04);
+  rod(pivot,a,b,.035,wood);rod(pivot,b,c,.028,wood);
+  rod(pivot,b,new T.Vector3(side*.22,.34,.02),.023,wood);
+  rod(pivot,c,new T.Vector3(side*.43,.31,.04),.019,wood);
+  arms.push({pivot,side});
  }
  let last=-1;
  const smooth=(p:number)=>{p=T.MathUtils.clamp(p,0,1);return p*p*(3-2*p);};
@@ -56,10 +59,15 @@ export function makeSnowman(parent:T.Group){
    for(let x=-256;x<512;x+=64){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+25,0);ctx.lineTo(x+281,256);ctx.lineTo(x+256,256);ctx.closePath();ctx.fill();}
    texture.needsUpdate=true;
   }
-  const t=((time%4.8)+4.8)%4.8;
-  head.rotation.y=-.48*smooth((t-.35)/.55)+.96*smooth((t-1.10)/.85)-.48*smooth((t-2.15)/.55);
-  const hop=T.MathUtils.clamp((t-2.95)/.42,0,1);
+  const t=((time%2.8)+2.8)%2.8;
+  const hop=T.MathUtils.clamp((t-.10)/.32,0,1);
   actor.position.y=.10*4*hop*(1-hop);
+  head.rotation.y=-.48*smooth((t-.44)/.28)+.96*smooth((t-.82)/.40)-.48*smooth((t-1.32)/.28);
+  const envelope=smooth((t-.10)/.18)*(1-smooth((t-1.55)/.30));
+  for(const {pivot,side} of arms){
+   pivot.rotation.z=side*.16*Math.sin((t-.10)*Math.PI*2/ .55)*envelope;
+   pivot.rotation.y=side*.08*Math.sin((t-.10)*Math.PI*2/.72)*envelope;
+  }
  }
  animate(0);return {root,animate};
 }
