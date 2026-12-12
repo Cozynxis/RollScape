@@ -1357,7 +1357,7 @@ let previewAnimation: (time: number) => void = () => {};
 const previewCenter = new T.Vector3();
 let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
-let viewerOpen=false, libraryTheme=3, thumbnailsDirty=true;
+let viewerOpen=false, libraryTheme=3;
 const panOffset=new T.Vector3();
 const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron'];
 let previewSoundModel=-1, previewSoundTime=-1;
@@ -2161,49 +2161,62 @@ thumbRenderer.setSize(300,190,false);
 const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
 const thumbPose=[.8,.8,.8,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.65];
 let galleryGeneration=0;
+let modelCategory='General';
+const modelGroups:Record<string,number[]>={General:[3,4,5,6,7,8,9,11,12],Forest:[0,1,2,10],Desert:[13,14,15,16,17,18],Seaworld:[6,7,8,9,12],Space:[19,20,21,22,23,24,25,26,27,28],Halloween:[29,30,31,32,33,34,35,36,37],Christmas:[]};
+const thumbnailCache=new Map<string,string>();
+const categoryBar=document.createElement('div');categoryBar.className='model-categories';library.before(categoryBar);
+const galleryStatus=document.createElement('div');galleryStatus.className='gallery-status';library.before(galleryStatus);
+const search=document.querySelector<HTMLInputElement>('#model-search')!;
+for(const category of Object.keys(modelGroups)){
+ const button=document.createElement('button');button.textContent=category;button.dataset.category=category;
+ button.onclick=()=>{modelCategory=category;search.value='';showLibrary();};categoryBar.append(button);
+}
 function showLibrary(){
- stopPreviewSounds();viewerOpen=false;previewPlaying=false;viewer.hidden=true;controls.hidden=true;back.hidden=true;library.hidden=false;
+ stopPreviewSounds();viewerOpen=false;previewPlaying=false;viewer.hidden=true;controls.hidden=true;back.hidden=true;library.hidden=false;search.hidden=false;categoryBar.hidden=false;galleryStatus.hidden=false;
  document.querySelector('#model-title')!.textContent='Model Library';
- const search=document.querySelector<HTMLInputElement>('#model-search')!;
- search.hidden=false;
- if(!thumbnailsDirty)return;
  const generation=++galleryGeneration;
+ const q=search.value.trim().toLowerCase();
+ const indices=(q?modelNames.map((_,i)=>i):modelGroups[modelCategory]??[]).filter(i=>modelNames[i].toLowerCase().includes(q));
+ categoryBar.querySelectorAll('button').forEach(button=>button.classList.toggle('active',button.dataset.category===modelCategory&&!q));
+ galleryStatus.textContent=(q?'Search results':modelCategory)+' · '+indices.length+' models';
  library.replaceChildren();
- const cards=modelNames.map((name,index)=>{
+ if(!indices.length){const empty=document.createElement('p');empty.className='gallery-empty';empty.textContent=q?'No matching models.':'New models coming soon.';library.append(empty);return;}
+ const pending:{index:number;img:HTMLImageElement;key:string}[]=[];
+ for(const index of indices){
+ const name=modelNames[index],key=libraryTheme+':'+index;
  const button=document.createElement('button');button.className='model-card';
- const img=document.createElement('img');img.alt=name;
+ const img=document.createElement('img');img.alt=name;img.decoding='async';
+ const cached=thumbnailCache.get(key);if(cached)img.src=cached;else pending.push({index,img,key});
  const label=document.createElement('strong');label.textContent=name;button.append(img,label);
- button.hidden=!name.toLowerCase().includes(search.value.toLowerCase());
- button.onclick=()=>{galleryGeneration++;viewerOpen=true;library.hidden=true;search.hidden=true;viewer.hidden=false;controls.hidden=false;back.hidden=false;themePanel.hidden=true;loadModel(index);previewPlaying=true;previewLast=0;document.querySelector('#toggle-animation')!.textContent='Pause animation';};
- library.append(button);return img;
- });
- let index=0;
+ button.onclick=()=>{galleryGeneration++;viewerOpen=true;library.hidden=true;search.hidden=true;categoryBar.hidden=true;galleryStatus.hidden=true;viewer.hidden=false;controls.hidden=false;back.hidden=false;themePanel.hidden=true;loadModel(index);previewPlaying=true;previewLast=0;document.querySelector('#toggle-animation')!.textContent='Pause animation';document.querySelector('#model-title')!.textContent=name;};
+ library.append(button);
+ }
  function batch(){
- if(generation!==galleryGeneration||viewerOpen||currentPage!=='models')return;
+ if(generation!==galleryGeneration||viewerOpen||currentPage!=='models'||!pending.length)return;
+ const {index,img,key}=pending.shift()!;
  silentPreviewDepth++;
  try{
- const name=modelNames[index];if(!name)return;
  loadModel(index);previewAnimation(index===37?2:index===36?.45:index===34?.8:index===32?1.2:thumbPose[index]??0);
  const bounds=new T.Box3().setFromObject(previewRoot),center=bounds.getCenter(new T.Vector3());
  const radius=Math.max(.6,bounds.getSize(new T.Vector3()).length())*1.35;
  thumbCamera.position.copy(center).add(new T.Vector3(.65,.48,1).normalize().multiplyScalar(radius));thumbCamera.lookAt(center);
- thumbRenderer.render(previewScene,thumbCamera);cards[index].src=thumbCanvas.toDataURL();index++;
+ thumbRenderer.render(previewScene,thumbCamera);const url=thumbCanvas.toDataURL('image/webp',.85);thumbnailCache.set(key,url);img.src=url;
  }finally{silentPreviewDepth--;}
- if(index<cards.length)requestAnimationFrame(batch);else thumbnailsDirty=false;
+ if(pending.length)requestAnimationFrame(batch);
  }
- requestAnimationFrame(batch);
+ if(pending.length)requestAnimationFrame(batch);
 }
-document.querySelector<HTMLInputElement>('#model-search')!.oninput=()=>{const q=document.querySelector<HTMLInputElement>('#model-search')!.value.toLowerCase();Array.from(library.children).forEach((el,i)=>{(el as HTMLElement).hidden=!modelNames[i].toLowerCase().includes(q);});};
+search.oninput=showLibrary;
 back.onclick=showLibrary;
 const themeImages:Record<number,string>={0:'forest-background.svg',4:'desert-background.svg',6:'Tsunami.webp',7:'Purpur_Waters_BG.webp',8:'AlienPlanet.webp',9:'Alien_Territory_BG.webp',10:'Skeleton_Night.webp',11:'Hurricane_Night.webp'};
 themeLevels.forEach((theme,index)=>{
   const button=document.createElement('button');button.className='theme-card';
   const swatch=document.createElement('span');swatch.style.background=themeImages[index]?'url("'+new URL(themeImages[index],document.baseURI).href+'") center/cover':'linear-gradient(#'+theme.sky.toString(16).padStart(6,'0')+',#'+theme.colors[0].toString(16).padStart(6,'0')+')';
   const name=document.createElement('strong');name.textContent=theme.name;button.append(swatch,name);
-  button.onclick=()=>{libraryTheme=index;applyTheme(index);thumbnailsDirty=true;themePanel.hidden=true;document.querySelector('#theme-open')!.textContent=theme.name;if(!viewerOpen)showLibrary();else {styleSpacePreview();silentPreviewDepth++;try{previewAnimation(previewTime);}finally{silentPreviewDepth--;}}};
-  themePanel.append(button);
+  button.onclick=()=>{libraryTheme=index;applyTheme(index);themePanel.hidden=true;document.querySelector('#theme-open')!.textContent=theme.name;if(!viewerOpen)showLibrary();else {styleSpacePreview();silentPreviewDepth++;try{previewAnimation(previewTime);}finally{silentPreviewDepth--;}}};
+  button.dataset.theme=String(index);themePanel.append(button);
 });
-document.querySelector<HTMLButtonElement>('#theme-open')!.onclick=()=>{themePanel.hidden=!themePanel.hidden;};
+document.querySelector<HTMLButtonElement>('#theme-open')!.onclick=()=>{themePanel.hidden=!themePanel.hidden;themePanel.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.classList.toggle('active',Number(b.dataset.theme)===libraryTheme));};
 document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(button => button.onclick = () => switchPage(button.dataset.tab as MenuPage));
 let dragButton=-1;
 previewCanvas.oncontextmenu=e=>e.preventDefault();
