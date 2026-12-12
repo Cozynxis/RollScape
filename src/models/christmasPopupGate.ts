@@ -22,6 +22,8 @@ export function makeChristmasPopupGate(parent:T.Group){
   box(g,light,x,y+h*.39,z+.035,w+.035,h*.22,.06);
   box(g,red,x,y,z+.072,w*.19,h,.015);
   box(g,red,x,y+h*.39,z+.075,w+.035,h*.13,.015);
+  box(g,light,x-w*.32,y-h*.13,z+.037,.025,h*.45,.012);
+  box(g,gold,x+w*.29,y-h*.27,z+.039,.065,.045,.012);
   for(const side of [-1,1])shape(g,red,[[0,0],[side*w*.32,.09],[side*w*.36,.02],[0,-.025]],x,y+h*.5,z+.07);
  }
  function elf(g:T.Group,x:number,y:number,z:number,angle:number){
@@ -34,22 +36,34 @@ export function makeChristmasPopupGate(parent:T.Group){
   }
   sticker(e,skin,[[-.19,.04],[-.23,.14],[-.17,.23],[.17,.23],[.23,.14],[.19,.04],[0,-.01]],0,0,.03);
   for(const side of [-1,1])part(e,new T.SphereGeometry(.023,8,6),dark,side*.075,.11,.08);
+  box(e,dark,0,-.17,.045,.25,.045,.025);
+  box(e,gold,0,-.17,.062,.065,.055,.015);
+  shape(e,red,[[-.045,0],[.045,0],[0,-.025]],0,.055,.084,.008);
   sticker(e,green,[[-.20,0],[.20,0],[.04,.36]],0,.22,.025);
   box(e,red,0,.23,.065,.40,.09,.04);
   part(e,new T.IcosahedronGeometry(.10,0),paper,.04,.58,.04);
  }
  const panels:T.Group[]=[];
+ const page=new T.Group();root.add(page);
+ const pageContent=new T.Group();page.add(pageContent);
  for(const side of [-1,1]){
   const x=side*1.35;
-  box(root,red,x,.035,0,1.65,.07,1.15);
-  box(root,paper,x,.085,0,1.65,.035,1.15);
-  const panel=new T.Group();root.add(panel);panel.position.set(x,.105,-.30);panels.push(panel);
+  box(side===1?pageContent:root,red,x,.035,0,1.65,.07,1.15);
+  box(side===1?pageContent:root,paper,x,.085,0,1.65,.035,1.15);
+  const panel=new T.Group();(side===1?pageContent:root).add(panel);panel.position.set(x,.105,-.30);panels.push(panel);
   sticker(panel,brown,[[-.72,0],[.72,0],[.66,1.45],[-.66,1.45]],0,0,-.08);
   for(let i=0;i<4;i++)gift(panel,-side*.19,i*.57+.32,0,.64-i*.045,.56);
   elf(panel,side*.57,.53,.13,side*.12);
   elf(panel,side*.58,1.70,.12,-side*.30);
   gift(panel,side*.53,1.13,.08,.37,.38);
   gift(panel,-side*.44,.15,.13,.34,.25);
+  // Printed details on both faces of the paper cutouts.
+  const back=new T.Group();panel.add(back);back.rotation.y=Math.PI;back.position.z=-.16;
+  for(let i=0;i<4;i++)gift(back,side*.19,i*.57+.32,0,.64-i*.045,.56);
+  elf(back,-side*.57,.53,.13,-side*.12);
+  elf(back,-side*.58,1.70,.12,side*.30);
+  gift(back,-side*.53,1.13,.08,.37,.38);
+  gift(back,side*.44,.15,.13,.34,.25);
   sticker(panel,gold,[[-.15,0],[-.18,.19],[-.08,.24],[0,.18],[.08,.24],[.18,.19],[.15,0]],-side*.19,2.52,0);
   const cane=new T.Group();panel.add(cane);cane.position.set(side*.76,.49,.18);
   const pts=[new T.Vector3(0,0,0),new T.Vector3(0,.35,0)];
@@ -61,6 +75,10 @@ export function makeChristmasPopupGate(parent:T.Group){
  const banner=new T.Group();root.add(banner);banner.position.set(0,.105,-.30);
  box(banner,paper,0,2.28,0,2.15,.075,.045);
  for(let i=0;i<5;i++)sticker(banner,i%2?red:green,[[-.19,0],[.19,0],[0,-.29]],(i-2)*.40,2.23,.02);
+ for(let i=0;i<5;i++){
+  const flag=sticker(banner,i%2?red:green,[[-.19,0],[.19,0],[0,-.29]],(2-i)*.40,2.23,-.055);
+  flag.rotation.y=Math.PI;
+ }
  function animate(time:number){
   const theme=themes[activeTheme],evening=activeTheme===12,night=activeTheme===13,c=evening||night;
   paper.color.setHex(c?0xfffaf1:theme.top);green.color.setHex(evening?0x389c36:night?0x187d45:theme.green);
@@ -68,9 +86,13 @@ export function makeChristmasPopupGate(parent:T.Group){
   skin.color.setHex(c?0xffd5a5:theme.base);dark.color.setHex(c?0x59311d:theme.housing);
   gold.color.setHex(c?0xffce52:theme.jump);brown.color.setHex(c?0x97552e:theme.wood);
   const t=((time%4)+4)%4;
-  const p=T.MathUtils.smoothstep(t,.12,.65);
-  for(const panel of panels)panel.rotation.x=-Math.PI/2*(1-p);
-  banner.rotation.x=-Math.PI/2*(1-p);
+  const p=T.MathUtils.smoothstep(t,.12,.78);
+  // Right page starts folded over the left page and turns around the central spine.
+  page.rotation.z=Math.PI*(1-p);
+  panels[0].rotation.x=-Math.PI/2*(1-T.MathUtils.smoothstep(p,.12,.85));
+  panels[1].rotation.x=-Math.PI/2*(1-T.MathUtils.smoothstep(p,.22,1));
+  banner.scale.x=Math.max(.001,T.MathUtils.smoothstep(p,.55,1));
+  banner.visible=p>.55;
  }
  animate(0);return {root,animate};
 }
