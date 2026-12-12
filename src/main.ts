@@ -2162,7 +2162,7 @@ const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
 const thumbPose=[.8,.8,.8,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.65];
 let galleryGeneration=0;
 let modelCategory='General';
-const modelGroups:Record<string,number[]>={General:[3,4,5,6,7,8,9,11,12],Forest:[0,1,2,10],Desert:[13,14,15,16,17,18],Seaworld:[6,7,8,9,12],Space:[19,20,21,22,23,24,25,26,27,28],Halloween:[29,30,31,32,33,34,35,36,37],Christmas:[]};
+const modelGroups:Record<string,number[]>={General:[3,4,5,6,7,8,9,11,12,22,23,24,28],Forest:[0,1,2,10],Desert:[13,14,15,16,17,18],Seaworld:[],Space:[19,20,21,25,26,27],Halloween:[29,30,31,32,33,34,35,36,37],Christmas:[]};
 const thumbnailCache=new Map<string,string>();
 const categoryBar=document.createElement('div');categoryBar.className='model-categories';library.before(categoryBar);
 const galleryStatus=document.createElement('div');galleryStatus.className='gallery-status';library.before(galleryStatus);
