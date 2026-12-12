@@ -8,7 +8,11 @@ export function makeCrusher(parent:T.Group,mode:'rise'|'drop'='rise'){
  const accent=new T.MeshStandardMaterial({roughness:.45,emissiveIntensity:.55});
  part(root,beveledBlock(.90,.10,.035),base,0,0,0);
  // Grounded contact shadow, independent of the flying body.
- const shadowMaterial=new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.48,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+ const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;
+ const ctx=canvas.getContext('2d')!;
+ ctx.shadowColor='rgba(0,0,0,0.8)';ctx.shadowBlur=7;
+ ctx.fillStyle='rgba(0,0,0,0.85)';ctx.fillRect(12,12,104,104);
+ const shadowMaterial=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
  const shadow=part(root,new T.PlaneGeometry(.68,.68),shadowMaterial,0,.103,0);
  shadow.rotation.x=-Math.PI/2;shadow.castShadow=false;shadow.receiveShadow=false;
  const piston=new T.Group();root.add(piston);
@@ -52,8 +56,10 @@ export function makeCrusher(parent:T.Group,mode:'rise'|'drop'='rise'){
   const hover=drop?1-smooth((t-.72)/.28):smooth((t-1.25)/.15)*(1-smooth((t-1.75)/.25));
   piston.position.y=.10+height+.025*Math.sin(t*8)*hover;
   const fallStart=drop?1.10:2.05;
+  const fallProgress=clamp((t-fallStart)/.32);
   shadow.visible=t>=fallStart&&t<fallStart+.32;
-  shadowMaterial.opacity=.48;
+  shadowMaterial.opacity=.65*smooth(fallProgress/.24)*(1-smooth((fallProgress-.78)/.22));
+  shadow.scale.setScalar(1.12-.12*smooth(fallProgress));
   accent.emissiveIntensity=.45+.35*hover;
  }
  animate(0);return {root,animate};
