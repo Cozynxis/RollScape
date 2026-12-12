@@ -114,7 +114,15 @@ type SoundName=keyof typeof soundFiles;
 const soundPool=new Map<SoundName,HTMLAudioElement[]>();
 const soundLast=new Map<SoundName,number>();
 let silentPreviewDepth=0;
-function stopPreviewSounds(){for(const pool of soundPool.values())for(const audio of pool){audio.pause();audio.currentTime=0;}}
+let wooshLoop:HTMLAudioElement|undefined;
+function stopWoosh(){if(wooshLoop){wooshLoop.pause();wooshLoop.currentTime=0;}}
+function syncWoosh(index:number,time:number){
+ const moving=(index===39||index===40)&&((time% .85)<.75);
+ if(!moving){stopWoosh();return;}
+ if(!wooshLoop){wooshLoop=new Audio(new URL('./sounds/07_Slasher Woosh.ogg',document.baseURI).href);wooshLoop.loop=true;wooshLoop.volume=.30;}
+ if(wooshLoop.paused)void wooshLoop.play().catch(()=>{});
+}
+function stopPreviewSounds(){stopWoosh();for(const pool of soundPool.values())for(const audio of pool){audio.pause();audio.currentTime=0;}}
 function playSound(name:SoundName){
   if(silentPreviewDepth>0||(!menu.hidden&&!(currentPage==='models'&&viewerOpen&&previewPlaying)))return;
   const now=performance.now();
@@ -953,10 +961,10 @@ const targetPan=new T.Vector3();
 let targetOrbit=orbit,targetElevation=elevation,targetZoom=zoom;
 let cameraLast=0, pointerX=0,pointerY=0;
 previewCanvas.style.touchAction='none';
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron','Gingerbread Man','Sweeper','Slasher','Christmas Bell Archway','Christmas Present','Balloon Gift','Christmas Tree','Santa Claus','Snowman','Christmas Pop-Up Gate','Christmas Pop-Up Santa','Mini Spotlight','Light Beam','Crusher','Crusher - Drop'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Spotlight', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron','Gingerbread Man','Sweeper','Slasher','Christmas Bell Archway','Christmas Present','Balloon Gift','Christmas Tree','Santa Claus','Snowman','Christmas Pop-Up Gate','Christmas Pop-Up Santa','Mini Spotlight','Light Beam','Crusher','Crusher - Drop'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
-  const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,2.4]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]],51:[['boom',2.37,4.8]],52:[['boom',1.42,4.8]]};
+  const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]],51:[['boom',2.37,4.8]],52:[['boom',1.42,4.8]]};
   for(const [sound,at,period] of cues[index]??[])if(Math.floor((to-at)/period)>Math.floor((from-at)/period))playSound(sound);
 }
 
@@ -1118,7 +1126,7 @@ function renderPreview(now: number) {
   if (previewPlaying && previewLast) previewTime += Math.min(0.05, (now - previewLast) / 1000);
   previewLast = now;
   previewAnimation(previewTime);
-  if(previewPlaying){previewCue(previewSoundModel,previewSoundTime,previewTime);previewSoundTime=previewTime;}
+  if(previewPlaying){syncWoosh(previewSoundModel,previewTime);previewCue(previewSoundModel,previewSoundTime,previewTime);previewSoundTime=previewTime;}
   const center = previewCenter.clone().add(panOffset);
   const radius = modelSize * 1.8 * zoom / Math.min(1, w/h);
   previewCamera.position.set(center.x + Math.sin(orbit)*radius*Math.cos(elevation), center.y + Math.sin(elevation)*radius, center.z + Math.cos(orbit)*radius*Math.cos(elevation));
