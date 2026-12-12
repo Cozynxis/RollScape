@@ -938,6 +938,10 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3;
 const panOffset=new T.Vector3();
+const targetPan=new T.Vector3();
+let targetOrbit=orbit,targetElevation=elevation,targetZoom=zoom;
+let cameraLast=0, pointerX=0,pointerY=0;
+previewCanvas.style.touchAction='none';
 const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron','Gingerbread Man','Sweeper','Slasher'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
@@ -1073,7 +1077,7 @@ function loadModel(index: number) {
   previewLast = 0;
   modelSize = Math.max(0.5, bounds.getSize(new T.Vector3()).length());
   previewRoot.position.set(0,0,0);
-  zoom = 1;panOffset.set(0,0,0);
+  zoom = targetZoom = 1;panOffset.set(0,0,0);targetPan.set(0,0,0);
   document.querySelector('#model-title')!.textContent = modelNames[index];
   document.querySelectorAll('#model-list button').forEach((button, i) => button.classList.toggle('active', i === index));
   } finally {silentPreviewDepth--;}
@@ -1081,9 +1085,13 @@ function loadModel(index: number) {
 function renderPreview(now: number) {
   const w = previewCanvas.clientWidth, h = previewCanvas.clientHeight;
   if (!w || !h) return;
-  previewRenderer.setSize(w, h, false);
-  previewCamera.aspect = w / h;
-  previewCamera.updateProjectionMatrix();
+  const pixelRatio=previewRenderer.getPixelRatio();
+  if(previewCanvas.width!==Math.floor(w*pixelRatio)||previewCanvas.height!==Math.floor(h*pixelRatio))previewRenderer.setSize(w,h,false);
+  if(previewCamera.aspect!==w/h){previewCamera.aspect=w/h;previewCamera.updateProjectionMatrix();}
+  const cameraDt=cameraLast?Math.min(.05,(now-cameraLast)/1000):1/60;cameraLast=now;
+  const blend=1-Math.exp(-cameraDt*32);
+  orbit=T.MathUtils.lerp(orbit,targetOrbit,blend);elevation=T.MathUtils.lerp(elevation,targetElevation,blend);
+  zoom=Math.exp(T.MathUtils.lerp(Math.log(zoom),Math.log(targetZoom),blend));panOffset.lerp(targetPan,blend);
   if (previewPlaying && previewLast) previewTime += Math.min(0.05, (now - previewLast) / 1000);
   previewLast = now;
   previewAnimation(previewTime);
@@ -1193,15 +1201,16 @@ document.querySelector<HTMLButtonElement>('#theme-open')!.onclick=()=>{themePane
 document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(button => button.onclick = () => switchPage(button.dataset.tab as MenuPage));
 let dragButton=-1;
 previewCanvas.oncontextmenu=e=>e.preventDefault();
-previewCanvas.onpointerdown=e=>{if(e.button!==0&&e.button!==2)return;dragButton=e.button;previewCanvas.setPointerCapture(e.pointerId);};
+previewCanvas.onpointerdown=e=>{if(e.button!==0&&e.button!==2)return;dragButton=e.shiftKey?2:e.button;pointerX=e.clientX;pointerY=e.clientY;previewCanvas.setPointerCapture(e.pointerId);};
 previewCanvas.onpointerup=previewCanvas.onpointercancel=()=>{dragButton=-1;};
 previewCanvas.onpointermove=e=>{
   if(!previewCanvas.hasPointerCapture(e.pointerId))return;
-  if(dragButton===0){orbit-=e.movementX*.009;elevation=T.MathUtils.clamp(elevation+e.movementY*.009,-1.55,1.55);}
-  if(dragButton===2){const right=new T.Vector3(1,0,0).applyQuaternion(previewCamera.quaternion),up=new T.Vector3(0,1,0).applyQuaternion(previewCamera.quaternion);const scale=modelSize*zoom/Math.max(1,previewCanvas.clientHeight)*2;panOffset.addScaledVector(right,-e.movementX*scale).addScaledVector(up,e.movementY*scale);}
+  const dx=e.clientX-pointerX,dy=e.clientY-pointerY;pointerX=e.clientX;pointerY=e.clientY;
+  if(dragButton===0){targetOrbit-=dx*.014;targetElevation=T.MathUtils.clamp(targetElevation+dy*.014,-1.55,1.55);}
+  if(dragButton===2){const right=new T.Vector3(1,0,0).applyQuaternion(previewCamera.quaternion),up=new T.Vector3(0,1,0).applyQuaternion(previewCamera.quaternion);const scale=modelSize*zoom/Math.max(1,previewCanvas.clientHeight)*2;targetPan.addScaledVector(right,-dx*scale*1.35).addScaledVector(up,dy*scale*1.35);}
 };
-previewCanvas.onwheel=e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.0015),.008,150);};
-document.querySelector<HTMLButtonElement>('#reset-view')!.onclick=()=>{orbit=.65;elevation=.35;zoom=1;panOffset.set(0,0,0);};
+previewCanvas.addEventListener('wheel',e=>{e.preventDefault();const unit=e.deltaMode===1?16:e.deltaMode===2?previewCanvas.clientHeight:1;const dy=T.MathUtils.clamp(e.deltaY*unit,-180,180);if(e.shiftKey){const right=new T.Vector3(1,0,0).applyQuaternion(previewCamera.quaternion);const up=new T.Vector3(0,1,0).applyQuaternion(previewCamera.quaternion);const scale=modelSize*targetZoom/Math.max(1,previewCanvas.clientHeight)*2;targetPan.addScaledVector(right,-e.deltaX*unit*scale).addScaledVector(up,dy*scale);}else{targetZoom=T.MathUtils.clamp(targetZoom*Math.exp(dy*(e.ctrlKey?.009:.004)),.008,150);}}, {passive:false});
+document.querySelector<HTMLButtonElement>('#reset-view')!.onclick=()=>{targetOrbit=.65;targetElevation=.35;targetZoom=1;targetPan.set(0,0,0);};
 switchPage('home');
 
 document.querySelector<HTMLButtonElement>('#browse-levels')!.onclick = () => switchPage('levels');
