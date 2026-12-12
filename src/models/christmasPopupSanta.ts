@@ -30,24 +30,39 @@ export function makeChristmasPopupSanta(parent:T.Group){
   for(let i=0;i<3;i++)box(g,paper,side*.80,.075+i*.018,0,1.54-i*.018,.018,1.05-i*.018);
  }
  const santa=new T.Group();page.add(santa);santa.position.set(0,.13,-.30);
- // Each printed layer has its own depth, on both sides of the same cardboard.
- cut(santa,paper,oval(1.19,1.09),0,1.13,0,.030);
- cut(santa,red,oval(1.12,1.02),0,1.13,0,.042);
- cut(santa,shade,oval(.91,.88),0,1.13,0,.054);
- cut(santa,red,oval(.78,.81),0,1.13,0,.066);
- cut(santa,dark,[[-.70,0],[.70,0],[.70,.22],[-.70,.22]],0,.25,0,.078);
- cut(santa,paper,[[-.48,.65],[.48,.65],[.43,-.65],[-.43,-.65]],0,.91,0,.090);
- cut(santa,paper,oval(.65,.39),0,1.57,0,.102);
- cut(santa,skin,[[-.21,-.12],[.21,-.12],[.21,.17],[-.21,.17]],0,1.62,0,.114);
- for(const side of [-1,1]){
-  cut(santa,dark,oval(.035,.035,10),side*.13,1.68,0,.126);
-  cut(santa,paper,oval(.36,.15),side*.30,1.43,0,.138+side*.002);
-  const ring=new T.Shape();for(let i=0;i<8;i++){const a=i*Math.PI/4;const x=.083*Math.cos(a),y=.083*Math.sin(a);i?ring.lineTo(x,y):ring.moveTo(x,y);}ring.closePath();
-  const hole=new T.Path();for(let i=0;i<8;i++){const a=-i*Math.PI/4;const x=.060*Math.cos(a),y=.060*Math.sin(a);i?hole.lineTo(x,y):hole.moveTo(x,y);}hole.closePath();ring.holes.push(hole);
-  const geo=new T.ExtrudeGeometry(ring,{depth:.154,bevelEnabled:false});geo.translate(0,0,-.077);part(santa,geo,green,side*.13,1.56,0);
+ // Single printed front surface and plain colored cardboard reverse.
+ const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1024;
+ const ctx=canvas.getContext('2d')!;
+ const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+ const ink=new T.MeshStandardMaterial({map:tex,transparent:true,alphaTest:.5,roughness:.88,side:T.FrontSide});
+ cut(santa,paper,oval(1.19,1.09),0,1.13,0,.045);
+ cut(santa,red,oval(1.12,1.02),0,1.13,0,.060);
+ const face=part(santa,new T.PlaneGeometry(2.40,2.60),ink,0,1.30,.036);
+ face.renderOrder=1;ink.polygonOffset=true;ink.polygonOffsetFactor=-2;ink.polygonOffsetUnits=-4;
+ let lastTheme=-1;
+ function paintSanta(){
+  ctx.clearRect(0,0,1024,1024);
+  const polygon=(pts:number[][],m:T.MeshStandardMaterial,x=0,y=0)=>{
+   ctx.fillStyle='#'+m.color.getHexString();ctx.beginPath();
+   pts.forEach((p,i)=>{const u=(p[0]+x+1.2)/2.4*1024,v=(2.6-p[1]-y)/2.6*1024;i?ctx.lineTo(u,v):ctx.moveTo(u,v);});ctx.closePath();ctx.fill();
+  };
+  polygon(oval(.91,.88),shade,0,1.13);
+  polygon(oval(.78,.81),red,0,1.13);
+  polygon([[-.70,0],[.70,0],[.70,.22],[-.70,.22]],dark,0,.25);
+  polygon([[-.48,.65],[.48,.65],[.43,-.65],[-.43,-.65]],paper,0,.91);
+  polygon(oval(.65,.39),paper,0,1.57);
+  polygon([[-.21,-.12],[.21,-.12],[.21,.17],[-.21,.17]],skin,0,1.62);
+  for(const side of [-1,1]){
+   polygon(oval(.035,.035,10),dark,side*.13,1.68);
+   polygon(oval(.36,.15),paper,side*.30,1.43);
+   polygon(oval(.083,.083,8),green,side*.13,1.56);
+   polygon(oval(.060,.060,8),paper,side*.13,1.56);
+   polygon([[-.13,-.23],[.13,-.23],[.13,.23],[-.13,.23]],paper,side*.30,2.14);
+  }
+  polygon([[-.052,-.09],[.052,-.09],[.052,.09],[-.052,.09]],skin,0,1.55);
+  tex.needsUpdate=true;
  }
- box(santa,skin,0,1.55,0,.105,.18,.166);
- for(const side of [-1,1])cut(santa,paper,[[-.13,-.23],[.13,-.23],[.13,.23],[-.13,.23]],side*.30,2.14,0,.178);
+ for(const side of [-1,1])cut(santa,paper,[[-.13,-.23],[.13,-.23],[.13,.23],[-.13,.23]],side*.30,2.14,-.012,.045);
  gift(santa,0,2.16,.11,.48,.48);
  const left=new T.Group();root.add(left);left.position.z=.30;
  const right=new T.Group();page.add(right);right.position.z=.30;
@@ -63,6 +78,7 @@ export function makeChristmasPopupSanta(parent:T.Group){
   paper.color.setHex(c?0xfffaf4:theme.top);red.color.setHex(c?0xef4430:theme.accent);shade.color.copy(red.color).multiplyScalar(.73);
   green.color.setHex(evening?0x49a82c:night?0x197e43:theme.green);light.color.copy(green.color).multiplyScalar(1.25);
   skin.color.setHex(c?0xffc49b:theme.base);dark.color.setHex(c?0x512d22:theme.housing);gold.color.setHex(c?0xffcf53:theme.jump);cyan.color.setHex(c?0x64e9db:theme.accent);
+  if(lastTheme!==activeTheme){lastTheme=activeTheme;paintSanta();}
   const t=((time%4)+4)%4,p=T.MathUtils.smoothstep(t,.10,.85);
   page.rotation.y=-Math.PI*(1-p);page.position.y=.045*Math.sin(Math.PI*p);
   santa.rotation.y=Math.PI*.5*(1-p);
