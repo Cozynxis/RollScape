@@ -46,7 +46,13 @@ export function makeChristmasPresent(parent:T.Group){
   body.color.setHex(evening?0x4a9b25:night?0x237d49:theme.body);
   lid.color.setHex(evening?0x83c83c:night?0x42ae79:theme.top);
   ribbon.color.setHex(evening?0xf05a32:night?0xc92d43:theme.accent);
-  gift.rotation.y=.16*Math.sin(time*Math.PI*2/1.1);
+  const t=((time%1.8)+1.8)%1.8;
+  const jump=T.MathUtils.clamp((t-.18)/.30,0,1);
+  gift.position.y=.075*4*jump*(1-jump);
+  const shake=T.MathUtils.clamp((t-.48)/.58,0,1);
+  const envelope=Math.sin(Math.PI*shake);
+  gift.position.x=.045*Math.sin(shake*Math.PI*10)*envelope;
+  gift.rotation.y=0;
  }
  animate(0);return {root,animate};
 }
