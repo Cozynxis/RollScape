@@ -56,8 +56,8 @@ export function makeChristmasBellArchway(parent:T.Group){
  function animate(time:number){
   if(lastTheme!==activeTheme){
    lastTheme=activeTheme;const theme=themes[activeTheme],christmas=activeTheme===3||activeTheme===12||activeTheme===13;
-   green.color.setHex(christmas?0x27851c:theme.green);trim.color.setHex(christmas?0x58b32c:theme.top);ribbon.color.setHex(christmas?0x196c28:theme.green).multiplyScalar(christmas?1:.75);
-   red.color.setHex(christmas?0xd94430:theme.accent);gold.color.setHex(christmas?0xe1b45a:theme.base);
+   green.color.setHex(christmas?(activeTheme===12?0x43a52e:0x27851c):theme.green);trim.color.setHex(christmas?(activeTheme===12?0x76ce45:0x58b32c):theme.top);ribbon.color.setHex(christmas?(activeTheme===12?0x328c39:0x196c28):theme.green).multiplyScalar(christmas?1:.75);
+   red.color.setHex(christmas?0xd94430:theme.accent);gold.color.setHex(christmas?(activeTheme===12?0xf3bd43:0xe1b45a):theme.base);
    ctx.fillStyle=christmas?'#fff5df':'#'+new T.Color(theme.top).getHexString();ctx.fillRect(0,0,2048,128);
    ctx.fillStyle=christmas?'#d94b30':'#'+new T.Color(theme.accent).getHexString();
    for(let x=-128;x<2176;x+=128){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+58,0);ctx.lineTo(x+186,128);ctx.lineTo(x+128,128);ctx.closePath();ctx.fill();}
@@ -65,8 +65,8 @@ export function makeChristmasBellArchway(parent:T.Group){
   }
   const t=((time%4.5)+4.5)%4.5-.55;
   const envelope=t>0?Math.min(1,t/.22)*Math.max(0,1-t/3.3):0;
-  pivot.rotation.z=Math.sin(Math.max(0,t)*Math.PI*2/1.05)*.48*envelope;
-  clapper.rotation.z=-Math.sin(Math.max(0,t)*Math.PI*2/1.05-.35)*.19*envelope;
+  pivot.rotation.x=Math.sin(Math.max(0,t)*Math.PI*2/1.05)*.48*envelope;
+  clapper.rotation.x=-Math.sin(Math.max(0,t)*Math.PI*2/1.05-.35)*.19*envelope;
  }
  animate(0);return {root,animate};
 }
