@@ -25,11 +25,11 @@ export function makeSweeper(parent:T.Group) {
   part(rotor,hammerHead(.63,.145,.16,.018),housing,.39,.49,0);
   part(rotor,new T.BoxGeometry(.19,.19,.20),edge,.22,.49,0);
   const head=new T.Group();head.position.set(.82,.49,0);rotor.add(head);
-  // Three joined, chamfered sections form a single chunky head.
-  part(head,hammerHead(.48,.49,.59,.045),housing,0,0,0);
+  // Three joined, square-edged sections form a single chunky head.
+  part(head,new T.BoxGeometry(.48,.49,.59),housing,0,0,0);
   for(const side of [-1,1]){
-    part(head,hammerHead(.49,.50,.075,.025),edge,0,0,side*.245);
-    part(head,hammerHead(.465,.475,.035,.018),housing,0,0,side*.292);
+    part(head,new T.BoxGeometry(.49,.50,.075),edge,0,0,side*.245);
+    part(head,new T.BoxGeometry(.465,.475,.035),housing,0,0,side*.292);
     // Flat inset-style square border on each end face.
     const z=side*.311;
     for(const x of [-.155,.155])part(head,new T.BoxGeometry(.035,.345,.009),accent,x,0,z);
@@ -47,9 +47,9 @@ export function makeSweeper(parent:T.Group) {
     // Constant-speed half turns with a short mechanical stop at each end.
     const swing=.75, pause=.1, half=swing+pause;
     const phase=((time%(half*2))+half*2)%(half*2);
-    const reverse=phase>=half;
+    const secondHalf=phase>=half;
     const progress=Math.min(1,(phase%half)/swing);
-    rotor.rotation.y=Math.PI*(reverse?1-progress:progress);
+    rotor.rotation.y=Math.PI*((secondHalf?1:0)+progress);
   }
   animate(0);
   return {root,animate};
