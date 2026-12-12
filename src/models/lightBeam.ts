@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {part,beveledBlock,laserBase,laserHousing,laserRing,laserCore,themes,activeTheme} from '../main';
+import {part,beveledBlock,laserBase,laserHousing,laserRing,themes,activeTheme} from '../main';
 
 export function makeLightBeam(parent:T.Group){
  const root=new T.Group();parent.add(root);
@@ -14,17 +14,42 @@ export function makeLightBeam(parent:T.Group){
  part(pivot,new T.LatheGeometry(profile,12),laserHousing,0,0,0);
  part(pivot,new T.TorusGeometry(.255,.025,8,24),laserBase,0,.29,0).rotation.x=Math.PI/2;
  part(pivot,new T.CylinderGeometry(.235,.235,.025,24),laserRing,0,.29,0);
- const glow=new T.MeshBasicMaterial({transparent:true,opacity:.30,depthWrite:false,blending:T.AdditiveBlending});
- const edge=new T.MeshBasicMaterial({transparent:true,opacity:.72,depthWrite:false});
+ // A single closed volume with a soft axial fade avoids overlapping open shells.
  const length=4.2;
- for(const [radius,material] of [[.205,laserCore],[.255,edge],[.31,glow]] as [number,T.Material][]){
-  const beam=part(pivot,new T.CylinderGeometry(radius,radius,length,32,1,true),material,0,.305+length/2,0);
-  beam.castShadow=false;beam.receiveShadow=false;
- }
+ const beamMaterial=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,side:T.FrontSide,
+  uniforms:{tint:{value:new T.Color(0x7dffff)}},
+  vertexShader:`
+   varying vec3 localPosition;
+   varying vec3 viewNormal;
+   varying vec3 viewDirection;
+   void main(){
+    localPosition=position;
+    vec4 mv=modelViewMatrix*vec4(position,1.0);
+    viewNormal=normalize(normalMatrix*normal);
+    viewDirection=normalize(-mv.xyz);
+    gl_Position=projectionMatrix*mv;
+   }`,
+  fragmentShader:`
+   uniform vec3 tint;
+   varying vec3 localPosition;
+   varying vec3 viewNormal;
+   varying vec3 viewDirection;
+   void main(){
+    float facing=abs(dot(normalize(viewNormal),normalize(viewDirection)));
+    float fade=1.0-smoothstep(1.55,2.1,localPosition.y);
+    vec3 color=mix(tint,vec3(1.0),smoothstep(0.0,1.0,facing)*0.82);
+    float alpha=mix(0.18,0.68,smoothstep(0.0,0.85,facing))*fade;
+    gl_FragColor=vec4(color,alpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }`
+ });
+ const beam=part(pivot,new T.CylinderGeometry(.215,.215,length,48,1,false),beamMaterial,0,.305+length/2,0);
+ beam.castShadow=false;beam.receiveShadow=false;
  function animate(time:number){
   pivot.rotation.z=.58*Math.sin(time*Math.PI*2/2.4);
-  edge.color.setHex(themes[activeTheme].accent).lerp(new T.Color(0xffffff),.35);
-  glow.color.setHex(themes[activeTheme].accent);
+  beamMaterial.uniforms.tint.value.setHex(themes[activeTheme].accent);
  }
  animate(0);return {root,animate};
 }
