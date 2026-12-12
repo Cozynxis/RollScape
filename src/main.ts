@@ -46,6 +46,7 @@ themeLevels.push({...levels[2],name:'Seaworld Blue'},{...levels[2],name:'Seaworl
 themeLevels.push({...levels[3],name:'Alien Planet'},{...levels[3],name:'Alien Territory',sky:0x132b40,colors:[0x13273c,0x1b3951,0x101e32]});
 levels.push({name:'Halloween',length:480,speed:7,sky:0x536ee2,colors:[0x423b79,0x665ba3,0x29233f],stars:3});
 themeLevels.push({...levels[4],name:'Skeleton Night'},{...levels[4],name:'Hurricane Night',sky:0x999999,colors:[0x555555,0x999999,0x292929]});
+themeLevels.push({...levels[4],name:'Evening Christmas',sky:0x350d43,colors:[0xe6bf67,0xffe6a1,0x9b6246]},{...levels[4],name:'Christmas Night',sky:0x171b53,colors:[0x9ba9e8,0xe7edff,0x5b62a4]});
 const forestBackgroundUrl = new URL('./forest-background.svg', document.baseURI).href;
 const course = new T.Group();
 const chunks = new Map<number, T.Group>();
@@ -740,6 +741,7 @@ function makeStar(parent:T.Group) {
   animate(0); return {root,animate};
 }
 themes.push({...themes[3],tree:['#33263d','#40316a','#62508e','#9680c4'],ball:0xff982e,base:0x55417e,housing:0x29213d,rock:0x4c3a72,body:0x34284c,top:0x8173bc,accent:0xbba4ff,wood:0x49364f,green:0x66518e,gem:0xff9a27,jump:0xc2aaff},{...themes[3],tree:['#333333','#555555','#888888','#bbbbbb'],ball:0xff982e,base:0x777777,housing:0x292929,rock:0x555555,body:0x333333,top:0xaaaaaa,accent:0xeeeeee,wood:0x444444,green:0x777777,gem:0xff9a27,jump:0xdddddd});
+themes.push({...themes[3],ball:0xffb7e5,base:0xa96b42,housing:0x9e593b,body:0xc99150,top:0xffe6a1,accent:0xffd77b,gem:0xffa4e8,jump:0xffe08a},{...themes[3],ball:0xffa43c,base:0x5965ad,housing:0x414c91,body:0x8594cf,top:0xe7edff,accent:0x9fe5ff,gem:0xffd76b,jump:0xc1e8ff});
 function applyTheme(index: number) {
   activeTheme = index;
   const theme = themes[index];
@@ -755,7 +757,7 @@ function applyTheme(index: number) {
   pulseMaterial.emissive.setHex(theme.jump);
   scene.background = [0,4,5,6,7,8,9,10,11].includes(index) ? null : new T.Color(level.sky);
   renderer.setClearColor(level.sky, [0,4,5,6,7,8,9,10,11].includes(index) ? 0 : 1);
-  canvas.style.background = index>=10?'url("'+new URL(index===10?'./Skeleton_Night.webp':'./Hurricane_Night.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#111111,'+(index===10?'#536ee2':'#999999')+')':(index>=8&&index<=9)?'url("'+new URL(index===8?'./AlienPlanet.webp':'./Alien_Territory_BG.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#071522,#00a8ad)':index===6||index===7?'url("'+new URL(index===6?'./Tsunami.webp':'./Purpur_Waters_BG.webp',document.baseURI).href+'") center / cover no-repeat':index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : index===5?'linear-gradient(#a0e8f7, #ffffff 65%)':index===4?'url("'+new URL('./desert-background.svg',document.baseURI).href+'") center / cover no-repeat':'none';
+  canvas.style.background = index>=12?'url("'+new URL(index===12?'./Evening_Christmas2.webp':'./Christmas2.webp',document.baseURI).href+'") center / cover no-repeat':index>=10?'url("'+new URL(index===10?'./Skeleton_Night.webp':'./Hurricane_Night.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#111111,'+(index===10?'#536ee2':'#999999')+')':(index>=8&&index<=9)?'url("'+new URL(index===8?'./AlienPlanet.webp':'./Alien_Territory_BG.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#071522,#00a8ad)':index===6||index===7?'url("'+new URL(index===6?'./Tsunami.webp':'./Purpur_Waters_BG.webp',document.baseURI).href+'") center / cover no-repeat':index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : index===5?'linear-gradient(#a0e8f7, #ffffff 65%)':index===4?'url("'+new URL('./desert-background.svg',document.baseURI).href+'") center / cover no-repeat':'none';
   document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon', 'untextured','desert','desert-intro','seaworld-blue','seaworld-purple','alien-planet','alien-territory','skeleton-night','hurricane-night'][index];
   scene.fog = new T.Fog(level.sky, 25, 90);
   mats.forEach((mat,i) => mat.color.setHex(level.colors[i]));
@@ -2079,7 +2081,7 @@ function makeGingerbreadMan(parent:T.Group){
  part(hat,new T.SphereGeometry(.075,10,6),icing,-.15,.29,0);
  const animate=(time:number)=>{
   const t=((time%4)+4)%4,theme=themes[activeTheme],gray=activeTheme===11;
-  cookie.color.setHex(gray?0x888888:0xc98635);icing.color.setHex(gray?0xffffff:0xfff3d9);red.color.setHex(gray?0x555555:0xe9432c);green.color.setHex(gray?0x999999:0x329b32);candy.color.setHex(gray?0xdddddd:activeTheme===3?0xc43dce:theme.accent);
+  cookie.color.setHex(gray?0x888888:0xc98635);icing.color.setHex(gray?0xffffff:0xfff3d9);red.color.setHex(gray?0x555555:0xe9432c);green.color.setHex(gray?0x999999:0x329b32);candy.color.setHex(gray?0xdddddd:(activeTheme===3||activeTheme>=12)?0xc43dce:theme.accent);
   scarfShade.color.setHex(gray?0x666666:0x206a28);crumb.color.setHex(gray?0x666666:0xa96a2d);hatShade.color.setHex(gray?0x444444:0xb92b24);
   const rise=T.MathUtils.smoothstep(t,.12,.48),wave=T.MathUtils.smoothstep(t,.55,.85)*(1-T.MathUtils.smoothstep(t,2.1,2.5));
   actor.scale.set(1+.055*Math.sin(Math.PI*rise),Math.max(.025,rise),1+.055*Math.sin(Math.PI*rise));actor.position.y=.12*Math.sin(Math.PI*T.MathUtils.smoothstep(t,.48,.85));
@@ -2267,7 +2269,7 @@ function showLibrary(){
 }
 search.oninput=showLibrary;
 back.onclick=showLibrary;
-const themeImages:Record<number,string>={0:'forest-background.svg',4:'desert-background.svg',6:'Tsunami.webp',7:'Purpur_Waters_BG.webp',8:'AlienPlanet.webp',9:'Alien_Territory_BG.webp',10:'Skeleton_Night.webp',11:'Hurricane_Night.webp'};
+const themeImages:Record<number,string>={0:'forest-background.svg',4:'desert-background.svg',6:'Tsunami.webp',7:'Purpur_Waters_BG.webp',8:'AlienPlanet.webp',9:'Alien_Territory_BG.webp',10:'Skeleton_Night.webp',11:'Hurricane_Night.webp',12:'Evening_Christmas2.webp',13:'Christmas2.webp'};
 themeLevels.forEach((theme,index)=>{
   const button=document.createElement('button');button.className='theme-card';
   const swatch=document.createElement('span');swatch.style.background=themeImages[index]?'url("'+new URL(themeImages[index],document.baseURI).href+'") center/cover':'linear-gradient(#'+theme.sky.toString(16).padStart(6,'0')+',#'+theme.colors[0].toString(16).padStart(6,'0')+')';
