@@ -25,12 +25,15 @@ export function makeSweeper(parent:T.Group) {
   part(rotor,hammerHead(.63,.145,.16,.018),housing,.39,.49,0);
   part(rotor,new T.BoxGeometry(.19,.19,.20),edge,.22,.49,0);
   const head=new T.Group();head.position.set(.82,.49,0);rotor.add(head);
-  part(head,hammerHead(.48,.46,.50,.045),housing,0,0,0);
-  for(const x of [-.205,.205])part(head,hammerHead(.045,.425,.465,.012),edge,x,0,0);
+  // Three joined, chamfered sections form a single chunky head.
+  part(head,hammerHead(.48,.49,.59,.045),housing,0,0,0);
   for(const side of [-1,1]){
-    part(head,hammerHead(.36,.34,.025,.012),edge,0,0,side*.253);
-    part(head,hammerHead(.29,.27,.018,.008),accent,0,0,side*.272);
-    part(head,hammerHead(.23,.21,.012,.006),housing,0,0,side*.281);
+    part(head,hammerHead(.49,.50,.075,.025),edge,0,0,side*.245);
+    part(head,hammerHead(.465,.475,.035,.018),housing,0,0,side*.292);
+    // Flat inset-style square border on each end face.
+    const z=side*.311;
+    for(const x of [-.155,.155])part(head,new T.BoxGeometry(.035,.345,.009),accent,x,0,z);
+    for(const y of [-.155,.155])part(head,new T.BoxGeometry(.31,.035,.009),accent,0,y,z);
   }
   function animate(time:number){
     const theme=themes[activeTheme];
@@ -46,7 +49,7 @@ export function makeSweeper(parent:T.Group) {
     const phase=((time%(half*2))+half*2)%(half*2);
     const reverse=phase>=half;
     const progress=Math.min(1,(phase%half)/swing);
-    rotor.rotation.y=-Math.PI/2+Math.PI*(reverse?1-progress:progress);
+    rotor.rotation.y=Math.PI*(reverse?1-progress:progress);
   }
   animate(0);
   return {root,animate};
