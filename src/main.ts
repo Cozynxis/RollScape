@@ -1,3 +1,4 @@
+import { makeLightBeam } from './models/lightBeam';
 import { makeMiniSpotlight } from './models/miniSpotlight';
 import { makeChristmasPopupSanta } from './models/christmasPopupSanta';
 import { makeChristmasPopupGate } from './models/christmasPopupGate';
@@ -951,7 +952,7 @@ const targetPan=new T.Vector3();
 let targetOrbit=orbit,targetElevation=elevation,targetZoom=zoom;
 let cameraLast=0, pointerX=0,pointerY=0;
 previewCanvas.style.touchAction='none';
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron','Gingerbread Man','Sweeper','Slasher','Christmas Bell Archway','Christmas Present','Balloon Gift','Christmas Tree','Santa Claus','Snowman','Christmas Pop-Up Gate','Christmas Pop-Up Santa','Mini Spotlight'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron','Gingerbread Man','Sweeper','Slasher','Christmas Bell Archway','Christmas Present','Balloon Gift','Christmas Tree','Santa Claus','Snowman','Christmas Pop-Up Gate','Christmas Pop-Up Santa','Mini Spotlight','Light Beam'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
@@ -1025,7 +1026,8 @@ function loadModel(index: number) {
   }
   previewSoundModel=index;previewSoundTime=-1;
   previewAnimation = () => {};
-  if(index===49){const spotlight=makeMiniSpotlight(previewRoot);previewAnimation=spotlight.animate;}
+  if(index===50){const light=makeLightBeam(previewRoot);previewAnimation=light.animate;}
+  else if(index===49){const spotlight=makeMiniSpotlight(previewRoot);previewAnimation=spotlight.animate;}
   else if(index===48){const santa=makeChristmasPopupSanta(previewRoot);previewAnimation=santa.animate;}
   else if(index===47){const popup=makeChristmasPopupGate(previewRoot);previewAnimation=popup.animate;}
   else if(index===46){const snowman=makeSnowman(previewRoot);previewAnimation=snowman.animate;}
@@ -1161,7 +1163,7 @@ const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
 const thumbPose=[.8,.8,.8,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.65];
 let galleryGeneration=0;
 let modelCategory='General';
-const modelGroups:Record<string,number[]>={General:[3,4,5,6,7,8,9,11,12,22,23,24,28,39,40,49],Forest:[0,1,2,10],Desert:[13,14,15,16,17,18],Seaworld:[],Space:[19,20,21,25,26,27],Halloween:[29,30,31,32,33,34,35,36,37],Christmas:[38,41,42,43,44,45,46,47,48]};
+const modelGroups:Record<string,number[]>={General:[3,4,5,6,7,8,9,11,12,22,23,24,28,39,40,49,50],Forest:[0,1,2,10],Desert:[13,14,15,16,17,18],Seaworld:[],Space:[19,20,21,25,26,27],Halloween:[29,30,31,32,33,34,35,36,37],Christmas:[38,41,42,43,44,45,46,47,48]};
 const thumbnailCache=new Map<string,string>();
 const categoryBar=document.createElement('div');categoryBar.className='model-categories';library.before(categoryBar);
 const galleryStatus=document.createElement('div');galleryStatus.className='gallery-status';library.before(galleryStatus);
