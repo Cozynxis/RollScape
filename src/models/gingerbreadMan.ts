@@ -49,8 +49,15 @@ export function makeGingerbreadMan(parent:T.Group){
  part(hat,new T.SphereGeometry(.075,10,6),icing,-.15,.29,0);
  const animate=(time:number)=>{
   const t=((time%4)+4)%4,theme=themes[activeTheme],gray=activeTheme===11;
-  cookie.color.setHex(gray?0x888888:0xc98635);icing.color.setHex(gray?0xffffff:0xfff3d9);red.color.setHex(gray?0x555555:0xe9432c);green.color.setHex(gray?0x999999:0x329b32);candy.color.setHex(gray?0xdddddd:(activeTheme===3||activeTheme>=12)?0xc43dce:theme.accent);
-  scarfShade.color.setHex(gray?0x666666:0x206a28);crumb.color.setHex(gray?0x666666:0xa96a2d);hatShade.color.setHex(gray?0x444444:0xb92b24);
+  const christmas=activeTheme===12||activeTheme===13||activeTheme===3;
+  cookie.color.setHex(christmas?0xc98635:gray?0x888888:theme.body);
+  icing.color.setHex(christmas?0xfff3d9:gray?0xffffff:theme.top);
+  red.color.setHex(christmas?0xe9432c:gray?0x555555:theme.accent);
+  green.color.setHex(christmas?0x329b32:gray?0x999999:theme.green);
+  candy.color.setHex(christmas?0xc43dce:gray?0xdddddd:theme.jump);
+  scarfShade.color.setHex(christmas?0x206a28:gray?0x666666:theme.green).multiplyScalar(christmas||gray?1:.65);
+  crumb.color.setHex(christmas?0xa96a2d:gray?0x666666:theme.body).multiplyScalar(christmas||gray?1:.75);
+  hatShade.color.setHex(christmas?0xb92b24:gray?0x444444:theme.accent).multiplyScalar(christmas||gray?1:.65);
   const rise=T.MathUtils.smoothstep(t,.12,.48),wave=T.MathUtils.smoothstep(t,.55,.85)*(1-T.MathUtils.smoothstep(t,2.1,2.5));
   actor.scale.set(1+.055*Math.sin(Math.PI*rise),Math.max(.025,rise),1+.055*Math.sin(Math.PI*rise));actor.position.y=.12*Math.sin(Math.PI*T.MathUtils.smoothstep(t,.48,.85));
   arms.forEach((arm,i)=>{const side=i===0?-1:1;arm.rotation.z=side*(.20+wave*(1.55+.24*Math.sin(t*12+i)));});
