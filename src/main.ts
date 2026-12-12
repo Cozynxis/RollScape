@@ -114,6 +114,13 @@ type SoundName=keyof typeof soundFiles;
 const soundPool=new Map<SoundName,HTMLAudioElement[]>();
 const soundLast=new Map<SoundName,number>();
 let silentPreviewDepth=0;
+const modelSpeedKey='rollscape.modelSpeeds.v1';
+let modelSpeeds:Record<string,number>={};
+try{modelSpeeds=JSON.parse(localStorage.getItem(modelSpeedKey)||'{}')||{};}catch{}
+const modelSpeed=(index:number)=>{const v=modelSpeeds[String(index)];return typeof v==='number'&&Number.isFinite(v)?T.MathUtils.clamp(v,.25,3):1;};
+let previewSpeed=1, soundRate=1;
+function atModelSpeed<TValue>(index:number,fn:()=>TValue):TValue{const old=soundRate;soundRate=modelSpeed(index);try{return fn();}finally{soundRate=old;}}
+function timedModel(index:number,fn:(t:number)=>void){return (t:number)=>atModelSpeed(index,()=>fn(t*modelSpeed(index)));}
 let wooshLoop:HTMLAudioElement|undefined;
 function stopWoosh(){if(wooshLoop){wooshLoop.pause();wooshLoop.currentTime=0;}}
 function syncWoosh(index:number,time:number){
@@ -121,6 +128,7 @@ function syncWoosh(index:number,time:number){
  if(wooshLoop&&moving)wooshLoop.volume=.30*(1-.18*T.MathUtils.smoothstep(time%.78,.73,.75)*(1-T.MathUtils.smoothstep(time%.78,.75,.78)));
  if(!moving){stopWoosh();return;}
  if(!wooshLoop){wooshLoop=new Audio(new URL('./sounds/07_Slasher Woosh.ogg',document.baseURI).href);wooshLoop.loop=true;wooshLoop.volume=.30;}
+ wooshLoop.playbackRate=previewSpeed;
  if(wooshLoop.paused)void wooshLoop.play().catch(()=>{});
 }
 function stopPreviewSounds(){stopWoosh();for(const pool of soundPool.values())for(const audio of pool){audio.pause();audio.currentTime=0;}}
@@ -134,7 +142,7 @@ function playSound(name:SoundName){
   if(!pool){pool=[];soundPool.set(name,pool);}
   let audio=pool.find(a=>a.paused||a.ended);
   if(!audio){if(pool.length>=4)return;audio=new Audio(new URL('sounds/'+file,document.baseURI).href);pool.push(audio);}
-  audio.volume=volume;audio.currentTime=0;void audio.play().catch(()=>{});
+  audio.volume=volume;audio.playbackRate=viewerOpen&&!menu.hidden?previewSpeed:soundRate;audio.currentTime=0;void audio.play().catch(()=>{});
 }
 const heardCubes=new Set<T.Object3D>();
 function activateTile(tile: SpecialTile) {
@@ -253,14 +261,14 @@ function makeObstacle(lane: number, row: number) {
   const group = new T.Group();
   group.position.set(lane, 0, -row);
   course.add(group);
-  if(selected===1&&row>=72&&row%36!==9){const plant=row%18===0?makeCactus(group):row%3===0?makeScorpion(group):makePalm(group);palms.push({row,animate:plant.animate});}
+  if(selected===1&&row>=72&&row%36!==9){const plant=row%18===0?makeCactus(group):row%3===0?makeScorpion(group):makePalm(group);palms.push({row,animate:timedModel(row%18===0?15:row%3===0?16:13,plant.animate)});}
   else if (selected===1 || row % 36 === 9) {
     addClassicCube(group);
   } else {
     const { tree } = row % 27 === 0 ? createLargeTree() : row % 18 === 0 ? createMediumTree() : createMiniTree();
     group.add(tree);
     animateTreeRise(tree,0);
-    palms.push({row,animate:t=>animateTreeRise(tree,t)});
+    palms.push({row,animate:timedModel(row%27===0?2:row%18===0?1:0,t=>animateTreeRise(tree,t))});
   }
   return group;
 }
@@ -448,7 +456,7 @@ if(selected===3){
   const footprint=[[0,0],[-1,0],[1,0],[0,-1],[0,1]];
   for(let row=36;row<length-12;row+=48){
     if(![-2,-1,0,1,2].every(l=>free(l,row)))continue;
-    const roller=makeRoller(course);roller.root.position.z=-row;roller.root.userData.roller=roller.animate;
+    const roller=makeRoller(course);roller.root.position.z=-row;roller.root.userData.roller=timedModel(28,roller.animate);
     obstacles.push({mesh:roller.root,lane:0,row,moving:false});
     for(let l=-2;l<=2;l++)reserve(l,row);
   }
@@ -456,7 +464,7 @@ if(selected===3){
     const lane=[-1,1,0].find(l=>footprint.every(([dx,dz])=>free(l+dx,row+dz))&&[-2,-1,0,1,2].some(side=>Math.abs(side-l)>1&&[-2,-1,0,1,2].every(dz=>free(side,row+dz))));
     if(lane===undefined)continue;
     const tower=makeCommunicationTower(course);tower.root.position.set(lane,0,-row);
-    palms.push({row,animate:t=>{if(t<3.2)tower.animate(t);}});
+    palms.push({row,animate:timedModel(21,t=>tower.animate(Math.min(t,3.2)))});
     for(const [dx,dz] of footprint){
       reserve(lane+dx,row+dz);
       const hit=new T.Group();hit.position.set(lane+dx,0,-row-dz);course.add(hit);
@@ -477,7 +485,7 @@ if(selected===1) {
     else {
       const kind=Math.floor(row/6)%3;
       const plant=kind===0?makePalm(group):kind===1?makeCactus(group):makeScorpion(group);
-      palms.push({row,animate:plant.animate});
+      palms.push({row,animate:timedModel(13+kind+(kind===0?0:1),plant.animate)});
     }
     obstacles.push({mesh:group,lane,row,moving:false});
   }
@@ -488,7 +496,7 @@ if(selected===1) for(const [row,direction] of [[100,-1],[156,1],[228,-1],[288,1]
   if(lane===undefined)continue;
   reserve(lane,row);reserve(lane+1,row);
   const camel=makeCamel(course,direction);camel.root.position.set(lane+.5,0,-row);
-  palms.push({row,animate:camel.animate});
+  palms.push({row,animate:timedModel(direction<0?17:18,camel.animate)});
   for(const l of [lane,lane+1]){
     const hit=new T.Group();hit.position.set(l,0,-row);course.add(hit);
     obstacles.push({mesh:hit,lane:l,row,moving:false});
@@ -510,7 +518,7 @@ if(selected===4){
     const lane= Math.floor(row/7)%2?available[0]:available[available.length-1];
     const model=makers[Math.floor(row/7)%makers.length](course);
     model.root.position.set(lane,0,-row);
-    palms.push({row,animate:model.animate});
+    palms.push({row,animate:timedModel([30,31,32,33,34,35,37][Math.floor(row/7)%makers.length],model.animate)});
     reserve(lane,row);
     obstacles.push({mesh:model.root,lane,row,moving:false});
   }
@@ -519,13 +527,13 @@ if(selected===4){
     for(const row of [120,240,380]){
       const gate=makeIronGate(course);gate.root.position.set(0,.024,-row);
       gate.root.scale.x=2/1.65;
-      palms.push({row,animate:t=>gate.animate(Math.max(0,t-.35))});
+      palms.push({row,animate:timedModel(29,t=>gate.animate(Math.max(0,t-.35)))});
     }
     for(const row of [240,380]){
       for(const side of [-1,1]){
         const tower=makePumpkinLaserTower(course);tower.root.position.set(side*2,.024,-row+4);
         tower.root.rotation.y=0;
-        palms.push({row,animate:t=>{tower.animate(Math.min(Math.max(0,t+.2),3.3));}});
+        palms.push({row,animate:timedModel(36,t=>{tower.animate(Math.min(Math.max(0,t+.2),3.3));})});
         reserve(side*2,row-4);
         obstacles.push({mesh:tower.root,lane:side*2,row:row-4,moving:false});
       }
@@ -775,8 +783,8 @@ function frame(now:number) {
     if(selected===4&&activeTheme===10&&distance>=237)applyTheme(11);
     for (const cannon of themeCannons) {
       const elapsed = (distance - cannon.row) / levels[selected].speed + (selected===1?1.55:2.65);
-      if (elapsed < 0 || elapsed >= (selected===1?3.2:4.5)) { cannon.animate(0); continue; }
-      const firing = cannon.animate(elapsed);
+      if (elapsed < 0 || elapsed*modelSpeed(selected===1?14:11) >= (selected===1?3.2:4.5)) { cannon.animate(0); continue; }
+      const firing = atModelSpeed(selected===1?14:11,()=>cannon.animate(elapsed*modelSpeed(selected===1?14:11)));
       if (firing && !cannon.fired) {
         cannon.fired = true;
         playSound('explosion');shake=Math.max(shake,.32);
@@ -833,7 +841,7 @@ function frame(now:number) {
     }
     for (const laser of lasers) {
       if (laser.row < distance - 14 || laser.row > distance + 100) continue;
-      const angle = laserSwing(distance / levels[selected].speed, laser.row);
+      const angle = laserSwing(distance / levels[selected].speed*modelSpeed(5), laser.row);
       laser.beam.rotation.z = angle;
       // Only the solid mechanical base is collidable; the light beam is decorative.
       const dx = Math.max(Math.abs(x - laser.lane) - 0.47, 0);
@@ -847,10 +855,10 @@ function frame(now:number) {
     for (const hammer of hammers) {
       if (state !== 'playing') break;
       if (hammer.row < distance - 14 || hammer.row > distance + 100) continue;
-      const angle = hammerSwing(distance / levels[selected].speed, hammer.row);
+      const angle = hammerSwing(distance / levels[selected].speed*modelSpeed(4), hammer.row);
       const previousAngle=hammer.pivot.rotation.z;
       hammer.pivot.rotation.z = angle;
-      if(Math.abs(hammer.row-distance)<12&&((previousAngle>.18&&angle<=.18)||(previousAngle<Math.PI-.18&&angle>=Math.PI-.18))){playSound('boom');shake=Math.max(shake,.23);}
+      if(Math.abs(hammer.row-distance)<12&&((previousAngle>.18&&angle<=.18)||(previousAngle<Math.PI-.18&&angle>=Math.PI-.18))){atModelSpeed(4,()=>playSound('boom'));shake=Math.max(shake,.23);}
       const headX = hammer.lane + Math.cos(angle) * 1.18;
       const headY = 0.35 + Math.sin(angle) * 1.18;
       if (sphereBox(headX,headY,-hammer.row,.40,.40,.40)) { end(false); break; }
@@ -902,7 +910,7 @@ function frame(now:number) {
   const animationTime = state === 'menu' ? now / 1000 : distance / levels[selected].speed;
   for (const pad of jumpPads) {
     if (pad.root.position.z + distance > 14 || pad.root.position.z + distance < -100) continue;
-    pad.animate(animationTime-pad.hit);
+    atModelSpeed(7,()=>pad.animate((animationTime-pad.hit)*modelSpeed(7)));
   }
   pulseMaterial.emissiveIntensity = 0.35 + Math.sin(animationTime * 5) * 0.2;
   pink.emissiveIntensity = activeTheme === 2 ? 0.65 : 0.12;
@@ -1034,7 +1042,7 @@ function loadModel(index: number) {
     child.traverse(obj => { if (obj instanceof T.Mesh && obj.geometry !== box && obj.geometry !== ball.geometry) obj.geometry.dispose(); if(obj instanceof T.LineSegments&&obj.userData.spaceEdge)obj.geometry.dispose(); });
     previewRoot.remove(child);
   }
-  previewSoundModel=index;previewSoundTime=-1;
+  previewSoundModel=index;previewSoundTime=-1;previewSpeed=modelSpeed(index);
   previewAnimation = () => {};
   if(index===52){const crusher=makeCrusher(previewRoot,'drop');previewAnimation=crusher.animate;}
   else if(index===51){const crusher=makeCrusher(previewRoot);previewAnimation=crusher.animate;}
@@ -1124,7 +1132,7 @@ function renderPreview(now: number) {
   const blend=1-Math.exp(-cameraDt*32);
   orbit=T.MathUtils.lerp(orbit,targetOrbit,blend);elevation=T.MathUtils.lerp(elevation,targetElevation,blend);
   zoom=Math.exp(T.MathUtils.lerp(Math.log(zoom),Math.log(targetZoom),blend));panOffset.lerp(targetPan,blend);
-  if (previewPlaying && previewLast) previewTime += Math.min(0.05, (now - previewLast) / 1000);
+  if (previewPlaying && previewLast) previewTime += Math.min(0.05, (now - previewLast) / 1000)*previewSpeed;
   previewLast = now;
   previewAnimation(previewTime);
   if(previewPlaying){syncWoosh(previewSoundModel,previewTime);previewCue(previewSoundModel,previewSoundTime,previewTime);previewSoundTime=previewTime;}
@@ -1167,6 +1175,17 @@ const library=document.querySelector<HTMLElement>('#model-list')!;
 const viewer=document.querySelector<HTMLElement>('#model-viewer')!;
 const themePanel=document.querySelector<HTMLElement>('#theme-panel')!;
 const controls=document.querySelector<HTMLElement>('#viewer-controls')!;
+const speedPanel=document.createElement('div');speedPanel.className='model-speed-panel';
+speedPanel.innerHTML='<label for="model-speed">Animation speed <output id="model-speed-value">1.00×</output></label><input id="model-speed" type="range" min="0.25" max="3" step="0.05" value="1"><button type="button" id="save-model-speed">Save Speed</button><button type="button" id="reset-model-speed">Reset Speed</button><span id="model-speed-status" role="status"></span>';
+controls.append(speedPanel);
+const speedInput=speedPanel.querySelector<HTMLInputElement>('input')!;
+const speedValue=speedPanel.querySelector<HTMLOutputElement>('output')!;
+const speedStatus=speedPanel.querySelector<HTMLElement>('#model-speed-status')!;
+function updateSpeedUI(){speedInput.value=String(previewSpeed);speedValue.value=previewSpeed.toFixed(2)+'×';speedStatus.textContent='';}
+speedInput.oninput=()=>{previewSpeed=Number(speedInput.value);speedValue.value=previewSpeed.toFixed(2)+'×';speedStatus.textContent='Unsaved';for(const pool of soundPool.values())for(const audio of pool)if(!audio.paused)audio.playbackRate=previewSpeed;if(wooshLoop)wooshLoop.playbackRate=previewSpeed;};
+function saveSpeed(){if(previewSoundModel<0)return;modelSpeeds[String(previewSoundModel)]=previewSpeed;try{localStorage.setItem(modelSpeedKey,JSON.stringify(modelSpeeds));speedStatus.textContent='Saved';}catch{speedStatus.textContent='Saved for this session';}}
+speedPanel.querySelector<HTMLButtonElement>('#save-model-speed')!.onclick=saveSpeed;
+speedPanel.querySelector<HTMLButtonElement>('#reset-model-speed')!.onclick=()=>{previewSpeed=1;updateSpeedUI();saveSpeed();for(const pool of soundPool.values())for(const audio of pool)if(!audio.paused)audio.playbackRate=1;if(wooshLoop)wooshLoop.playbackRate=1;};
 const back=document.querySelector<HTMLButtonElement>('#model-back')!;
 const thumbCanvas=document.createElement('canvas');
 const thumbRenderer=new T.WebGLRenderer({canvas:thumbCanvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
@@ -1201,7 +1220,7 @@ function showLibrary(){
  const img=document.createElement('img');img.alt=name;img.decoding='async';
  const cached=thumbnailCache.get(key);if(cached)img.src=cached;else pending.push({index,img,key});
  const label=document.createElement('strong');label.textContent=name;button.append(img,label);
- button.onclick=()=>{galleryGeneration++;viewerOpen=true;library.hidden=true;search.hidden=true;categoryBar.hidden=true;galleryStatus.hidden=true;viewer.hidden=false;controls.hidden=false;back.hidden=false;themePanel.hidden=true;loadModel(index);previewPlaying=true;previewLast=0;document.querySelector('#toggle-animation')!.textContent='Pause animation';document.querySelector('#model-title')!.textContent=name;};
+ button.onclick=()=>{galleryGeneration++;viewerOpen=true;library.hidden=true;search.hidden=true;categoryBar.hidden=true;galleryStatus.hidden=true;viewer.hidden=false;controls.hidden=false;back.hidden=false;themePanel.hidden=true;loadModel(index);updateSpeedUI();previewPlaying=true;previewLast=0;document.querySelector('#toggle-animation')!.textContent='Pause animation';document.querySelector('#model-title')!.textContent=name;};
  library.append(button);
  }
  function batch(){
