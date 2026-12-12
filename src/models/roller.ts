@@ -30,7 +30,7 @@ export function makeRoller(parent:T.Group){
  let candyTheme=-1;
  function paintCandy(index:number){
   if(candyTheme===index)return;candyTheme=index;
-  const light=index===12?'#fff0c8':'#fff9f3',red=index===12?'#d94430':'#e74446';
+  const light=index===12?'#ffd35a':'#fff9f3',red=index===12?'#218c45':'#e74446';
   faceCtx.fillStyle=light;faceCtx.fillRect(0,0,512,512);
   for(let i=0;i<6;i++){
    const start=i*Math.PI/3;
