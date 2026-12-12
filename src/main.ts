@@ -1359,7 +1359,7 @@ let previewPlaying = false, previewTime = 0, previewLast = 0;
 let orbit = 0.65, elevation = 0.35, zoom = 1, modelSize = 1;
 let viewerOpen=false, libraryTheme=3;
 const panOffset=new T.Vector3();
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Rotating Laser', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron','Gingerbread Man'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],5:[['explosion',.1,6.61]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]]};
@@ -2031,6 +2031,56 @@ function makeWitchCauldron(parent:T.Group){
  animate(0);return {root,animate};
 }
 
+function makeGingerbreadMan(parent:T.Group){
+ const root=new T.Group();parent.add(root);
+ const actor=new T.Group();root.add(actor);
+ const cookie=new T.MeshStandardMaterial({color:0xc98635,roughness:.85,flatShading:true});
+ const icing=new T.MeshStandardMaterial({color:0xfff3d9,roughness:.65});
+ const red=new T.MeshStandardMaterial({color:0xe9432c,roughness:.65,flatShading:true});
+ const green=new T.MeshStandardMaterial({color:0x329b32,roughness:.65,flatShading:true});
+ const candy=new T.MeshStandardMaterial({color:0xc43dce,roughness:.5});
+ function slab(g:T.Group,points:number[][],depth:number,mat:T.Material,x=0,y=0,z=0){
+  const shape=new T.Shape();points.forEach(([px,py],i)=>i?shape.lineTo(px,py):shape.moveTo(px,py));shape.closePath();
+  const geo=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSize:.025,bevelThickness:.025,bevelSegments:1,steps:1});geo.translate(0,0,-depth/2);
+  return part(g,geo,mat,x,y,z);
+ }
+ function line(g:T.Group,points:number[][],radius=.018){
+  for(let i=1;i<points.length;i++){const a=new T.Vector3(...points[i-1] as [number,number,number]),b=new T.Vector3(...points[i] as [number,number,number]);const d=b.clone().sub(a);const m=part(g,new T.CylinderGeometry(radius,radius,d.length(),6),icing,...a.clone().add(b).multiplyScalar(.5).toArray());m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());}
+ }
+ slab(actor,[[-.25,.25],[-.29,.73],[-.22,.91],[.22,.91],[.29,.73],[.25,.25],[.13,.08],[.02,.08],[0,.32],[-.02,.08],[-.13,.08]],.18,cookie);
+ const head=part(actor,new T.CylinderGeometry(.34,.34,.19,16),cookie,0,1.14,0);head.rotation.x=Math.PI/2;
+ const ring=part(actor,new T.TorusGeometry(.298,.019,6,16),icing,0,1.14,.11);
+ ring.rotation.z=Math.PI/16;
+ for(const x of [-.105,.105])part(actor,new T.BoxGeometry(.065,.13,.025),icing,x,1.19,.115);
+ part(actor,new T.SphereGeometry(.085,10,6),red,0,1.045,.112).scale.set(1.65,.55,.24);
+ line(actor,[[-.17,.77,.115],[-.17,.53,.115],[-.12,.43,.115],[0,.39,.115],[.12,.43,.115],[.17,.53,.115],[.17,.77,.115]]);
+ for(const y of [.52,.63,.74])part(actor,new T.SphereGeometry(.043,8,6),candy,0,y,.125).scale.z=.45;
+ for(const side of [-1,1]){
+  slab(actor,[[0,0],[side*.21,.09],[side*.21,-.09]],.045,green,0,.91,.14);
+  line(actor,[[side*.04,.12,.12],[side*.14,.12,.12]]);
+ }
+ part(actor,new T.BoxGeometry(.09,.10,.07),green,0,.91,.15);
+ const arms:T.Group[]=[];
+ for(const side of [-1,1]){
+  const arm=new T.Group();actor.add(arm);arm.position.set(side*.24,.80,0);arms.push(arm);
+  slab(arm,[[-.105,0],[.105,0],[.11,-.31],[.075,-.39],[-.075,-.39],[-.11,-.31]],.16,cookie);
+  line(arm,[[-.10,-.27,.105],[.10,-.27,.105]]);
+ }
+ const hat=new T.Group();actor.add(hat);hat.position.set(-.05,1.39,0);hat.rotation.z=.24;
+ slab(hat,[[-.30,0],[.29,0],[.14,.17],[-.02,.31],[-.18,.27],[-.28,.13]],.19,red);
+ part(hat,new T.BoxGeometry(.59,.075,.23),icing,0,.015,0);
+ part(hat,new T.SphereGeometry(.075,10,6),icing,-.15,.29,0);
+ const animate=(time:number)=>{
+  const t=((time%4)+4)%4,theme=themes[activeTheme],gray=activeTheme===11;
+  cookie.color.setHex(gray?0x888888:0xc98635);icing.color.setHex(gray?0xffffff:0xfff3d9);red.color.setHex(gray?0x555555:0xe9432c);green.color.setHex(gray?0x999999:0x329b32);candy.color.setHex(gray?0xdddddd:activeTheme===3?0xc43dce:theme.accent);
+  const rise=T.MathUtils.smoothstep(t,.12,.48),wave=T.MathUtils.smoothstep(t,.55,.85)*(1-T.MathUtils.smoothstep(t,2.1,2.5));
+  actor.scale.y=Math.max(.025,rise);actor.position.y=.12*Math.sin(Math.PI*T.MathUtils.smoothstep(t,.48,.85));
+  arms.forEach((arm,i)=>{const side=i===0?-1:1;arm.rotation.z=side*(.20+wave*(1.55+.24*Math.sin(t*12+i)));});
+  actor.rotation.z=wave*.07*Math.sin(t*7);
+ };
+ animate(0);return {root,animate};
+}
+
 function loadModel(index: number) {
   silentPreviewDepth++;
   try {
@@ -2040,7 +2090,8 @@ function loadModel(index: number) {
   }
   previewSoundModel=index;previewSoundTime=-1;
   previewAnimation = () => {};
-  if (index < 3) {const {tree}=[createMiniTree,createMediumTree,createLargeTree][index]();previewRoot.add(tree);previewAnimation=t=>animateTreeRise(tree,t%3.2);}
+  if(index===38){const ginger=makeGingerbreadMan(previewRoot);previewAnimation=ginger.animate;}
+  else if (index < 3) {const {tree}=[createMiniTree,createMediumTree,createLargeTree][index]();previewRoot.add(tree);previewAnimation=t=>animateTreeRise(tree,t%3.2);}
   else if (index === 3) addClassicCube(previewRoot);
   else if (index === 4) {
     makeHammer(0, 0, previewRoot);
@@ -2162,7 +2213,7 @@ const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
 const thumbPose=[.8,.8,.8,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.65];
 let galleryGeneration=0;
 let modelCategory='General';
-const modelGroups:Record<string,number[]>={General:[3,4,5,6,7,8,9,11,12,22,23,24,28],Forest:[0,1,2,10],Desert:[13,14,15,16,17,18],Seaworld:[],Space:[19,20,21,25,26,27],Halloween:[29,30,31,32,33,34,35,36,37],Christmas:[]};
+const modelGroups:Record<string,number[]>={General:[3,4,5,6,7,8,9,11,12,22,23,24,28],Forest:[0,1,2,10],Desert:[13,14,15,16,17,18],Seaworld:[],Space:[19,20,21,25,26,27],Halloween:[29,30,31,32,33,34,35,36,37],Christmas:[38]};
 const thumbnailCache=new Map<string,string>();
 const categoryBar=document.createElement('div');categoryBar.className='model-categories';library.before(categoryBar);
 const galleryStatus=document.createElement('div');galleryStatus.className='gallery-status';library.before(galleryStatus);
@@ -2196,7 +2247,7 @@ function showLibrary(){
  const {index,img,key}=pending.shift()!;
  silentPreviewDepth++;
  try{
- loadModel(index);previewAnimation(index===37?2:index===36?.45:index===34?.8:index===32?1.2:thumbPose[index]??0);
+ loadModel(index);previewAnimation(index===38?1.2:index===37?2:index===36?.45:index===34?.8:index===32?1.2:thumbPose[index]??0);
  const bounds=new T.Box3().setFromObject(previewRoot),center=bounds.getCenter(new T.Vector3());
  const radius=Math.max(.6,bounds.getSize(new T.Vector3()).length())*1.35;
  thumbCamera.position.copy(center).add(new T.Vector3(.65,.48,1).normalize().multiplyScalar(radius));thumbCamera.lookAt(center);
