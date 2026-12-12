@@ -1,3 +1,9 @@
+import { makeGem } from './models/gem';
+import { makeBallPreview } from './models/ball';
+import { makeTrackTile } from './models/trackTile';
+import { makeMountain } from './models/mountain';
+import { makeStaticGate } from './models/staticGate';
+import { makeTrollGate } from './models/trollGate';
 import { addClassicCube } from './models/classicCube';
 import { makePalm } from './models/palm';
 import { makeLaserTower } from './models/laserTower';
@@ -29,7 +35,10 @@ import { makeWitchCauldron } from './models/witchCauldron';
 import { makeGingerbreadMan } from './models/gingerbreadMan';
 import * as T from 'three';
 import './style.css';
-import { createMiniTree, createMediumTree, createLargeTree, setTreeTheme } from './models/trees';
+import { setTreeTheme } from './models/trees';
+import { createMiniTree } from './models/miniTree';
+import { createMediumTree } from './models/mediumTree';
+import { createLargeTree } from './models/largeTree';
 const canvas=document.querySelector<HTMLCanvasElement>('#game')!;
 const menu=document.querySelector<HTMLDivElement>('#menu')!;
 const message=document.querySelector<HTMLParagraphElement>('#message')!;
@@ -1013,15 +1022,13 @@ function loadModel(index: number) {
     const laser = lasers.pop()!;
     previewAnimation = time => { laser.beam.rotation.z = laserSwing(time); };
   } else if (index === 6) {
-    const gem = part(previewRoot, new T.OctahedronGeometry(0.23), gemMaterial, 0, 0.55, 0);
-    previewAnimation = time => { gem.rotation.y = time * 3.5; gem.position.y = 0.55 + Math.sin(time * 8.4) * 0.12; };
+    previewAnimation=makeGem(previewRoot).animate;
   } else if (index === 7) {
     const pad=makeJumpPad(previewRoot);
     previewAnimation=time=>pad.animate(time%3.2-.65);
-  } else if (index === 8) part(previewRoot, ball.geometry, ball.material, 0, BALL_RADIUS, 0);
+  } else if (index === 8) makeBallPreview(previewRoot);
   else if (index === 9) {
-    part(previewRoot, box, trim, 0, -0.12, 0);
-    part(previewRoot, new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], 0, 0.006, 0);
+    makeTrackTile(previewRoot);
   } else if (index === 11) {
     const cannon = makeThemeCannon(previewRoot);
     let wasFiring=false;previewAnimation = time => {const firing=cannon.animate(time);if(firing&&!wasFiring)playSound('explosion');wasFiring=firing;};
@@ -1046,10 +1053,10 @@ function loadModel(index: number) {
   else if(index===27){const satellite=makeSatelliteDish(previewRoot);previewAnimation=satellite.animate;}
   else if(index===26){const tower=makeSpaceTower(previewRoot);previewAnimation=tower.animate;}
   else if(index===25){const tower=makeMiniCommunicationTower(previewRoot);previewAnimation=tower.animate;}
-  else if(index===23||index===24){const gate=makeOverheadGate(previewRoot,index===23?'static':'close');previewAnimation=gate.animate;}
+  else if(index===23||index===24){const gate=(index===23?makeStaticGate:makeTrollGate)(previewRoot);previewAnimation=gate.animate;}
   else if(index===22){const gate=makeOverheadGate(previewRoot);previewAnimation=gate.animate;}
   else if(index===21){const tower=makeCommunicationTower(previewRoot);previewAnimation=tower.animate;}
-  else part(previewRoot, new T.ConeGeometry(2, 4, 4), rockMat, 0, 2, 0);
+  else makeMountain(previewRoot);
   styleSpacePreview();
   const bounds = new T.Box3().setFromObject(previewRoot);
   for (let i = 0; i <= 40; i++) {
@@ -1206,3 +1213,5 @@ grid.position.y = -0.25;
 previewScene.add(grid);
 
 export { pink, dark, part, cubeTop, beveledBlock, themes, activeTheme, mats, box, lasersMaterial, trim, laserHalo, laserBase, laserHousing, laserRing, laserCore, course, hammers, hammerHead, lasers, effects, playSound, pulseMaterial, halloweenFaceTexture };
+
+export { gemMaterial, ball, BALL_RADIUS, rockMat };
