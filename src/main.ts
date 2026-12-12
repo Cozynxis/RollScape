@@ -117,7 +117,8 @@ let silentPreviewDepth=0;
 let wooshLoop:HTMLAudioElement|undefined;
 function stopWoosh(){if(wooshLoop){wooshLoop.pause();wooshLoop.currentTime=0;}}
 function syncWoosh(index:number,time:number){
- const moving=(index===39||index===40)&&((time% .85)<.75);
+ const moving=index===39||index===40;
+ if(wooshLoop&&moving)wooshLoop.volume=.30*(1-.18*T.MathUtils.smoothstep(time%.78,.73,.75)*(1-T.MathUtils.smoothstep(time%.78,.75,.78)));
  if(!moving){stopWoosh();return;}
  if(!wooshLoop){wooshLoop=new Audio(new URL('./sounds/07_Slasher Woosh.ogg',document.baseURI).href);wooshLoop.loop=true;wooshLoop.volume=.30;}
  if(wooshLoop.paused)void wooshLoop.play().catch(()=>{});
