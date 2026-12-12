@@ -34,7 +34,9 @@ export function makeSnowman(parent:T.Group){
  part(hat,new T.CylinderGeometry(.255,.245,.045,8),green,0,.76,0);
  part(actor,new T.TorusGeometry(.285,.075,6,12),scarf,0,.77,0).rotation.x=Math.PI/2;
  // Separate UV scale for the hanging fabric keeps stripes diagonal in world space.
- const tailTexture=texture.clone();tailTexture.repeat.set(.26,1);tailTexture.wrapS=T.RepeatWrapping;tailTexture.wrapT=T.RepeatWrapping;
+ const tailCanvas=document.createElement('canvas');tailCanvas.width=256;tailCanvas.height=256;
+ const tailCtx=tailCanvas.getContext('2d')!;
+ const tailTexture=new T.CanvasTexture(tailCanvas);tailTexture.colorSpace=T.SRGBColorSpace;tailTexture.repeat.set(.26,1);tailTexture.wrapS=T.RepeatWrapping;tailTexture.wrapT=T.RepeatWrapping;
  const tailMat=scarf.clone();tailMat.map=tailTexture;
  const tailGroup=new T.Group();actor.add(tailGroup);tailGroup.position.set(-.15,.49,.35);tailGroup.rotation.z=-.12;
  part(tailGroup,new T.BoxGeometry(.14,.52,.035),tailMat,0,0,0);
@@ -64,6 +66,7 @@ export function makeSnowman(parent:T.Group){
    ctx.fillStyle='#'+green.color.getHexString();ctx.fillRect(0,0,256,256);
    ctx.fillStyle='#'+red.color.getHexString();
    for(let x=-256;x<512;x+=64){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+25,0);ctx.lineTo(x+281,256);ctx.lineTo(x+256,256);ctx.closePath();ctx.fill();}
+   tailCtx.clearRect(0,0,256,256);tailCtx.drawImage(canvas,0,0);
    texture.needsUpdate=true;tailTexture.needsUpdate=true;
   }
   const t=((time%2.8)+2.8)%2.8;
