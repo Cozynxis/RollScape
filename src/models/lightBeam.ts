@@ -38,8 +38,8 @@ export function makeLightBeam(parent:T.Group){
    void main(){
     float facing=abs(dot(normalize(viewNormal),normalize(viewDirection)));
     float fade=1.0-smoothstep(1.55,2.1,localPosition.y);
-    vec3 color=mix(tint,vec3(1.0),smoothstep(0.0,1.0,facing)*0.82);
-    float alpha=mix(0.18,0.68,smoothstep(0.0,0.85,facing))*fade;
+    vec3 color=mix(tint,vec3(1.0),smoothstep(0.0,1.0,facing)*0.32);
+    float alpha=mix(0.24,0.80,smoothstep(0.0,0.85,facing))*fade;
     gl_FragColor=vec4(color,alpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
