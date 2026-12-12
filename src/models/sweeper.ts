@@ -37,12 +37,11 @@ export function makeSweeper(parent:T.Group) {
   }
   function animate(time:number){
     const theme=themes[activeTheme];
-    const classic=activeTheme===3;
-    gold.color.setHex(classic?0xd4aa39:theme.base);
-    housing.color.setHex(classic?0x777773:theme.housing);
-    edge.color.setHex(classic?0x92928a:theme.top);
-    dark.color.setHex(classic?0x50504d:theme.housing).multiplyScalar(.7);
-    accent.color.setHex(classic?0x39c5ce:theme.accent);
+    gold.color.setHex(theme.base);
+    housing.color.setHex(theme.housing);
+    edge.color.setHex(theme.top);
+    dark.color.setHex(theme.housing).multiplyScalar(.7);
+    accent.color.setHex(theme.accent);
     accent.emissive.copy(accent.color);
     // Constant-speed half turns with a short mechanical stop at each end.
     const swing=.75, pause=.1, half=swing+pause;

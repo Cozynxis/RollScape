@@ -49,7 +49,7 @@ export function makeGingerbreadMan(parent:T.Group){
  part(hat,new T.SphereGeometry(.075,10,6),icing,-.15,.29,0);
  const animate=(time:number)=>{
   const t=((time%4)+4)%4,theme=themes[activeTheme],gray=activeTheme===11;
-  const christmas=activeTheme===12||activeTheme===13||activeTheme===3;
+  const christmas=activeTheme===12||activeTheme===13;
   cookie.color.setHex(christmas?0xc98635:gray?0x888888:theme.body);
   icing.color.setHex(christmas?0xfff3d9:gray?0xffffff:theme.top);
   red.color.setHex(christmas?0xe9432c:gray?0x555555:theme.accent);

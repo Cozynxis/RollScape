@@ -22,7 +22,7 @@ export function makeMiniCommunicationTower(parent:T.Group){
   const animate=(time:number)=>{
     const t=((time%3.2)+3.2)%3.2,theme=themes[activeTheme],space=(activeTheme>=8&&activeTheme<=9);
     body.color.setHex(space?0x173b4c:theme.housing);
-    frame.color.setHex(space?0x597781:0xf4f4f4);
+    frame.color.setHex(space?0x597781:activeTheme===3?theme.top:0xf4f4f4);
     orbMat.color.setHex(theme.accent);orbMat.emissive.setHex(theme.accent);
     body.metalness=space?.48:0;frame.metalness=space?.55:0;frame.roughness=space?.24:.38;body.roughness=space?.32:.48;
     const p=T.MathUtils.clamp((t-.65)/1.15,0,1);

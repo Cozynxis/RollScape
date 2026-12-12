@@ -55,7 +55,7 @@ export function makeChristmasBellArchway(parent:T.Group){
  let lastTheme=-1;
  function animate(time:number){
   if(lastTheme!==activeTheme){
-   lastTheme=activeTheme;const theme=themes[activeTheme],christmas=activeTheme===3||activeTheme===12||activeTheme===13;
+   lastTheme=activeTheme;const theme=themes[activeTheme],christmas=activeTheme===12||activeTheme===13;
    green.color.setHex(christmas?(activeTheme===12?0x43a52e:0x27851c):theme.green);trim.color.setHex(christmas?(activeTheme===12?0x76ce45:0x58b32c):theme.top);ribbon.color.setHex(christmas?(activeTheme===12?0x328c39:0x196c28):theme.green).multiplyScalar(christmas?1:.75);
    red.color.setHex(christmas?0xd94430:theme.accent);gold.color.setHex(christmas?(activeTheme===12?0xf3bd43:0xe1b45a):theme.base);
    ctx.fillStyle=christmas?'#fff5df':'#'+new T.Color(theme.top).getHexString();ctx.fillRect(0,0,2048,128);
