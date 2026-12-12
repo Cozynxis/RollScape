@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {part,beveledBlock,themes,activeTheme} from '../main';
 
-export function makeCrusher(parent:T.Group){
+export function makeCrusher(parent:T.Group,mode:'rise'|'drop'='rise'){
  const root=new T.Group();parent.add(root);
  const mat=()=>new T.MeshStandardMaterial({roughness:.65,flatShading:true});
  const base=mat(),housing=mat(),top=mat();
@@ -25,12 +25,13 @@ export function makeCrusher(parent:T.Group){
   base.color.setHex(theme.base);housing.color.setHex(theme.housing);top.color.setHex(theme.top);
   accent.color.setHex(theme.accent);accent.emissive.setHex(theme.accent);warning.color.setHex(theme.accent);
   const t=((time%2.8)+2.8)%2.8;
-  const lift=smooth((t-.35)/.32)*(1-smooth((t-.88)/.14));
+  const drop=mode==='drop';
+  const lift=drop?1-Math.pow(T.MathUtils.clamp((t-.48)/.16,0,1),2)*(1-smooth((t-1.25)/.65)):smooth((t-.35)/.32)*(1-smooth((t-.88)/.14));
   piston.position.y=.155+.30*lift;
   mark.position.y=.82+.30*lift+.025*Math.sin(t*7);
   warning.opacity=.35+.35*(.5+.5*Math.sin(t*12));
-  mark.visible=t<.88||t>1.45;
-  accent.emissiveIntensity=.45+.65*smooth((t-.65)/.23)*(1-smooth((t-1.02)/.25));
+  mark.visible=drop?t<.48||t>1.9:t<.88||t>1.45;
+  accent.emissiveIntensity=drop?.45+.65*smooth((t-.20)/.28)*(1-smooth((t-.64)/.25)):.45+.65*smooth((t-.65)/.23)*(1-smooth((t-1.02)/.25));
  }
  animate(0);return {root,animate};
 }
