@@ -44,7 +44,7 @@ export function makeSlasher(parent:T.Group) {
   part(festiveRotor,new T.CylinderGeometry(.235,.20,.09,8),festiveTrim,0,.65,0);
   part(festiveRotor,new T.CylinderGeometry(.13,.15,.06,8),festiveRed,0,.725,0);
   // A continuous tube with diagonal candy stripes following the curved hook.
-  const points=[new T.Vector3(-.25,.57,0),new T.Vector3(1.76,.57,0)];
+  const points=[new T.Vector3(0,.57,0),new T.Vector3(1.76,.57,0)];
   for(let i=1;i<=16;i++){const angle=Math.PI*i/16;points.push(new T.Vector3(1.76+.22*Math.sin(angle),.57,.22*(1-Math.cos(angle))));}
   const path=new T.CurvePath<T.Vector3>();
   for(let i=1;i<points.length;i++)path.add(new T.LineCurve3(points[i-1],points[i]));
