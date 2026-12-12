@@ -22,7 +22,7 @@ export function makeChristmasPopupSanta(parent:T.Group){
   box(g,green,x,y,z,w,h,.05);
   box(g,light,x,y+h*.39,z,w+.04,h*.22,.075);
   box(g,red,x,y,z,w*.17,h,.09);
-  for(const side of [-1,1])cut(g,red,[[0,0],[side*w*.32,.085],[side*w*.32,.14],[0,.06]],x,y+h*.5,z,.04);
+  for(const side of [-1,1])cut(g,red,[[0,.015],[side*w*.32,.015],[side*w*.32,.105],[side*w*.09,.105],[side*w*.09,.06],[0,.06]],x,y+h*.5,z,.092);
  }
  for(const side of [-1,1]){
   const g=side===1?page:root;
@@ -30,23 +30,25 @@ export function makeChristmasPopupSanta(parent:T.Group){
   for(let i=0;i<3;i++)box(g,paper,side*.80,.075+i*.018,0,1.54-i*.018,.018,1.05-i*.018);
  }
  const santa=new T.Group();page.add(santa);santa.position.set(0,.13,-.30);
- print(santa,red,oval(1.12,1.02),0,1.13,0);
- cut(santa,shade,oval(.91,.88),0,1.13,0,.055);
- cut(santa,red,oval(.78,.81),0,1.13,0,.065);
- print(santa,dark,[[-.70,0],[.70,0],[.70,.22],[-.70,.22]],0,.25,.005);
- print(santa,paper,[[-.48,.65],[.48,.65],[.43,-.65],[-.43,-.65]],0,.91,.015);
- print(santa,paper,oval(.65,.39),0,1.57,.025);
- cut(santa,skin,[[-.21,-.12],[.21,-.12],[.21,.17],[-.21,.17]],0,1.62,.04,.055);
+ // Each printed layer has its own depth, on both sides of the same cardboard.
+ cut(santa,paper,oval(1.19,1.09),0,1.13,0,.030);
+ cut(santa,red,oval(1.12,1.02),0,1.13,0,.042);
+ cut(santa,shade,oval(.91,.88),0,1.13,0,.054);
+ cut(santa,red,oval(.78,.81),0,1.13,0,.066);
+ cut(santa,dark,[[-.70,0],[.70,0],[.70,.22],[-.70,.22]],0,.25,0,.078);
+ cut(santa,paper,[[-.48,.65],[.48,.65],[.43,-.65],[-.43,-.65]],0,.91,0,.090);
+ cut(santa,paper,oval(.65,.39),0,1.57,0,.102);
+ cut(santa,skin,[[-.21,-.12],[.21,-.12],[.21,.17],[-.21,.17]],0,1.62,0,.114);
  for(const side of [-1,1]){
-  cut(santa,dark,oval(.035,.035,10),side*.13,1.68,.04,.07);
-  cut(santa,paper,oval(.36,.15),side*.30,1.43,.04,.075);
+  cut(santa,dark,oval(.035,.035,10),side*.13,1.68,0,.126);
+  cut(santa,paper,oval(.36,.15),side*.30,1.43,0,.138+side*.002);
   const ring=new T.Shape();for(let i=0;i<8;i++){const a=i*Math.PI/4;const x=.083*Math.cos(a),y=.083*Math.sin(a);i?ring.lineTo(x,y):ring.moveTo(x,y);}ring.closePath();
   const hole=new T.Path();for(let i=0;i<8;i++){const a=-i*Math.PI/4;const x=.060*Math.cos(a),y=.060*Math.sin(a);i?hole.lineTo(x,y):hole.moveTo(x,y);}hole.closePath();ring.holes.push(hole);
-  const geo=new T.ExtrudeGeometry(ring,{depth:.012,bevelEnabled:false});part(santa,geo,green,side*.13,1.56,.095);part(santa,geo,green,side*.13,1.56,-.107);
+  const geo=new T.ExtrudeGeometry(ring,{depth:.154,bevelEnabled:false});geo.translate(0,0,-.077);part(santa,geo,green,side*.13,1.56,0);
  }
- box(santa,skin,0,1.55,.04,.105,.18,.09);
- for(const side of [-1,1])print(santa,paper,[[-.13,-.23],[.13,-.23],[.13,.23],[-.13,.23]],side*.30,2.14,.02);
- gift(santa,0,2.16,.06,.48,.48);
+ box(santa,skin,0,1.55,0,.105,.18,.166);
+ for(const side of [-1,1])cut(santa,paper,[[-.13,-.23],[.13,-.23],[.13,.23],[-.13,.23]],side*.30,2.14,0,.178);
+ gift(santa,0,2.16,.11,.48,.48);
  const left=new T.Group();root.add(left);left.position.z=.30;
  const right=new T.Group();page.add(right);right.position.z=.30;
  gift(left,-1.03,.47,0,.76,.67);gift(left,-.48,.35,.04,.58,.48);
