@@ -299,7 +299,7 @@ function hammerSwing(time: number, phase = 0) {
 }
 
 function laserSwing(time: number, phase = 0) {
-  return Math.sin(time * 0.95 + phase) * T.MathUtils.degToRad(35);
+  return Math.sin(time * Math.PI * 2 / 2.4 + phase) * .58;
 }
 
 
