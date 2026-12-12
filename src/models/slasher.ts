@@ -72,7 +72,7 @@ export function makeSlasher(parent:T.Group) {
     accent.color.setHex(theme.accent);
     accent.emissive.copy(accent.color);
     // Constant-speed half turns with a short mechanical stop at each end.
-    const swing=.75, pause=.1, half=swing+pause;
+    const swing=.75, pause=.03, half=swing+pause;
     const phase=((time%(half*2))+half*2)%(half*2);
     const secondHalf=phase>=half;
     const progress=Math.min(1,(phase%half)/swing);
