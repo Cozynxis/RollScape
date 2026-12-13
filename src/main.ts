@@ -1028,7 +1028,29 @@ function updateDiamondPopups(dt:number){
  p.el.hidden=state==='paused';
  }
 }
+let sideDebug=false;
+const sideDebugLabel=document.createElement('div');
+sideDebugLabel.style.cssText='position:fixed;bottom:18px;left:18px;z-index:35;padding:8px 12px;background:#102536dd;color:white;font:700 12px system-ui;pointer-events:none';
+sideDebugLabel.textContent='F9 · SIDE VIEW / AUTO PILOT · DEBUG';sideDebugLabel.hidden=true;document.body.append(sideDebugLabel);
+function setSideDebug(enabled:boolean){sideDebug=enabled;sideDebugLabel.hidden=!enabled;keys.clear();drag=false;}
+function autoPilotTarget(){
+ const row=Math.round(distance);
+ let choice=Math.round(x),bestScore=-Infinity;
+ for(const lane of [-2,-1,0,1,2]){
+  let score=-Math.abs(lane-x)*2.5;
+  for(let n=0;n<=5;n++){
+   const r=row+n,weight=6-n;
+   const solid=tiles.has(lane+':'+r)||specialTiles.some(t=>t.lane===lane&&t.row===r&&t.age<0);
+   if(solid)score+=weight;else if(jumpStart===null)score-=weight*2;
+   if(obstacles.some(o=>Math.abs(o.row-r)<.7&&Math.abs(o.mesh.position.x-lane)<.75)||hammers.some(h=>h.row===r&&Math.abs(h.lane-lane)<1)||lasers.some(l=>l.row===r&&l.lane===lane))score-=weight*4;
+   if(jumpPads.some(p=>Math.abs(p.root.position.z+r)<.5&&Math.abs(p.root.position.x-lane)<.5))score+=weight*5;
+  }
+  if(score>bestScore){bestScore=score;choice=lane;}
+ }
+ return choice;
+}
 function start() {
+  setSideDebug(false);
   document.querySelector('#game-over-screen')?.remove();
   document.querySelector('#complete-screen')?.remove();
   const pauseOverlay=document.querySelector<HTMLElement>('#pause-screen');if(pauseOverlay)pauseOverlay.hidden=true;
@@ -1069,6 +1091,8 @@ function start() {
   for (const laser of lasers) laser.beam.rotation.z = laserSwing(0, laser.row);
 }
 function end(win:boolean) {
+  if(!win&&sideDebug&&state==='playing')return;
+  if(win)setSideDebug(false);
   forestMusic.pause();
   if(win&&state==='playing'){state='celebrating';finishTime=0;distance=length;deathCamera=distance;burst(new T.Vector3(x,y,-distance),96,true);return;}
   if(!win && state==='playing') {
@@ -1130,7 +1154,7 @@ pauseScreen.querySelector<HTMLButtonElement>('[data-resume]')!.onclick=()=>pause
 pauseScreen.querySelector<HTMLButtonElement>('[data-restart]')!.onclick=()=>{pauseScreen.hidden=true;start();};
 pauseScreen.querySelector<HTMLButtonElement>('[data-exit]')!.onclick=()=>{
  pauseScreen.hidden=true;forestMusic.pause();forestMusic.currentTime=0;keys.clear();drag=false;clearDiamondPopups();clearEffects();
- state='menu';ready.hidden=true;document.body.classList.remove('playing','ready');menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');
+ setSideDebug(false);state='menu';ready.hidden=true;document.body.classList.remove('playing','ready');menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');
 };
 function pause() {
   if(transitioning||debugPromptOpen||document.querySelector('#game-over-screen'))return;
@@ -1159,6 +1183,15 @@ play.onclick=()=> {
 document.querySelector<HTMLButtonElement>('#pause')!.onclick=pause;
 addEventListener('keydown',e=> {
   if(debugPromptOpen||transitioning)return;
+  if(e.code==='F9'){
+    e.preventDefault();if(e.repeat)return;
+    if(sideDebug){setSideDebug(false);target=x;if(state==='playing')pause();return;}
+    if(state==='playing'||state==='ready'||state==='paused'){
+      debugRun=true;setSideDebug(true);
+      if(state==='ready')beginRun();else if(state==='paused')pause();
+    }
+    return;
+  }
   if(e.key==='Escape'){
     e.preventDefault();if(e.repeat)return;
     if(state==='ended'){document.querySelector<HTMLButtonElement>('#game-over-screen [data-exit], #complete-screen [data-menu]')?.click();return;}
@@ -1181,7 +1214,7 @@ canvas.onpointerdown=e=> {
   canvas.setPointerCapture(e.pointerId);
 };
 canvas.onpointermove=e=> {
-  if (state === 'playing' && (e.pointerType === 'mouse' || drag)) {
+  if (!sideDebug && state === 'playing' && (e.pointerType === 'mouse' || drag)) {
     const movement = e.pointerType === 'mouse' ? e.movementX : e.clientX - px;
     target = T.MathUtils.clamp(target + movement * sensitivity * 5 / Math.min(innerWidth, 600), -2.15, 2.15);
     px=e.clientX;
@@ -1215,7 +1248,7 @@ function frame(now:number) {
   }else{frameSamples=0;frameTotal=0;slowWindows=0;fastWindows=0;}
   if(state==='playing') {
     const dx=(Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')))*7.5*dt;
-    target=T.MathUtils.clamp(target+dx,-2.15,2.15);
+    target=sideDebug?autoPilotTarget():T.MathUtils.clamp(target+dx,-2.15,2.15);
     const oldX=x;
     x=T.MathUtils.lerp(x,target,1-Math.exp(-65*dt));
     if(Math.abs(x-target)<.001)x=target;
@@ -1321,7 +1354,7 @@ function frame(now:number) {
       gem.rotation.y = distance / levels[selected].speed * 3.5;
       gem.rotation.z = Math.sin(distance * 0.9 + gem.position.z) * 0.18;
       gem.position.y = 0.55 + Math.sin(distance * 1.4 + gem.position.z) * 0.12;
-      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;try{const key='rollscape-diamonds-'+selected;localStorage.setItem(key,String(Math.max(Number(localStorage.getItem(key))||0,gems.filter(g=>!g.visible).length)));}catch{}showDiamondPickup(gem.position,gems.filter(g=>!g.visible).length);playSound('pickup');burst(gem.position,16);}
+      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;try{if(!debugRun){const key='rollscape-diamonds-'+selected;localStorage.setItem(key,String(Math.max(Number(localStorage.getItem(key))||0,gems.filter(g=>!g.visible).length)));}}catch{}showDiamondPickup(gem.position,gems.filter(g=>!g.visible).length);playSound('pickup');burst(gem.position,16);}
     }
     for (const laser of lasers) {
       if (laser.row < distance - 14 || laser.row > distance + (selected===0?32:100)) continue;
@@ -1382,6 +1415,7 @@ function frame(now:number) {
         break;
       }
     }
+    if(sideDebug&&y<BALL_RADIUS-.12){y=BALL_RADIUS;vy=0;jumpStart=null;}
     if(state==='playing') {
       if(y< BALL_RADIUS-.22)end(false);
       else if(distance>=length)end(true);
@@ -1492,6 +1526,7 @@ function frame(now:number) {
   const finishZoom=state==='celebrating'||(state==='ended'&&finishTime>=2.1)?T.MathUtils.smoothstep(finishTime,0,1.4)*.85:0;
   camera.position.set(sx,4.25+sy-finishZoom*.45,-cameraTrack+4.65-finishZoom);
   camera.lookAt(0,.15,-cameraTrack-5.2+finishZoom);
+  if(sideDebug){camera.position.set(17,8,-distance+2);camera.lookAt(0,0,-distance-2);}
   sun.position.set(-8,14,-distance+6);
   sun.target.position.set(0,0,-distance-5);
   if (!menu.hidden && (currentPage === 'models'||currentPage==='effects')) { if(viewerOpen)renderPreview(now); }
