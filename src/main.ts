@@ -1,4 +1,4 @@
-import {mountSuggestions,mountWeeklyRating,verifyAdmin,mountRankings,recordPerfectRun,perfectCount} from './suggestions';
+import {mountSuggestions,mountWeeklyRating,verifyAdmin,mountRankings,recordPerfectRun,perfectCount,openChangelog} from './suggestions';
 import {makeFirework,FIREWORK_DURATION} from './effects/firework';
 import { makeCrusher } from './models/crusher';
 import { makeLightBeam } from './models/lightBeam';
@@ -2187,8 +2187,9 @@ previewCanvas.addEventListener('wheel',e=>{e.preventDefault();const unit=e.delta
 document.querySelector<HTMLButtonElement>('#reset-view')!.onclick=()=>{targetOrbit=.65;targetElevation=.35;targetZoom=1;targetPan.set(0,0,0);};
 switchPage('home');
 menu.hidden=false;
+const changelogButton=document.createElement('button');changelogButton.textContent='Open Changelog';changelogButton.onclick=()=>void openChangelog().catch(console.warn);settingsPage.append(changelogButton);
 const splash=document.querySelector<HTMLElement>('#startup-splash');
-if(splash){const delay=Math.max(0,2720-performance.now());window.setTimeout(()=>{splash.classList.add('startup-done');window.setTimeout(()=>splash.remove(),280);},delay);}
+if(splash){const delay=Math.max(0,2720-performance.now());window.setTimeout(()=>{splash.classList.add('startup-done');window.setTimeout(()=>{splash.remove();void openChangelog(true).catch(console.warn);},280);},delay);}
 const requestedTool=new URLSearchParams(location.search).get('adminTool');
 if(requestedTool==='models'||requestedTool==='effects')void verifyAdmin().then(ok=>{if(!ok){location.replace(new URL('admin/',document.baseURI).href);return;}adminToolsAllowed=true;const nav=menu.querySelector('.menu-nav');if(modelsTab)nav?.append(modelsTab);if(effectsTab)nav?.append(effectsTab);const back=document.createElement('button');back.textContent='Admin';back.onclick=()=>location.assign(new URL('admin/',document.baseURI).href);nav?.append(back);if(modelsTab)modelsTab.onclick=()=>switchPage('models');if(effectsTab)effectsTab.onclick=()=>switchPage('effects');switchPage(requestedTool);});
 
