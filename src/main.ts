@@ -1526,7 +1526,7 @@ function frame(now:number) {
   const finishZoom=state==='celebrating'||(state==='ended'&&finishTime>=2.1)?T.MathUtils.smoothstep(finishTime,0,1.4)*.85:0;
   camera.position.set(sx,4.25+sy-finishZoom*.45,-cameraTrack+4.65-finishZoom);
   camera.lookAt(0,.15,-cameraTrack-5.2+finishZoom);
-  if(sideDebug){camera.position.set(17,8,-distance+2);camera.lookAt(0,0,-distance-2);}
+  if(sideDebug){const aspect=Math.max(.5,camera.aspect);const offset=Math.max(32,38/aspect);camera.position.set(offset,12,-distance+15);camera.lookAt(0,0,-distance+15);}
   sun.position.set(-8,14,-distance+6);
   sun.target.position.set(0,0,-distance-5);
   if (!menu.hidden && (currentPage === 'models'||currentPage==='effects')) { if(viewerOpen)renderPreview(now); }
