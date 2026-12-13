@@ -5,6 +5,8 @@ type Session={access_token:string;refresh_token:string;user:User};
 type Suggestion={id:string;author:string;title:string;description:string;status:string;created_at:string};
 type Comment={id:string;author:string;body:string;created_at:string};
 let session:Session|null=null;
+let profile={name:'Player',avatar:''};try{profile=JSON.parse(localStorage.getItem('rollscape-profile')||'null')||profile;}catch{}
+async function anonymous(){if(!session)save(await request('/auth/v1/signup','POST',{data:{}},false));}
 try{session=JSON.parse(localStorage.getItem('rollscape-community-session')||'null');}catch{}
 function save(s:Session|null){session=s;try{localStorage.setItem('rollscape-community-session',JSON.stringify(s));}catch{}}
 async function request(path:string,method='GET',body?:unknown,auth=true):Promise<any>{
@@ -19,6 +21,7 @@ export function mountSuggestions(page:HTMLElement){
  const el=(tag:string,value='',cls='')=>{const e=document.createElement(tag);e.textContent=value;e.className=cls;return e;};
  const button=(label:string,action:()=>void|Promise<void>)=>{const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{b.disabled=true;try{await action();}catch(e){notice.textContent=String(e instanceof Error?e.message:e);}finally{b.disabled=false;}};return b;};
  const notice=el('p','','community-notice');
+ const profilePopup=()=>{const d=document.createElement('dialog');d.className='community-dialog';const name=document.createElement('input');name.value=profile.name;name.maxLength=32;name.placeholder='Username';const file=document.createElement('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';const preview=document.createElement('img');preview.style.cssText='width:72px;height:72px;border-radius:50%;object-fit:cover';if(profile.avatar)preview.src=profile.avatar;else preview.hidden=true;let avatar=profile.avatar;file.onchange=()=>{const f=file.files?.[0];if(!f)return;if(f.size>2000000){notice.textContent='Choose an image under 2 MB';return;}const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d')!;const size=Math.min(img.width,img.height);ctx.drawImage(img,(img.width-size)/2,(img.height-size)/2,size,size,0,0,128,128);avatar=c.toDataURL('image/webp',.8);preview.src=avatar;preview.hidden=false;};img.src=String(reader.result);};reader.readAsDataURL(f);};d.append(el('h2','Edit profile'),preview,el('label','Username'),name,el('label','Profile picture'),file,button('Save',async()=>{profile={name:name.value.trim()||'Player',avatar};localStorage.setItem('rollscape-profile',JSON.stringify(profile));if(session)await request('/auth/v1/user','PUT',{data:{display_name:profile.name,avatar:profile.avatar}});d.close();await render();}),button('Cancel',()=>d.close()));d.onclose=()=>d.remove();page.append(d);d.showModal();};
  const admin=()=>session?.user.app_metadata?.rollscape_admin===true;
  const form=(fields:{label:string;value?:string;max:number;multiline?:boolean;type?:string}[],submit:string,action:(values:string[])=>Promise<void>)=>{
   const f=document.createElement('form');const inputs=fields.map(field=>{const l=el('label',field.label);const input=field.multiline?document.createElement('textarea'):document.createElement('input');if(input instanceof HTMLInputElement)input.type=field.type||'text';input.required=true;input.maxLength=field.max;input.value=field.value||'';l.append(input);f.append(l);return input;});
@@ -26,10 +29,10 @@ export function mountSuggestions(page:HTMLElement){
  };
  const edit=(s?:Suggestion)=>{const modal=document.createElement('dialog');modal.className='community-dialog';modal.append(el('h2',s?'Edit suggestion':'New suggestion'),form([{label:'Title',value:s?.title,max:100},{label:'Description',value:s?.description,max:3000,multiline:true}],s?'Save changes':'Post suggestion',async ([title,description])=>{await request('/rest/v1/suggestions'+(s?'?id=eq.'+s.id:''),s?'PATCH':'POST',{title,description});modal.close();await render();}),button('Cancel',()=>modal.close()));modal.addEventListener('close',()=>modal.remove());page.append(modal);modal.showModal();};
  async function render(){
-  const g=++generation;page.replaceChildren();notice.textContent='';page.append(el('h2',adminMode?'Suggestions · Admin':'Suggestions'),notice);
+  const g=++generation;page.replaceChildren();notice.textContent='';const heading=el('div','','community-bar');const title=el('h2',adminMode?'Suggestions · Admin':'Suggestions');title.style.flex='1';const pencil=button('✎',profilePopup);pencil.title='Edit profile';pencil.setAttribute('aria-label','Edit profile');heading.append(title,pencil);page.append(heading,notice);
   const bar=el('div','','community-bar');page.append(bar);
-  if(session){bar.append(button('New suggestion',()=>edit()),button(mine?'All suggestions':'My suggestions',async()=>{mine=!mine;selected=null;await render();}),button('Sign out',async()=>{try{await request('/auth/v1/logout','POST');}finally{save(null);adminMode=false;mine=false;await render();}}));if(admin())bar.append(button(adminMode?'Community':'Admin panel',async()=>{adminMode=!adminMode;mine=false;selected=null;await render();}));}
-  else {const authBox=el('div','','community-card');authBox.append(el('p','Sign in to post and reply. Use a nickname in your posts, not personal information.'));for(const signup of [false,true])authBox.append(form([{label:'Email',max:254,type:'email'},{label:'Password',max:128,type:'password'}],signup?'Create account':'Sign in',async([email,password])=>{const result=await request(signup?'/auth/v1/signup':'/auth/v1/token?grant_type=password','POST',{email,password},false);if(result.access_token){save(result);await render();}else notice.textContent='Check your email to confirm your account.';}));page.append(authBox);}
+  if(session){bar.append(button('New suggestion',()=>edit()),button(mine?'All suggestions':'My suggestions',async()=>{mine=!mine;selected=null;await render();}),button('Refresh',render));if(admin())bar.append(button(adminMode?'Community':'Admin panel',async()=>{adminMode=!adminMode;mine=false;selected=null;await render();}));}
+  else bar.append(button('New suggestion',async()=>{await anonymous();edit();}));
   const filters=el('div','','community-bar');for(const status of ['all','open','accepted','in development']){const b=button(status,async()=>{filter=status;selected=null;await render();});b.classList.toggle('active',status===filter);filters.append(b);}page.append(filters);
   const list=el('div','','community-list');page.append(list);list.textContent='Loading…';
   try{
@@ -45,5 +48,5 @@ export function mountSuggestions(page:HTMLElement){
    }
   }catch(e){if(g===generation)list.textContent=String(e instanceof Error?e.message:e);}
  }
- return async()=>{await refresh();await render();};
+ return async()=>{await refresh();try{await anonymous();}catch{}await render();};
 }
