@@ -152,8 +152,9 @@ const heardCubes=new Set<T.Object3D>();
 function activateTile(tile: SpecialTile) {
   if (tile.age >= 0) return;
   tile.age = 0;
+  tile.root.userData.activationDistance=distance;
   if(tile.kind==='instant')playSound('fragile');
-  if(tile.kind==='move')playSound('movement2');
+  if(tile.kind==='move'&&!tile.root.userData.passiveMover)playSound('movement2');
   tiles.delete(tile.lane+':'+tile.row);
   if(tile.kind==='instant') {
     for(const neighbor of specialTiles) {
@@ -932,6 +933,10 @@ document.addEventListener('keydown',e=>{
     lastForestPhrase=Math.floor(distance/levels[0].speed/forestBeatSeconds/8);
   }
   for(const cannon of themeCannons)cannon.fired=cannon.row<distance;
+  for(const hammer of hammers)hammer.pivot.rotation.z=hammerSwing(distance/levels[selected].speed*modelSpeed(4),hammer.row);
+  for(const laser of lasers)laser.beam.rotation.z=laserSwing(distance/levels[selected].speed*modelSpeed(5),laser.row);
+  for(const o of obstacles){if(o.mesh.userData.roller)o.mesh.userData.roller(Math.max(0,(distance-o.row+4)/levels[selected].speed));if(o.moving){o.mesh.position.x=o.lane+Math.sin(distance*.7+o.row)*.65;o.mesh.rotation.y=Math.sin(distance*.7+o.row)*.12;}}
+
   progress.textContent=Math.floor(distance/length*100)+'%';
   document.querySelector<HTMLElement>('#hud')!.style.setProperty('--progress',progress.textContent);
   beginRun();
@@ -1149,7 +1154,7 @@ function frame(now:number) {
         }
       }
       if(tile.age>=0) {
-        tile.age+=simDt;
+        tile.age=Math.max(0,(distance-(tile.root.userData.activationDistance??distance))/levels[selected].speed);
         const p=T.MathUtils.smoothstep(tile.age,0,.13);
         if(tile.kind==='move'||tile.kind==='auto') {
           const oldTileX=tile.root.position.x;
@@ -1192,7 +1197,7 @@ function frame(now:number) {
     ball.rotation.z -= (x - oldX) / BALL_RADIUS;
     for (const gem of gems) {
       if (Math.abs(gem.position.z + distance) > 100 || gem.position.z + distance > 14) continue;
-      gem.rotation.y += dt * 3.5;
+      gem.rotation.y = distance / levels[selected].speed * 3.5;
       gem.rotation.z = Math.sin(distance * 0.9 + gem.position.z) * 0.18;
       gem.position.y = 0.55 + Math.sin(distance * 1.4 + gem.position.z) * 0.12;
       if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;try{const key='rollscape-diamonds-'+selected;localStorage.setItem(key,String(Math.max(Number(localStorage.getItem(key))||0,gems.filter(g=>!g.visible).length)));}catch{}document.querySelector('#diamond-count')!.textContent='◆ '+gems.filter(g=>!g.visible).length+' / 20';playSound('pickup');burst(gem.position,16);}
@@ -1214,7 +1219,7 @@ function frame(now:number) {
       if (state !== 'playing') break;
       if (hammer.row < distance - 14 || hammer.row > distance + 100) continue;
       const angle = hammerSwing(distance / levels[selected].speed*modelSpeed(4), hammer.row);
-      const previousAngle=hammer.pivot.rotation.z;
+      const previousAngle=hammerSwing(previousDistance / levels[selected].speed*modelSpeed(4), hammer.row);
       hammer.pivot.rotation.z = angle;
       if(Math.abs(hammer.row-distance)<12&&((previousAngle>.18&&angle<=.18)||(previousAngle<Math.PI-.18&&angle>=Math.PI-.18))){atModelSpeed(4,()=>playSound('boom'));shake=Math.max(shake,.23);}
       const headX = hammer.lane + Math.cos(angle) * 1.18;
@@ -1279,7 +1284,7 @@ function frame(now:number) {
     if (pad.root.position.z + distance > 14 || pad.root.position.z + distance < -100) continue;
     atModelSpeed(7,()=>pad.animate((animationTime-pad.hit)*modelSpeed(7)));
   }
-  forestAccent*=Math.exp(-dt*7);
+  if(state!=='paused')forestAccent*=Math.exp(-dt*7);
   pulseMaterial.emissiveIntensity = 0.35 + Math.sin(animationTime * 5) * 0.2 + (selected===0?forestAccent*.16:0);
   pink.emissiveIntensity = activeTheme === 2 ? 0.65 : 0.12;
   trim.emissiveIntensity = (activeTheme === 2 ? 0.85 + Math.sin(animationTime * 3) * 0.15 : 0) + (selected===0?forestAccent*.14:0);
@@ -1301,7 +1306,7 @@ function frame(now:number) {
       }
     }
     for(const child of chunk.children)if(child.userData.finishPortal)for(const ring of child.children)if(ring.userData.finishRing!==undefined){
-      const p=(now*.0015+ring.userData.finishRing*.25)%1;
+      const p=(animationTime*1.5+ring.userData.finishRing*.25)%1;
       ring.scale.setScalar(.7+p*.3);
     }
     chunk.visible = (index + 1) * 8 >= distance - 14 && index * 8 <= distance + 100;
