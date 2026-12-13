@@ -1173,6 +1173,10 @@ function renderLevels() {
     const sky = '#' + level.sky.toString(16).padStart(6,'0');
     let diamonds=0;try{diamonds=Number(localStorage.getItem('rollscape-diamonds-'+index))||0;}catch{}
     card.innerHTML = '<strong class="weekly-name">'+level.name+'</strong><div class="level-art forest-art" style="--sky:'+sky+';--tile:'+color+'"><i></i><b></b></div><div class="weekly-score">'+saved+'%</div><div class="weekly-diamonds"><svg viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M7 1h18l7 9-16 18L0 10z"/><path fill="none" stroke="#17465e" stroke-width="1.5" d="M0 10h32M7 1l4 9 5 18 5-18 4-9M11 10l5-9 5 9"/></svg><span>'+diamonds+'<small>/20</small></span></div>';
+    const cover=card.querySelector<HTMLElement>('.level-art')!;
+    const image=new Image();image.alt=level.name+' level cover';
+    image.onload=()=>{cover.replaceChildren(image);cover.classList.add('has-cover');};
+    image.src=new URL('Levelcovers/'+level.name+'.png',document.baseURI).href;
     card.onclick = () => { void enterLevel(index); };
     list.append(card);
   });
