@@ -1368,7 +1368,7 @@ canvas.onpointermove=e=> {
   if(sideDebug){if(sideDrag){sideYaw-=e.movementX*.006;sidePitch=T.MathUtils.clamp(sidePitch+e.movementY*.006,-1.35,1.35);}return;}
   if (!sideDebug && state === 'playing' && (e.pointerType === 'mouse' || drag)) {
     const movement = e.pointerType === 'mouse' ? e.movementX : e.clientX - px;
-    target = T.MathUtils.clamp(target + movement * sensitivity * 5 / Math.min(innerWidth, 600), -2.15, 2.15);
+    target = T.MathUtils.clamp(target + movement * sensitivity * 5 / Math.min(innerWidth, 600), -4, 4);
     px=e.clientX;
   }
 };
@@ -1404,7 +1404,7 @@ function frame(now:number) {
     const waitingForMusic=selected===0&&!forestAudioFailed&&!forestMusic.ended&&distance===0&&forestMusic.currentTime<.015;
     if(waitingForMusic){target=x=0;keys.clear();drag=false;}
     const dx=(Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')))*7.5*dt;
-    target=waitingForMusic?0:sideDebug?autoPilotTarget():T.MathUtils.clamp(target+dx,-2.15,2.15);
+    target=waitingForMusic?0:sideDebug?autoPilotTarget():T.MathUtils.clamp(target+dx,-4,4);
     const oldX=x;
     x=T.MathUtils.lerp(x,target,1-Math.exp(-65*dt));
     if(Math.abs(x-target)<.001)x=target;
