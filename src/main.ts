@@ -936,6 +936,7 @@ const ready = document.querySelector<HTMLElement>('#ready-overlay')!;
 async function enterLevel(index: number) {
   if(transitioning)return;
   transitioning=true;
+  syncMenuAudio();
   stopLevelMusicPreview();
   fade.style.pointerEvents='auto';
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -955,6 +956,7 @@ async function enterLevel(index: number) {
     fade.getAnimations().forEach(animation=>animation.cancel());
     fade.style.pointerEvents='none';
     transitioning=false;
+    syncMenuAudio();
   }
 }
 function beginRun() {
@@ -1916,9 +1918,40 @@ function switchPage(page: MenuPage) {
 }
 let levelMusicPreview:HTMLAudioElement|null=null;
 let levelMusicButton:HTMLButtonElement|null=null;
+const menuMusic=new Audio(new URL('sounds/MusicLoop.mp3',document.baseURI).href);
+menuMusic.loop=true;menuMusic.preload='auto';
+const uiClick=new Audio(new URL('sounds/ClickSound.mp3',document.baseURI).href);
+const uiHover=new Audio(new URL('sounds/HoverSound.mp3',document.baseURI).href);
+uiClick.volume=.35;uiHover.volume=.18;uiClick.preload=uiHover.preload='auto';
+let menuAudioUnlocked=false;
+let menuAudioWanted=false;
+function syncMenuAudio(){
+ const wanted=menuAudioUnlocked&&state==='menu'&&!menu.hidden&&!levelMusicPreview&&!transitioning;
+ menuMusic.volume=forestMusic.volume*.45;
+ if(wanted===menuAudioWanted)return;
+ menuAudioWanted=wanted;
+ if(wanted)void menuMusic.play().catch(()=>{menuAudioWanted=false;menuAudioUnlocked=false;});
+ else menuMusic.pause();
+}
+function uiSound(audio:HTMLAudioElement){audio.currentTime=0;void audio.play().catch(()=>{});}
+const uiSelector='button:not(:disabled),a[href],select,input[type=checkbox],[role=button]';
+document.addEventListener('pointerover',e=>{
+ if(menu.hidden||state!=='menu'||!(e.target instanceof Element))return;
+ const control=e.target.closest(uiSelector);
+ if(control&&!(e.relatedTarget instanceof Node&&control.contains(e.relatedTarget))&&menuAudioUnlocked)uiSound(uiHover);
+});
+document.addEventListener('click',e=>{
+ menuAudioUnlocked=true;
+ if(e.target instanceof Element&&e.target.closest(uiSelector)&&!menu.hidden&&state==='menu')uiSound(uiClick);
+ syncMenuAudio();
+},true);
+document.addEventListener('keydown',()=>{menuAudioUnlocked=true;syncMenuAudio();});
+new MutationObserver(syncMenuAudio).observe(menu,{attributes:true,attributeFilter:['hidden']});
+
 function stopLevelMusicPreview(){
   if(levelMusicPreview){levelMusicPreview.pause();levelMusicPreview.currentTime=0;levelMusicPreview=null;}
   if(levelMusicButton){levelMusicButton.classList.remove('is-playing');levelMusicButton.setAttribute('aria-pressed','false');levelMusicButton.setAttribute('aria-label','Play level music');levelMusicButton=null;}
+  syncMenuAudio();
 }
 function renderLevels() {
   stopLevelMusicPreview();
@@ -1950,7 +1983,7 @@ function renderLevels() {
       if(levelMusicButton===cd){stopLevelMusicPreview();return;}
       stopLevelMusicPreview();
       const audio=new Audio(forestMusic.src);audio.volume=forestMusic.volume;
-      levelMusicPreview=audio;levelMusicButton=cd;cd.classList.add('is-playing');cd.setAttribute('aria-pressed','true');cd.setAttribute('aria-label','Stop level music');
+      levelMusicPreview=audio;syncMenuAudio();levelMusicButton=cd;cd.classList.add('is-playing');cd.setAttribute('aria-pressed','true');cd.setAttribute('aria-label','Stop level music');
       audio.onended=()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();};
       void audio.play().catch(()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();});
     };
@@ -2068,9 +2101,9 @@ const musicValue=settingsPage.querySelector<HTMLOutputElement>('#music-value')!;
 const qualityToggle=settingsPage.querySelector<HTMLInputElement>('#adaptive-quality')!;
 try{const saved=localStorage.getItem('rollscape-music');if(saved!==null)forestMusic.volume=T.MathUtils.clamp(Number(saved)||0,0,1);adaptiveQuality=localStorage.getItem('rollscape-adaptive')!=='false';}catch{}
 function syncOptions(){musicSlider.value=String(Math.round(forestMusic.volume*100));musicValue.textContent=musicSlider.value+'%';qualityToggle.checked=adaptiveQuality;try{localStorage.setItem('rollscape-music',String(forestMusic.volume));localStorage.setItem('rollscape-adaptive',String(adaptiveQuality));}catch{}}
-musicSlider.oninput=()=>{forestMusic.volume=Number(musicSlider.value)/100;syncOptions();};
+musicSlider.oninput=()=>{forestMusic.volume=Number(musicSlider.value)/100;syncMenuAudio();syncOptions();};
 qualityToggle.onchange=()=>{adaptiveQuality=qualityToggle.checked;if(!adaptiveQuality){renderScale=Math.min(devicePixelRatio,2);renderer.setPixelRatio(renderScale);}syncOptions();};
-settingsPage.querySelector<HTMLButtonElement>('#control-reset')!.onclick=()=>{sensitivity=1;forestMusic.volume=.65;adaptiveQuality=true;syncControl();syncOptions();};syncControl();syncOptions();
+settingsPage.querySelector<HTMLButtonElement>('#control-reset')!.onclick=()=>{sensitivity=1;forestMusic.volume=.65;syncMenuAudio();adaptiveQuality=true;syncControl();syncOptions();};syncControl();syncOptions();
 document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(button => button.onclick = () => {if(!transitioning&&state==='menu'&&currentPage!==button.dataset.tab)switchPage(button.dataset.tab as MenuPage);});
 let dragButton=-1;
 previewCanvas.oncontextmenu=e=>e.preventDefault();
