@@ -957,10 +957,13 @@ function beginRun() {
   document.body.classList.add('playing');
 }
 ready.onclick = beginRun;
+let debugPromptOpen=false;
 document.addEventListener('keydown',e=>{
   if(e.code!=='F8'||e.repeat||transitioning)return;
   e.preventDefault();
+  debugPromptOpen=true;
   const raw=prompt('Debug spawn: percentage (0–99)',String(Math.floor(distance/length*100)));
+  debugPromptOpen=false;
   if(raw===null||!raw.trim()||!Number.isFinite(Number(raw)))return;
   const pct=T.MathUtils.clamp(Number(raw),0,99);
   document.querySelector('#complete-screen')?.remove();
@@ -1028,6 +1031,12 @@ function updateDiamondPopups(dt:number){
  }
 }
 function start() {
+  document.querySelector('#game-over-screen')?.remove();
+  document.querySelector('#complete-screen')?.remove();
+  const pauseOverlay=document.querySelector<HTMLElement>('#pause-screen');if(pauseOverlay)pauseOverlay.hidden=true;
+  keys.clear();drag=false;deathAmbient=0;
+  for(const pool of soundPool.values())for(const audio of pool){audio.pause();audio.currentTime=0;}
+  for(const chunk of chunks.values())for(const child of chunk.children)child.userData.weeklySoundPlayed=false;
   clearDiamondPopups();
   debugRun=false;
   portalLaunch=false;
@@ -1098,7 +1107,8 @@ function end(win:boolean) {
     panel.querySelector('[data-replay]')!.addEventListener('click',()=>{panel.remove();void enterLevel(selected);});
     return;
   }
-  menu.hidden=true;
+  menu.hidden=true;pauseScreen.hidden=true;keys.clear();drag=false;
+  document.querySelector('#game-over-screen')?.remove();
   const panel=document.createElement('div');panel.id='game-over-screen';
   panel.innerHTML='<section class="game-over-panel" role="dialog" aria-modal="true" aria-labelledby="game-over-title"><div class="game-over-level"></div><h2 id="game-over-title">GAME OVER</h2><div class="game-over-percent">'+runPercent+'%</div><div class="game-over-record">'+(newRecord?'NEW BEST!':'BEST: '+best+'%')+'</div><div class="game-over-stats"><span class="game-over-diamond">◆</span> '+gems.filter(g=>!g.visible).length+' / '+gems.length+'</div><button data-retry>Try Again</button><button data-exit>Exit Level</button></section>';
   panel.querySelector('.game-over-level')!.textContent=levels[selected].name;
@@ -1108,7 +1118,7 @@ function end(win:boolean) {
   panel.querySelector<HTMLButtonElement>('[data-retry]')!.onclick=retry;
   panel.querySelector<HTMLButtonElement>('[data-exit]')!.onclick=exit;
   panel.querySelector<HTMLButtonElement>('[data-retry]')!.focus();
-  panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();exit();}});
+
 
 }
 const pauseScreen=document.createElement('div');
@@ -1122,6 +1132,7 @@ pauseScreen.querySelector<HTMLButtonElement>('[data-exit]')!.onclick=()=>{
  state='menu';ready.hidden=true;document.body.classList.remove('playing','ready');menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');
 };
 function pause() {
+  if(transitioning||debugPromptOpen||document.querySelector('#game-over-screen'))return;
   if(state==='playing') {
     forestMusic.pause();state='paused';keys.clear();drag=false;
     document.body.classList.remove('playing');
@@ -1146,11 +1157,22 @@ play.onclick=()=> {
 };
 document.querySelector<HTMLButtonElement>('#pause')!.onclick=pause;
 addEventListener('keydown',e=> {
-  keys.add(e.key.toLowerCase());if(e.code==='Space' && !e.repeat) beginRun();if(e.key==='Escape'&&!e.repeat) { if (state === 'ready' && !transitioning) { ready.hidden = true; document.body.classList.remove('ready'); state = 'menu'; menu.hidden = false; switchPage('levels'); } else pause(); }if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
+  if(debugPromptOpen||transitioning)return;
+  if(e.key==='Escape'){
+    e.preventDefault();if(e.repeat)return;
+    if(state==='ended'){document.querySelector<HTMLButtonElement>('#game-over-screen [data-exit]')?.click();return;}
+    if(state==='dying'||state==='celebrating')return;
+    if(state==='ready'){ready.hidden=true;document.body.classList.remove('ready');state='menu';menu.hidden=false;switchPage('levels');}
+    else if(state==='playing'||state==='paused')pause();
+    return;
+  }
+  if(state==='playing')keys.add(e.key.toLowerCase());
+  if(e.code==='Space'&&!e.repeat&&state==='ready')beginRun();
+  if((state==='playing'||state==='ready')&&['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
 });
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 addEventListener('blur',()=> {
-  keys.clear();drag=false;if(state==='playing')pause();
+  keys.clear();drag=false;if(state==='playing'&&!debugPromptOpen&&!transitioning)pause();
 });
 canvas.onpointerdown=e=> {
   drag=true;
@@ -1393,12 +1415,13 @@ function frame(now:number) {
     for(const hammer of hammers)if(Math.abs(hammer.row-distance)<48){
       const angle=hammerSwing(animationTime*modelSpeed(4),hammer.row),prev=hammerSwing((animationTime-dt)*modelSpeed(4),hammer.row);
       hammer.pivot.rotation.z=angle;
-      if(Math.abs(hammer.row-distance)<12&&((prev>.18&&angle<=.18)||(prev<Math.PI-.18&&angle>=Math.PI-.18))){atModelSpeed(4,()=>playSound('boom'));shake=Math.max(shake,.23);}
+      if(Math.abs(hammer.row-distance)<18&&((prev>.18&&angle<=.18)||(prev<Math.PI-.18&&angle>=Math.PI-.18))){atModelSpeed(4,()=>playSound('boom'));shake=Math.max(shake,.23);}
     }
     for(const cannon of themeCannons){
       const initial=(distance-cannon.row)/levels[selected].speed+(selected===1?1.55:2.65);
       const speed=modelSpeed(selected===1?14:11),duration=selected===1?3.2:4.5;
-      if(initial<0||initial*speed>=duration)continue;
+      if(initial*speed>=duration||Math.abs(cannon.row-distance)>18)continue;
+      if(initial+deathAmbient<0)continue;
       const firing=cannon.animate(Math.min(duration-.001,(initial+deathAmbient)*speed));
       if(firing&&!cannon.fired){cannon.fired=true;playSound('explosion');}
     }
@@ -1434,7 +1457,7 @@ function frame(now:number) {
       }
       if(child.userData.weeklyAnimate){
         const t=child.userData.weeklyActivation+(visualDistance-child.userData.weeklyCue)/levels[0].speed;
-        if(deadBackground&&child.userData.weeklySound==='boom'&&Math.abs(child.userData.weeklyCue-distance)<18){const duration=child.userData.weeklyDuration;const cycle=Math.max(0,t)%duration;child.userData.weeklyAnimate(cycle);if(cycle>=1.42&&cycle-dt<1.42)playSound('boom');continue;}
+        if(deadBackground&&child.userData.weeklySound==='boom'&&Math.abs(child.userData.weeklyCue-distance)<30){const duration=child.userData.weeklyDuration;const cycle=Math.max(0,t)%duration;child.userData.weeklyAnimate(cycle);if(t>=0&&cycle>=1.42&&cycle-dt<1.42)playSound('boom');continue;}
         child.userData.weeklyAnimate(Math.max(0,Math.min(child.userData.weeklyDuration,t)));
         if(visualDistance<child.userData.weeklyCue)child.userData.weeklySoundPlayed=false;
         else if(!child.userData.weeklySoundPlayed){
