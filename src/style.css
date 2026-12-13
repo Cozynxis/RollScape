@@ -467,7 +467,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 #pause i{display:block;width:5px;height:21px;background:white;border-radius:1px;box-shadow:0 1px 3px #0005}
 .diamond-pickup{position:fixed;z-index:5;pointer-events:none;transform:translate(-50%,-100%);font-size:clamp(18px,2.4vw,28px);font-weight:800;color:#fff;text-shadow:0 2px 3px #173a45,0 0 5px #173a45;font-variant-numeric:tabular-nums;white-space:nowrap}
 
-#hud{z-index:20;inset:20px 26px auto;color:#fff;text-shadow:0 2px 3px #000,0 0 5px #000;font-size:32px}
+#hud{z-index:20;inset:20px 26px auto;color:#fff;text-shadow:0 2px 3px #000,0 0 5px #000;font-size:38px}
 #hud #progress{-webkit-text-stroke:.65px #26343a;font-weight:900}
-#hud #pause{width:42px;height:42px;gap:7px}
-#pause i{width:7px;height:27px;box-shadow:0 0 0 1px #26343a,0 2px 4px #000b}
+#hud #pause{width:44px;height:44px;gap:7px}
+#pause i{width:7px;height:29px;box-shadow:0 0 0 1px #26343a,0 2px 4px #000b}
