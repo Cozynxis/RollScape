@@ -881,6 +881,7 @@ const fade = document.querySelector<HTMLElement>('#level-fade')!;
 const ready = document.querySelector<HTMLElement>('#ready-overlay')!;
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 async function enterLevel(index: number) {
+  stopLevelMusicPreview();
   if (transitioning) return;
   transitioning = true;
   fade.style.pointerEvents = 'auto';
@@ -1568,6 +1569,7 @@ function renderPreview(now: number) {
   previewRenderer.render(previewScene, previewCamera);
 }
 function switchPage(page: MenuPage) {
+  stopLevelMusicPreview();
   if((currentPage==='models'||currentPage==='effects')&&page!==currentPage){stopPreviewSounds();previewPlaying=false;}
   currentPage = page;
   if (page !== 'home') menu.classList.remove('run-summary');
@@ -1581,7 +1583,14 @@ function switchPage(page: MenuPage) {
     showLibrary();
   } else applyTheme(selected===4?10:selected===3?8:selected===2?6:selected===1?5:0);
 }
+let levelMusicPreview:HTMLAudioElement|null=null;
+let levelMusicButton:HTMLButtonElement|null=null;
+function stopLevelMusicPreview(){
+  if(levelMusicPreview){levelMusicPreview.pause();levelMusicPreview.currentTime=0;levelMusicPreview=null;}
+  if(levelMusicButton){levelMusicButton.classList.remove('is-playing');levelMusicButton.setAttribute('aria-pressed','false');levelMusicButton.setAttribute('aria-label','Play level music');levelMusicButton=null;}
+}
 function renderLevels() {
+  stopLevelMusicPreview();
   const list = document.querySelector('#level-list')!;
   list.replaceChildren();
   [weeklyLevelIndex].forEach(index => {
@@ -1603,7 +1612,18 @@ function renderLevels() {
     const clock=document.createElement('span');clock.className='weekly-card-clock';
     clock.style.cssText='color:#ffe49a;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap';
     timer.append(clock);card.append(timer);
-    list.append(card);
+    const wrapper=document.createElement('div');wrapper.className='weekly-card-wrap';
+    const cd=document.createElement('button');cd.type='button';cd.className='level-music-button';cd.setAttribute('aria-label','Play level music');cd.setAttribute('aria-pressed','false');cd.title='Preview level music';
+    cd.innerHTML='<span class="music-disc" aria-hidden="true"></span><span class="music-note note-one" aria-hidden="true">♪</span><span class="music-note note-two" aria-hidden="true">♫</span>';
+    cd.onclick=()=>{
+      if(levelMusicButton===cd){stopLevelMusicPreview();return;}
+      stopLevelMusicPreview();
+      const audio=new Audio(forestMusic.src);audio.volume=forestMusic.volume;
+      levelMusicPreview=audio;levelMusicButton=cd;cd.classList.add('is-playing');cd.setAttribute('aria-pressed','true');cd.setAttribute('aria-label','Stop level music');
+      audio.onended=()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();};
+      void audio.play().catch(()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();});
+    };
+    wrapper.append(card,cd);list.append(wrapper);
     updateWeeklyClock();
   });
 }
