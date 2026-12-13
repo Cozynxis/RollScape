@@ -443,12 +443,15 @@ function buildCourse() {
   const occupied = new Set<string>();
   const moverPlan=new Map<string,{kind:'move'|'auto';dx:number;dz:number;link?:number;tree?:boolean}>();
   const moverGaps=new Set<string>();
+  const moverClearRows=new Set<number>();
   if(selected===0){
     let sectionIndex=0;
-    for(let r=22;r<length-28;r+=23){
-      if(forestJumps.some(j=>Math.abs(j-r)<10)||forestChanges.some(c=>Math.abs(r-c.time*levels[0].speed)<15))continue;
+    for(let r=22;r<length-28;r+=12){
+      if(forestJumps.some(j=>Math.abs(j-r)<9)||forestChanges.some(c=>Math.abs(r-c.time*levels[0].speed)<13))continue;
       const common=forestRoute(r).filter(l=>[r-1,r+1,r+2,r+3,r+4].every(n=>forestRoute(n).includes(l)));
       if(common.length<2)continue;
+      if([...moverClearRows].some(n=>Math.abs(n-r)<3))continue;
+      for(let n=r-2;n<=r+5;n++)moverClearRows.add(n);
       const variant=sectionIndex++%4;
       const lane=common[0];
       const add=(l:number,n:number,kind:'move'|'auto',dx:number,dz:number,link?:number,tree?:boolean)=>{
@@ -456,13 +459,13 @@ function buildCourse() {
         moverGaps.add((l+dx)+':'+(n+dz));
       };
       if(variant===0)add(lane,r,'move',0,1);
-      if(variant===1){add(lane,r,'move',0,1);add(common[1],r,'move',0,1);}
+      if(variant===1){add(lane,r,'move',0,1,r);add(common[1],r,'auto',0,1,r);if(common.length>=3)add(common[2],r,'auto',0,1,r);}
       if(variant===2){add(lane,r,'move',0,1);add(lane,r+1,'auto',0,1);add(lane,r+2,'auto',0,1);}
       if(variant===3){
         const edge=common[common.length-1],dest=edge+1;
-        if(dest<=2&&forestRoute(r+2).includes(dest)){
+        if(dest<=2&&forestRoute(r+2).includes(dest)&&edge!==lane&&dest!==lane){
           add(lane,r,'move',0,1,r);add(edge,r+2,'auto',1,0,r,true);
-        }else if(common.length>=3){
+        }else if(common.length>=3&&common[2]===common[1]+1){
           add(lane,r,'move',0,1,r);add(common[1],r+2,'auto',1,0,r,true);
         }else add(lane,r,'move',0,1);
       }
@@ -503,12 +506,14 @@ function buildCourse() {
     if(selected===1&&(selected===1?[165,237,333,429,525,621,717]:[65,129,193]).some(start=>row>=start&&row<=start+2)&&lane!==0&&lane!==center) {
       makeSpecialTile(lane,row,'instant'); reserve(lane,row); continue;
     }
-    if(selected===0&&!moverPlan.has(lane+':'+row)&&!moverGaps.has(lane+':'+row)&&!jumpApproach&&row%48===30&&forestRoute(row).length>=3&&lane===forestRoute(row)[0]){makeSpecialTile(lane,row,'fall');reserve(lane,row);continue;}
+    if(selected===0&&!moverClearRows.has(row)&&!moverPlan.has(lane+':'+row)&&!moverGaps.has(lane+':'+row)&&!jumpApproach&&row%48===30&&forestRoute(row).length>=3&&lane===forestRoute(row)[0]){makeSpecialTile(lane,row,'fall');reserve(lane,row);continue;}
     const plannedMover=moverPlan.get(lane+':'+row);
     if(plannedMover){
       makeSpecialTile(lane,row,plannedMover.kind,plannedMover.dx,plannedMover.dz);
       const tile=specialTiles[specialTiles.length-1];tile.link=plannedMover.link;
+      if(plannedMover.kind==='auto'&&plannedMover.link!==undefined&&!plannedMover.tree)tile.root.children[tile.root.children.length-1].visible=false;
       if(plannedMover.tree){
+        tile.root.userData.moverCargo=true;
         const tree=createMiniTree().tree;tree.scale.multiplyScalar(.75);tree.position.set(0,.03,0);tile.root.add(tree);
       }
       reserve(lane,row);reserve(lane+plannedMover.dx,row+plannedMover.dz);continue;
@@ -525,7 +530,7 @@ function buildCourse() {
     const forestObstacleLane=primaryForestObstacle
       ?forestLanes[Math.floor(row/9)%2?0:forestLanes.length-1]
       :forestCounterBeat?forestLanes[Math.floor(row/12)%2?forestLanes.length-1:0]:null;
-    if(selected===0&&row>15&&row<length-24&&!jumpApproach&&forestObstacleLane===lane&&!forestChanges.some(c=>Math.abs(row-c.time*levels[0].speed)<13)) {
+    if(selected===0&&row>15&&row<length-24&&!jumpApproach&&!moverClearRows.has(row)&&forestObstacleLane===lane&&!forestChanges.some(c=>Math.abs(row-c.time*levels[0].speed)<13)) {
       reserve(lane,row);
       const o = makeObstacle(lane, row);
       obstacles.push({mesh:o,lane,row,moving:false});
@@ -679,6 +684,7 @@ if(selected===4){
   }
   // Theme-specific scenery sits on supported outer track tiles.
   if(selected===0) for(let row=18;row<length-24;row+=3){
+    if(moverClearRows.has(row)||moverClearRows.has(row-1)||moverClearRows.has(row+1))continue;
     if(forestJumps.some(j=>Math.abs(j-row)<10))continue;
     const lanes=forestRoute(row);
     if(lanes.length<3)continue;
@@ -1061,7 +1067,7 @@ function frame(now:number) {
       const on = Math.abs(x-tile.lane)<.5 && Math.abs(distance-tile.row)<.5 && y<=BALL_RADIUS+.05;
       if(tile.age<0) {
         if(on && (tile.kind==='move'||tile.kind==='instant')) {if(tile.kind==='move')tile.touched=true;activateTile(tile);}
-        if(on&&tile.kind==='auto'&&tile.link===undefined){tile.touched=true;activateTile(tile);}
+        if(on&&tile.kind==='auto'&&!tile.root.userData.moverCargo){tile.touched=true;activateTile(tile);}
         if(tile.kind==='fall') {
           if(Math.min(oldX,x)<=tile.lane+.5 && Math.max(oldX,x)>=tile.lane-.5 && distance>=tile.row-.5 && distance-levels[selected].speed*dt<=tile.row+.5) tile.touched=true;
           if(tile.touched && (distance>=tile.row+.5 || Math.abs(x-tile.lane)>.55) && tiles.has(lane+':'+row) && (lane!==tile.lane||row!==tile.row)) activateTile(tile);
@@ -1073,7 +1079,7 @@ function frame(now:number) {
         if(tile.kind==='move'||tile.kind==='auto') {
           const oldTileX=tile.root.position.x;
           tile.root.position.set(tile.lane+tile.dx*p,0,-tile.row-tile.dz*p);
-          if(tile.touched&&tile.age<=.13+simDt&&y<=BALL_RADIUS+.05){
+          if((tile.touched||(!tile.root.userData.moverCargo&&Math.abs(x-oldTileX)<.5&&Math.abs(distance+tile.root.position.z)<.65))&&tile.age<=.13+simDt&&y<=BALL_RADIUS+.05){
             x+=tile.root.position.x-oldTileX;target+=tile.root.position.x-oldTileX;
             riding=true;
           }
