@@ -1079,7 +1079,9 @@ function end(win:boolean) {
   if(win) deathCamera=length;
   state='ended';
   document.body.classList.remove('playing');
-  if(!debugRun)best=Math.max(best,Math.min(100,Math.floor(distance/length*100)));
+  const runPercent=Math.min(100,Math.floor(distance/length*100));
+  const newRecord=!debugRun&&runPercent>best;
+  if(!debugRun)best=Math.max(best,runPercent);
   try {
     localStorage.setItem('rollscape-best-' + selected,String(best));
   }catch {
@@ -1096,14 +1098,18 @@ function end(win:boolean) {
     panel.querySelector('[data-replay]')!.addEventListener('click',()=>{panel.remove();void enterLevel(selected);});
     return;
   }
-  message.textContent=win?'Level complete!':'Run ended · '+Math.floor(distance/length*100)+'%';
-  play.textContent='Play again';
-  menu.hidden=false;
-  switchPage('home');
-  menu.classList.add('run-summary');
-  menu.classList.add('run-ended');
-  const result=document.querySelector<HTMLElement>('#record')!;
-  result.textContent='Best: '+best+'% · Diamonds: '+gems.filter(g=>!g.visible).length+'/'+gems.length;
+  menu.hidden=true;
+  const panel=document.createElement('div');panel.id='game-over-screen';
+  panel.innerHTML='<section class="game-over-panel" role="dialog" aria-modal="true" aria-labelledby="game-over-title"><div class="game-over-level"></div><h2 id="game-over-title">GAME OVER</h2><div class="game-over-percent">'+runPercent+'%</div><div class="game-over-record">'+(newRecord?'NEW BEST!':'BEST: '+best+'%')+'</div><div class="game-over-stats"><span class="game-over-diamond">◆</span> '+gems.filter(g=>!g.visible).length+' / '+gems.length+'</div><button data-retry>Try Again</button><button data-exit>Exit Level</button></section>';
+  panel.querySelector('.game-over-level')!.textContent=levels[selected].name;
+  document.body.append(panel);
+  const retry=()=>{panel.remove();keys.clear();drag=false;void enterLevel(selected);};
+  const exit=()=>{panel.remove();keys.clear();drag=false;clearEffects();clearDiamondPopups();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');};
+  panel.querySelector<HTMLButtonElement>('[data-retry]')!.onclick=retry;
+  panel.querySelector<HTMLButtonElement>('[data-exit]')!.onclick=exit;
+  panel.querySelector<HTMLButtonElement>('[data-retry]')!.focus();
+  panel.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();exit();}});
+
 }
 const pauseScreen=document.createElement('div');
 pauseScreen.id='pause-screen';pauseScreen.hidden=true;
