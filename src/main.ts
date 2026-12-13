@@ -1098,14 +1098,17 @@ function end(win:boolean) {
   }
   showRecord();
   if(win){
-    menu.hidden=true;
+    menu.hidden=true;pauseScreen.hidden=true;keys.clear();drag=false;
+    document.querySelector('#complete-screen')?.remove();
     const panel=document.createElement('div');panel.id='complete-screen';
-    panel.style.cssText='position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#0006;color:white;font-family:inherit';
     const count=gems.filter(g=>!g.visible).length;
-    panel.innerHTML='<section style="width:min(380px,90vw);padding:36px 28px;background:#101827dc;border-radius:18px;text-align:center;box-shadow:0 12px 50px #0005"><div style="font-size:20px;font-weight:700">LEVEL COMPLETE</div><div style="font-size:72px;font-weight:900;margin:12px 0">100%</div><div style="height:12px;border-radius:20px;background:#79e5ff"></div><div style="font-size:26px;font-weight:700;margin:24px;color:'+(count<gems.length?'#ff6464':'#fff')+'">◆ '+count+' / '+gems.length+'</div><div style="display:flex;gap:12px"><button data-menu style="flex:1;padding:14px;border:0;border-radius:8px;font-weight:700;cursor:pointer">Menu</button><button data-replay style="flex:1;padding:14px;border:0;border-radius:8px;background:#79e5ff;font-weight:700;cursor:pointer">Replay</button></div></section>';
+    const perfect=count===gems.length;
+    panel.innerHTML='<section class="game-over-panel complete-panel" role="dialog" aria-modal="true" aria-labelledby="complete-title"><div class="game-over-level"></div><div class="complete-medal" aria-hidden="true">✓</div><h2 id="complete-title">LEVEL COMPLETE</h2><div class="game-over-percent">100%</div><div class="game-over-record">'+(debugRun?'DEBUG RUN':newRecord?'NEW BEST!':'LEVEL CLEARED')+'</div><div class="game-over-stats"><span class="game-over-diamond">◆</span> '+count+' / '+gems.length+'<small class="complete-diamond-label">'+(perfect?'ALL DIAMONDS COLLECTED':'DIAMONDS COLLECTED')+'</small></div><button data-replay>Play Again</button><button data-menu>Level Menu</button></section>';
+    panel.querySelector('.game-over-level')!.textContent=levels[selected].name;
     document.body.append(panel);
-    panel.querySelector('[data-menu]')!.addEventListener('click',()=>{panel.remove();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.hidden=false;switchPage('levels');});
-    panel.querySelector('[data-replay]')!.addEventListener('click',()=>{panel.remove();void enterLevel(selected);});
+    panel.querySelector<HTMLButtonElement>('[data-menu]')!.onclick=()=>{panel.remove();clearEffects();clearDiamondPopups();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');};
+    panel.querySelector<HTMLButtonElement>('[data-replay]')!.onclick=()=>{panel.remove();void enterLevel(selected);};
+    panel.querySelector<HTMLButtonElement>('[data-menu]')!.focus();
     return;
   }
   menu.hidden=true;pauseScreen.hidden=true;keys.clear();drag=false;
@@ -1161,7 +1164,7 @@ addEventListener('keydown',e=> {
   if(debugPromptOpen||transitioning)return;
   if(e.key==='Escape'){
     e.preventDefault();if(e.repeat)return;
-    if(state==='ended'){document.querySelector<HTMLButtonElement>('#game-over-screen [data-exit]')?.click();return;}
+    if(state==='ended'){document.querySelector<HTMLButtonElement>('#game-over-screen [data-exit], #complete-screen [data-menu]')?.click();return;}
     if(state==='dying'||state==='celebrating')return;
     if(state==='ready'){ready.hidden=true;document.body.classList.remove('ready');state='menu';menu.hidden=false;switchPage('levels');}
     else if(state==='playing'||state==='paused')pause();
