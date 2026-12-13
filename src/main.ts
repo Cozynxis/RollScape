@@ -820,6 +820,30 @@ function showRecord() {
   record.textContent='Best: '+best+'%';
 }
 showRecord();
+// Weekly release schedule: Monday noon in Europe/Amsterdam, independent of player timezone.
+const weeklyClock=document.createElement('div');
+weeklyClock.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.06em;color:#d9eaff;margin:8px 0;font-variant-numeric:tabular-nums';
+document.querySelector('#level-number')?.insertAdjacentElement('afterend',weeklyClock);
+const weeklyZone=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+function weeklyLocal(ms:number){
+  const p=Object.fromEntries(weeklyZone.formatToParts(ms).map(v=>[v.type,v.value]));
+  return Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second);
+}
+function updateWeeklyClock(){
+  const now=Date.now(),local=weeklyLocal(now),day=new Date(local).getUTCDay();
+  const midnight=Math.floor(local/86400000)*86400000;
+  let days=(8-day)%7;
+  if(days===0&&local>=midnight+43200000)days=7;
+  const wall=midnight+days*86400000+43200000;
+  let release=wall;
+  for(let i=0;i<3;i++)release+=wall-weeklyLocal(release);
+  const seconds=Math.max(0,Math.floor((release-now)/1000));
+  const pad=(n:number)=>String(n).padStart(2,'0');
+  const label=days===0?pad(Math.floor(seconds/3600))+':'+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60):Math.floor(seconds/86400)+'d '+Math.floor(seconds/3600)%24+'h';
+  weeklyClock.textContent='NEXT WEEKLY LEVEL  ·  '+label;
+}
+updateWeeklyClock();
+window.setInterval(updateWeeklyClock,1000);
 function selectLevel(index: number) {
   selected = (index + levels.length) % levels.length;
   buildCourse();
