@@ -429,6 +429,47 @@ function forestRoute(row:number){
  const activeWidth=narrowBeat?0:Math.max(1,width);
  return lanes.filter(l=>Math.abs(l-center)<=activeWidth);
 }
+function makeLevelPortal(parent:T.Object3D,kind:'start'|'finish',themeIndex:number){
+ const theme=themes[themeIndex]??themes[0];
+ const finish=new T.Group();parent.add(finish);
+ if(kind==='finish'){
+  const gold=new T.MeshStandardMaterial({color:theme.base,roughness:.45});
+  const white=new T.MeshStandardMaterial({color:0xfff1cc});
+  const glow=new T.MeshBasicMaterial({color:theme.accent});
+  for(let i=0;i<10;i++)for(let j=0;j<2;j++)
+    part(finish,new T.BoxGeometry(.5,.025,.25),(i+j)%2?gold:white,-2.25+i*.5,.035,-j*.25);
+  for(const side of [-1,1])part(finish,new T.BoxGeometry(.42,2.1,.55),gold,side*1.35,1.05,-3);
+  part(finish,new T.TorusGeometry(1.05,.17,12,48),gold,0,1.15,-3);
+  part(finish,new T.TorusGeometry(.89,.045,8,48),glow,0,1.15,-2.97);
+  const portal=part(finish,new T.CircleGeometry(.87,48),new T.MeshBasicMaterial({color:theme.accent,transparent:true,opacity:.8,side:T.DoubleSide}),0,1.15,-3.02);
+  portal.rotation.y=0;
+  const portalLight=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.38,depthWrite:false});
+  for(let i=0;i<4;i++){
+    const ring=part(finish,new T.TorusGeometry(.24+i*.16,.018,8,48),portalLight,0,1.15,-2.95+i*.012);
+    ring.userData.finishRing=i;
+  }
+  for(const side of [-1,1]){
+    part(finish,new T.BoxGeometry(.8,.16,1.3),gold,side*1.65,.08,-2.7);
+    part(finish,new T.BoxGeometry(.22,2.6,.32),gold,side*2.15,1.3,-2.6);
+    part(finish,new T.BoxGeometry(.08,2.1,.34),glow,side*2.15,1.3,-2.6);
+  }
+  part(finish,new T.BoxGeometry(4.5,.25,.5),gold,0,2.65,-2.6);
+  part(finish,new T.BoxGeometry(3.9,.055,.52),glow,0,2.65,-2.6);
+
+ }else{
+ const rim=new T.MeshStandardMaterial({color:theme.base,roughness:.4});
+ const energy=new T.MeshBasicMaterial({color:theme.accent,side:T.DoubleSide});
+ const base=part(finish,new T.CylinderGeometry(.72,.79,.18,48),rim,0,.09,0);
+ base.receiveShadow=true;
+ const ring=part(finish,new T.TorusGeometry(.61,.11,12,48),rim,0,.19,0);ring.rotation.x=-Math.PI/2;
+ const disk=part(finish,new T.CircleGeometry(.55,48),energy,0,.20,0);disk.rotation.x=-Math.PI/2;
+ const core=new T.Group();core.position.y=.215;finish.add(core);
+ for(let i=0;i<5;i++){const arc=part(core,new T.TorusGeometry(.13+i*.085,.018,8,32,Math.PI*1.35),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.65-i*.08}),0,i*.003,0);arc.rotation.set(-Math.PI/2,0,i*1.7);}
+ finish.userData.portalCore=core;
+ }
+ finish.userData.portalAnimate=(t:number)=>{const core=finish.userData.portalCore as T.Group|undefined;if(core){core.rotation.y=t*1.8;core.scale.setScalar(1+Math.sin(t*3)*.035);}for(const ring of finish.children)if(ring.userData.finishRing!==undefined){ring.rotation.z=t*(.6+ring.userData.finishRing*.2);ring.scale.setScalar(.85+.15*Math.sin(t*2+ring.userData.finishRing));}};
+ return finish;
+}
 function buildCourse() {
   for (const child of [...course.children]) {
     course.remove(child);
@@ -776,31 +817,10 @@ if(selected===4){
       }
     }
   }
-  // Shared finish for every level: checker line and illuminated portal.
-  const finish=new T.Group();finish.position.z=-length;course.add(finish);
-  const gold=new T.MeshStandardMaterial({color:0xffb54a,roughness:.45});
-  const white=new T.MeshStandardMaterial({color:0xfff1cc});
-  const glow=new T.MeshBasicMaterial({color:0x8afaff});
-  for(let i=0;i<10;i++)for(let j=0;j<2;j++)
-    part(finish,new T.BoxGeometry(.5,.025,.25),(i+j)%2?gold:white,-2.25+i*.5,.035,-j*.25);
-  for(const side of [-1,1])part(finish,new T.BoxGeometry(.42,2.1,.55),gold,side*1.35,1.05,-3);
-  part(finish,new T.TorusGeometry(1.05,.17,12,48),gold,0,1.15,-3);
-  part(finish,new T.TorusGeometry(.89,.045,8,48),glow,0,1.15,-2.97);
-  const portal=part(finish,new T.CircleGeometry(.87,48),new T.MeshBasicMaterial({color:0x55dfea,transparent:true,opacity:.8,side:T.DoubleSide}),0,1.15,-3.02);
-  portal.rotation.y=0;
-  const portalLight=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.38,depthWrite:false});
-  for(let i=0;i<4;i++){
-    const ring=part(finish,new T.TorusGeometry(.24+i*.16,.018,8,48),portalLight,0,1.15,-2.95+i*.012);
-    ring.userData.finishRing=i;
-  }
-  for(const side of [-1,1]){
-    part(finish,new T.BoxGeometry(.8,.16,1.3),gold,side*1.65,.08,-2.7);
-    part(finish,new T.BoxGeometry(.22,2.6,.32),gold,side*2.15,1.3,-2.6);
-    part(finish,new T.BoxGeometry(.08,2.1,.34),glow,side*2.15,1.3,-2.6);
-  }
-  part(finish,new T.BoxGeometry(4.5,.25,.5),gold,0,2.65,-2.6);
-  part(finish,new T.BoxGeometry(3.9,.055,.52),glow,0,2.65,-2.6);
-  finish.userData.finishPortal=true;
+  const startPortal=makeLevelPortal(course,'start',selected===0?0:activeTheme);
+  startPortal.position.z=0;
+  const finish=makeLevelPortal(course,'finish',selected===0?forestThemeAt(length):activeTheme);
+  finish.position.z=-length;
   // Low-poly mountain scenery alongside the forest track.
   if(selected<2) for (let i = 0; i < Math.ceil(length / 4) + 4; i++) {
     if(selected===0&&forestThemeAt(i*4)===2)continue;
@@ -823,6 +843,7 @@ const ball=mesh(new T.SphereGeometry(BALL_RADIUS, 48, 32),ballMaterial, 0, BALL_
 scene.add(ball);
 let state:'menu'|'ready'|'playing'|'paused'|'dying'|'celebrating'|'ended'='menu',x=0,target=0,distance=0,y=BALL_RADIUS,vy=0,last=0,drag=false,px=0,prevRow=-1;
 let jumpStart:number|null=null;
+let portalLaunch=false;
 const keys=new Set<string>();
 let sensitivity=1;try{sensitivity=T.MathUtils.clamp(Number(localStorage.getItem('rollscape-sensitivity')||1)||1,.4,2.5);}catch{}
 window.addEventListener('blur',()=>keys.clear());
@@ -909,6 +930,7 @@ async function enterLevel(index: number) {
 function beginRun() {
   if (state !== 'ready' || transitioning) return;
   state = 'playing';
+  portalLaunch=true;
   if(selected===0){
     forestAudioFailed=false;
     void forestMusic.play().catch(()=>{forestAudioFailed=true;});
@@ -972,6 +994,7 @@ function sphereBox(cx:number,cy:number,cz:number,hx:number,hy:number,hz:number){
 let debugRun=false;
 function start() {
   debugRun=false;
+  portalLaunch=false;
   forestMusic.pause();forestMusic.currentTime=0;
   forestAudioFailed=false;lastForestPhrase=-1;forestAccent=0;
   switchPage('home');
@@ -1334,12 +1357,13 @@ function frame(now:number) {
         }
       }
     }
-    for(const child of chunk.children)if(child.userData.finishPortal)for(const ring of child.children)if(ring.userData.finishRing!==undefined){
-      const p=(animationTime*1.5+ring.userData.finishRing*.25)%1;
-      ring.scale.setScalar(.7+p*.3);
-    }
+    for(const child of chunk.children)if(child.userData.portalAnimate)child.userData.portalAnimate(state==='ready'?now/1000:animationTime);
   }
-  ball.position.set(x, y, -distance);
+  if(portalLaunch&&distance>=2.2)portalLaunch=false;
+  const launchProgress=T.MathUtils.clamp(distance/2.2,0,1);
+  const portalHeight=portalLaunch?.65*4*launchProgress*(1-launchProgress):0;
+  ball.position.set(x,state==='ready'?.23:y+portalHeight,-distance);
+  ball.scale.setScalar(state==='ready'?.65:portalLaunch?.65+.35*launchProgress:1);
   const cameraDistance=state==='dying'||state==='ended'?deathCamera:distance;
   if(state==='menu'||state==='ready'||Math.abs(cameraDistance-cameraTrack)>2)cameraTrack=cameraDistance;
   else if(state!=='paused')cameraTrack=T.MathUtils.lerp(cameraTrack,cameraDistance,1-Math.exp(-45*dt));
@@ -1394,7 +1418,7 @@ const targetPan=new T.Vector3();
 let targetOrbit=orbit,targetElevation=elevation,targetZoom=zoom;
 let cameraLast=0, pointerX=0,pointerY=0;
 previewCanvas.style.touchAction='none';
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Spotlight', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron','Gingerbread Man','Sweeper','Slasher','Christmas Bell Archway','Christmas Present','Balloon Gift','Christmas Tree','Santa Claus','Snowman','Christmas Pop-Up Gate','Christmas Pop-Up Santa','Mini Spotlight','Light Beam','Crusher','Crusher - Drop','Firework'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Spotlight', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron','Gingerbread Man','Sweeper','Slasher','Christmas Bell Archway','Christmas Present','Balloon Gift','Christmas Tree','Santa Claus','Snowman','Christmas Pop-Up Gate','Christmas Pop-Up Santa','Mini Spotlight','Light Beam','Crusher','Crusher - Drop','Firework','Start Portal','Finish Portal'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]],51:[['boom',2.37,4.8]],52:[['boom',1.42,4.8]]};
@@ -1468,7 +1492,8 @@ function loadModel(index: number) {
   }
   previewSoundModel=index;previewSoundTime=-1;previewSpeed=modelSpeed(index);
   previewAnimation = () => {};
-  if(index===53){const effect=makeFirework(previewRoot);previewAnimation=effect.animate;}
+  if(index===54||index===55){const portal=makeLevelPortal(previewRoot,index===54?'start':'finish',libraryTheme);if(index===55)portal.position.z=2;previewAnimation=portal.userData.portalAnimate;}
+  else if(index===53){const effect=makeFirework(previewRoot);previewAnimation=effect.animate;}
   else if(index===52){const crusher=makeCrusher(previewRoot,'drop');previewAnimation=crusher.animate;}
   else if(index===51){const crusher=makeCrusher(previewRoot);previewAnimation=crusher.animate;}
   else if(index===50){const light=makeLightBeam(previewRoot);previewAnimation=light.animate;}
@@ -1650,7 +1675,7 @@ const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
 const thumbPose=[.8,.8,.8,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.65];
 let galleryGeneration=0;
 let modelCategory='General';
-const modelGroups:Record<string,number[]>={General:[3,4,5,6,7,8,9,11,12,22,23,24,28,39,40,49,50,51,52],Forest:[0,1,2,10],Desert:[13,14,15,16,17,18],Seaworld:[],Space:[19,20,21,25,26,27],Halloween:[29,30,31,32,33,34,35,36,37],Christmas:[38,41,42,43,44,45,46,47,48]};
+const modelGroups:Record<string,number[]>={'Level Build':[54,55],General:[3,4,5,6,7,8,9,11,12,22,23,24,28,39,40,49,50,51,52],Forest:[0,1,2,10],Desert:[13,14,15,16,17,18],Seaworld:[],Space:[19,20,21,25,26,27],Halloween:[29,30,31,32,33,34,35,36,37],Christmas:[38,41,42,43,44,45,46,47,48]};
 const thumbnailCache=new Map<string,string>();
 const categoryBar=document.createElement('div');categoryBar.className='model-categories';library.before(categoryBar);
 const galleryStatus=document.createElement('div');galleryStatus.className='gallery-status';library.before(galleryStatus);
