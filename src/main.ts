@@ -397,13 +397,13 @@ const forestThemeAt=(row:number)=>forestChanges.reduce((v,c)=>row>=c.progress*fo
 let forestAudioFailed = false;
 let lastForestPhrase = -1;
 let forestAccent = 0;
-const forestJumps=[48,108,174,234,300,366,426,492,558,624].filter(row=>row<levels[0].length-24);
+const forestJumps=[48,108,174,234,300,366,426,492,558,624].filter(row=>row<levels[0].length-24&&!forestChanges.some(c=>Math.abs(row-c.time*levels[0].speed)<16));
 function forestRoute(row:number){
  const centers=[0,-1,-2,-1,0,1,2,1,0,1,0,-1,-2,-1,0,1,2,1,0,-1,0,1,0,-1,0,1,0,-1,0];
  const n=Math.floor(Math.max(0,row-12)/24),p=Math.max(0,row-12)%24;
  const center=centers[n%centers.length],next=centers[(n+1)%centers.length];
  const lanes=[-2,-1,0,1,2];
- if(row<12||row>length-18)return lanes;
+ if(row<12||row>length-18||forestChanges.some(c=>Math.abs(row-c.time*levels[0].speed)<13))return lanes;
  if(row>=Math.floor(length*.85))return lanes.filter(l=>Math.abs(l)<=1);
  if(forestJumps.some(j=>row>=j-7&&row<=j+9))return row===forestJumps.find(j=>j===row)?[0]:lanes.filter(l=>Math.abs(l)<=1);
  if(p>=18)return lanes.filter(l=>Math.abs(l-center)<=1||Math.abs(l-next)<=1);
@@ -489,7 +489,7 @@ function buildCourse() {
     const forestObstacleLane=primaryForestObstacle
       ?forestLanes[Math.floor(row/9)%2?0:forestLanes.length-1]
       :forestCounterBeat?forestLanes[Math.floor(row/12)%2?forestLanes.length-1:0]:null;
-    if(selected===0&&row>15&&row<length-24&&!jumpApproach&&forestObstacleLane===lane) {
+    if(selected===0&&row>15&&row<length-24&&!jumpApproach&&forestObstacleLane===lane&&!forestChanges.some(c=>Math.abs(row-c.time*levels[0].speed)<13)) {
       reserve(lane,row);
       const o = makeObstacle(lane, row);
       obstacles.push({mesh:o,lane,row,moving:false});
@@ -626,7 +626,7 @@ if(selected===4){
   // Fixed, grounded theme cannons: their firing frame matches the musical cue.
   if(selected===0)for(const change of forestChanges){
     const cue=change.time*levels[0].speed;
-    const candidates=Array.from({length:7},(_,i)=>Math.round(cue)+2+i);
+    const candidates=Array.from({length:5},(_,i)=>Math.round(cue)+3+i);
     const placement=candidates.flatMap(row=>forestRoute(row).filter(l=>l!==0).map(lane=>({row,lane}))).find(({row,lane})=>weeklyFootprint(lane,row,0,1)&&Array.from({length:7},(_,i)=>row-i).every(r=>free(lane,r)));
     if(!placement)continue;
     const {row,lane}=placement;
@@ -790,6 +790,35 @@ function beginRun() {
   document.body.classList.add('playing');
 }
 ready.onclick = beginRun;
+document.addEventListener('keydown',e=>{
+  if(e.code!=='F8'||e.repeat||transitioning)return;
+  e.preventDefault();
+  const raw=prompt('Debug spawn: percentage (0–99)',String(Math.floor(distance/length*100)));
+  if(raw===null||!raw.trim()||!Number.isFinite(Number(raw)))return;
+  const pct=T.MathUtils.clamp(Number(raw),0,99);
+  document.querySelector('#complete-screen')?.remove();
+  start();debugRun=true;
+  const wanted=Math.round(length*pct/100);
+  let found=false;
+  for(let offset=0;offset<20&&!found;offset++){
+    const row=Math.min(length-1,wanted+offset);
+    for(const lane of [0,-1,1,-2,2]){
+      if(![0,1,2].every(d=>tiles.has(lane+':'+(row+d))))continue;
+      if(obstacles.some(o=>Math.abs(o.row-row)<3&&Math.abs(o.lane-lane)<1))continue;
+      distance=row;x=target=lane;found=true;break;
+    }
+  }
+  if(!found){distance=0;x=target=0;}
+  if(selected===0){
+    applyTheme(forestThemeAt(distance));
+    forestMusic.currentTime=distance/levels[0].speed;
+    lastForestPhrase=Math.floor(distance/levels[0].speed/forestBeatSeconds/8);
+  }
+  for(const cannon of themeCannons)cannon.fired=cannon.row<distance;
+  progress.textContent=Math.floor(distance/length*100)+'%';
+  document.querySelector<HTMLElement>('#hud')!.style.setProperty('--progress',progress.textContent);
+  beginRun();
+});
 let shake=0, finishTime=0;
 const fxGeometry=new T.OctahedronGeometry(.065);
 const fxMaterials=[0xffe26b,0xffffff,0x68eaff,0xffa64a].map(color=>new T.MeshBasicMaterial({color}));
@@ -807,7 +836,9 @@ function sphereBox(cx:number,cy:number,cz:number,hx:number,hy:number,hz:number){
   const dx=Math.max(Math.abs(x-cx)-hx,0),dy=Math.max(Math.abs(y-cy)-hy,0),dz=Math.max(Math.abs(-distance-cz)-hz,0);
   return dx*dx+dy*dy+dz*dz<=BALL_RADIUS*BALL_RADIUS;
 }
+let debugRun=false;
 function start() {
+  debugRun=false;
   forestMusic.pause();forestMusic.currentTime=0;
   forestAudioFailed=false;lastForestPhrase=-1;forestAccent=0;
   switchPage('home');
@@ -854,7 +885,7 @@ function end(win:boolean) {
   if(win) deathCamera=length;
   state='ended';
   document.body.classList.remove('playing');
-  best=Math.max(best,Math.min(100,Math.floor(distance/length*100)));
+  if(!debugRun)best=Math.max(best,Math.min(100,Math.floor(distance/length*100)));
   try {
     localStorage.setItem('rollscape-best-' + selected,String(best));
   }catch {
@@ -1050,6 +1081,12 @@ function frame(now:number) {
       const headX = hammer.lane + Math.cos(angle) * 1.18;
       const headY = 0.35 + Math.sin(angle) * 1.18;
       if (sphereBox(headX,headY,-hammer.row,.40,.40,.40)) { end(false); break; }
+    }
+    if(selected===0)for(const chunk of chunks.values())for(const gate of chunk.children){
+      if(gate.userData.weeklyGate&&Math.abs(gate.userData.gateRow-distance)<1){
+        const center=gate.userData.gateCenter;
+        if([-1,1].some(side=>sphereBox(center+side,.55,-gate.userData.gateRow,.30,.55,.30)))end(false);
+      }
     }
     for(const o of obstacles) {
       if (o.row < distance - 14 || o.row > distance + 100) continue;
