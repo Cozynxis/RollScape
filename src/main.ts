@@ -84,7 +84,8 @@ const mats=[0x67cbb0, 0x79d6b9, 0x67cbb0].map(color=>new T.MeshStandardMaterial(
 }));
 const box=new T.BoxGeometry(0.995, 0.24, 0.995);
 let length = 220;
-let selected = 0;
+const weeklyLevelIndex = 0; // Temporary course until the first weekly level is built.
+let selected = weeklyLevelIndex;
 const themeLevels = [
   { name: 'Forest', length: 220, speed: 6, sky: 0x09bde5, colors: [0x559d65, 0x72b87b, 0x386f49], stars: 1 },
   { name: 'Sunset Valley', length: 240, speed: 7, sky: 0xf6b78a, colors: [0xd9a35d, 0xe8b776, 0xd9a35d], stars: 2 },
@@ -602,14 +603,14 @@ function selectLevel(index: number) {
   state = 'menu';
   message.textContent = levels[selected].name;
   document.querySelector('#stars')!.textContent = '★'.repeat(levels[selected].stars) + '☆'.repeat(3 - levels[selected].stars);
-  document.querySelector('#level-number')!.textContent = String(selected + 1).padStart(2, '0') + ' / ' + String(levels.length).padStart(2, '0');
+  document.querySelector('#level-number')!.textContent = 'WEEKLY LEVEL';
   try { best = Number(localStorage.getItem('rollscape-best-' + selected) || 0) || 0; } catch { best = 0; }
   showRecord();
   play.textContent = 'Play';
   progress.textContent = '0%'; document.querySelector('#diamond-count')!.textContent='◆ 0 / 20'; document.querySelector<HTMLElement>('#hud')!.style.setProperty('--progress','0%');
 }
-document.querySelector<HTMLButtonElement>('#prev')!.onclick = () => selectLevel(selected - 1);
-document.querySelector<HTMLButtonElement>('#next')!.onclick = () => selectLevel(selected + 1);
+document.querySelector<HTMLButtonElement>('#prev')!.hidden = true;
+document.querySelector<HTMLButtonElement>('#next')!.hidden = true;
 let transitioning = false;
 const fade = document.querySelector<HTMLElement>('#level-fade')!;
 const ready = document.querySelector<HTMLElement>('#ready-overlay')!;
@@ -1162,14 +1163,15 @@ function switchPage(page: MenuPage) {
 function renderLevels() {
   const list = document.querySelector('#level-list')!;
   list.replaceChildren();
-  levels.forEach((level, index) => {
+  [weeklyLevelIndex].forEach(index => {
+    const level=levels[index];
     const card = document.createElement('button');
     card.className = 'level-entry' + (index === selected ? ' active' : '');
     let saved = 0;
     try { saved = Number(localStorage.getItem('rollscape-best-' + index)) || 0; } catch {}
     const color = '#' + level.colors[0].toString(16).padStart(6,'0');
     const sky = '#' + level.sky.toString(16).padStart(6,'0');
-    card.innerHTML = '<div class="level-art forest-art" style="--sky:'+sky+';--tile:'+color+'"><i></i><b></b></div><div class="level-info"><strong>'+level.name+'</strong><span class="rating">'+ '★'.repeat(level.stars) + '☆'.repeat(3-level.stars)+'</span><span class="percent">'+saved+'%</span><small>'+String(index+1).padStart(2,'0')+' / '+String(levels.length).padStart(2,'0')+'</small></div>';
+    card.innerHTML = '<div class="level-art forest-art" style="--sky:'+sky+';--tile:'+color+'"><i></i><b></b></div><div class="level-info"><strong>'+level.name+'</strong><span class="rating">'+ '★'.repeat(level.stars) + '☆'.repeat(3-level.stars)+'</span><span class="percent">'+saved+'%</span><small>'+'WEEKLY LEVEL'+'</small></div>';
     card.onclick = () => { void enterLevel(index); };
     list.append(card);
   });
