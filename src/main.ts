@@ -1029,10 +1029,14 @@ function updateDiamondPopups(dt:number){
  }
 }
 let sideDebug=false;
+let sideYaw=Math.PI/2,sidePitch=.34,sideZoom=24,sideDrag=false;
+const sidePan=new T.Vector3(),sideFocus=new T.Vector3(),sideRight=new T.Vector3(),sideForward=new T.Vector3();
+function resetSideView(){sideYaw=Math.PI/2;sidePitch=.34;sideZoom=24;sidePan.set(0,0,6);sideDrag=false;}
+
 const sideDebugLabel=document.createElement('div');
 sideDebugLabel.style.cssText='position:fixed;bottom:18px;left:18px;z-index:35;padding:8px 12px;background:#102536dd;color:white;font:700 12px system-ui;pointer-events:none';
-sideDebugLabel.textContent='F9 · SIDE VIEW / AUTO PILOT · DEBUG';sideDebugLabel.hidden=true;document.body.append(sideDebugLabel);
-function setSideDebug(enabled:boolean){sideDebug=enabled;sideDebugLabel.hidden=!enabled;keys.clear();drag=false;}
+sideDebugLabel.textContent='F9 · AUTO PILOT | WASD Move · Drag Look · Scroll Zoom · Q/E Height · R Reset';sideDebugLabel.hidden=true;document.body.append(sideDebugLabel);
+function setSideDebug(enabled:boolean){if(enabled)resetSideView();sideDrag=false;sideDebug=enabled;sideDebugLabel.hidden=!enabled;keys.clear();drag=false;}
 function autoPilotTarget(){
  const row=Math.round(distance);
  let choice=Math.round(x),bestScore=-Infinity;
@@ -1200,6 +1204,7 @@ addEventListener('keydown',e=> {
     else if(state==='playing'||state==='paused')pause();
     return;
   }
+  if(sideDebug&&e.code==='KeyR'){e.preventDefault();resetSideView();return;}
   if(state==='playing')keys.add(e.key.toLowerCase());
   if(e.code==='Space'&&!e.repeat&&state==='ready')beginRun();
   if((state==='playing'||state==='ready')&&['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
@@ -1208,12 +1213,16 @@ addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 addEventListener('blur',()=> {
   keys.clear();drag=false;if(state==='playing'&&!debugPromptOpen&&!transitioning)pause();
 });
+canvas.addEventListener('wheel',e=>{if(sideDebug){e.preventDefault();sideZoom=T.MathUtils.clamp(sideZoom*Math.exp(e.deltaY*.0015),3,65);}},{passive:false});
+canvas.addEventListener('contextmenu',e=>{if(sideDebug)e.preventDefault();});
 canvas.onpointerdown=e=> {
+  if(sideDebug){if(e.button===0||e.button===2){sideDrag=true;canvas.setPointerCapture(e.pointerId);e.preventDefault();}return;}
   drag=true;
   px=e.clientX;
   canvas.setPointerCapture(e.pointerId);
 };
 canvas.onpointermove=e=> {
+  if(sideDebug){if(sideDrag){sideYaw-=e.movementX*.006;sidePitch=T.MathUtils.clamp(sidePitch+e.movementY*.006,-1.35,1.35);}return;}
   if (!sideDebug && state === 'playing' && (e.pointerType === 'mouse' || drag)) {
     const movement = e.pointerType === 'mouse' ? e.movementX : e.clientX - px;
     target = T.MathUtils.clamp(target + movement * sensitivity * 5 / Math.min(innerWidth, 600), -2.15, 2.15);
@@ -1221,6 +1230,7 @@ canvas.onpointermove=e=> {
   }
 };
 canvas.onpointerup=canvas.onpointercancel=()=> {
+  sideDrag=false;
   drag=false;
 };
 function resize() {
@@ -1526,7 +1536,16 @@ function frame(now:number) {
   const finishZoom=state==='celebrating'||(state==='ended'&&finishTime>=2.1)?T.MathUtils.smoothstep(finishTime,0,1.4)*.85:0;
   camera.position.set(sx,4.25+sy-finishZoom*.45,-cameraTrack+4.65-finishZoom);
   camera.lookAt(0,.15,-cameraTrack-5.2+finishZoom);
-  if(sideDebug){const aspect=Math.max(.5,camera.aspect);const offset=Math.max(32,38/aspect);camera.position.set(offset,12,-distance+15);camera.lookAt(0,0,-distance+15);}
+  if(sideDebug){
+    sideForward.set(-Math.sin(sideYaw),0,-Math.cos(sideYaw));sideRight.set(Math.cos(sideYaw),0,-Math.sin(sideYaw));
+    const speed=12*dt*(keys.has('shift')?2:1);
+    sidePan.addScaledVector(sideForward,speed*(Number(keys.has('w'))-Number(keys.has('s'))));
+    sidePan.addScaledVector(sideRight,speed*(Number(keys.has('d'))-Number(keys.has('a'))));
+    sidePan.y+=speed*(Number(keys.has('e'))-Number(keys.has('q')));
+    sideFocus.set(x,y,-distance).add(sidePan);
+    camera.position.set(Math.sin(sideYaw)*Math.cos(sidePitch)*sideZoom,Math.sin(sidePitch)*sideZoom,Math.cos(sideYaw)*Math.cos(sidePitch)*sideZoom).add(sideFocus);
+    camera.lookAt(sideFocus);
+  }
   sun.position.set(-8,14,-distance+6);
   sun.target.position.set(0,0,-distance-5);
   if (!menu.hidden && (currentPage === 'models'||currentPage==='effects')) { if(viewerOpen)renderPreview(now); }
