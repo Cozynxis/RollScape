@@ -602,3 +602,12 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 #menu:not(.run-summary) .menu-nav button.active{background:#a9df76;color:#17351e;box-shadow:none}
 #menu:not(.run-summary) .menu-nav button:not(.active):hover{background:#ffffff12;color:white}
 @media(max-height:520px){#menu[data-current="levels"] #level-list{justify-content:safe center}#menu[data-current="levels"] #level-list .level-art.has-cover{height:90px}}
+
+/* Version 1.0 wordmark */
+#menu .rollscape-wordmark{display:flex;align-items:center;justify-content:center;gap:.12em;font-weight:900;font-style:italic;letter-spacing:-.055em;line-height:1.05;text-shadow:0 .045em #173c36,0 .075em #102a3a;white-space:nowrap}
+#menu .rollscape-wordmark .rollscape-name{color:#fff}
+#menu .rollscape-name span{color:#a7e6bc}
+.rollscape-mark{width:.9em;height:.9em;flex:none;filter:drop-shadow(0 3px 0 #102a3a)}
+#menu .home-hero .rollscape-wordmark{font-size:clamp(38px,7vw,100px)}
+#menu header .rollscape-wordmark{font-size:clamp(24px,4.5vh,38px)}
+#menu .home-hero p,#menu header small{font-weight:700;letter-spacing:.18em;color:#d4e5db}
