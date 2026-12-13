@@ -614,6 +614,19 @@ if(selected===4){
     }
     themeCannons.push({ row, theme, animate: cannon.animate, fired: false, beam: cannon.beam });
   }
+  // Fixed, grounded theme cannons: their firing frame matches the musical cue.
+  if(selected===0)for(const change of forestChanges){
+    const cue=change.time*levels[0].speed;
+    const row=Math.round(cue)+3;
+    const lane=forestRoute(row).find(l=>l!==0&&free(l,row));
+    if(lane===undefined)continue;
+    const model=makeThemeCannon(course);
+    model.root.position.set(lane,0,-row);
+    model.root.rotation.y=Math.PI/2*(lane<0?-1:1);
+    reserve(lane,row);
+    model.root.userData.weeklyCue=cue;
+    model.root.userData.weeklyAnimate=model.animate;
+  }
   // Theme-specific scenery sits on supported outer track tiles.
   if(selected===0) for(let row=18;row<length-24;row+=3){
     if(forestJumps.some(j=>Math.abs(j-row)<10))continue;
@@ -623,7 +636,10 @@ if(selected===4){
     if(!free(lane,row)||!free(lane,row-1)||!free(lane,row+1))continue;
     if(lanes.filter(l=>l!==lane&&free(l,row)).length<2)continue;
     const theme=forestThemeAt(row);
-    if(theme===2){
+    if(row%21===0){
+      const gate=makeStaticGate(course);gate.root.position.set(lane,0,-row);reserve(lane,row);
+      obstacles.push({mesh:gate.root,lane,row,moving:false});
+    }else if(theme===2){
       if(row%12===0){makeRotatingLaser(lane,row);reserve(lane,row);}
       else {
         const group=new T.Group();group.position.set(lane,0,-row);course.add(group);
@@ -655,6 +671,19 @@ if(selected===4){
   part(finish,new T.TorusGeometry(.89,.045,8,48),glow,0,1.15,-2.97);
   const portal=part(finish,new T.CircleGeometry(.87,48),new T.MeshBasicMaterial({color:0x55dfea,transparent:true,opacity:.8,side:T.DoubleSide}),0,1.15,-3.02);
   portal.rotation.y=0;
+  const portalLight=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.38,depthWrite:false});
+  for(let i=0;i<4;i++){
+    const ring=part(finish,new T.TorusGeometry(.24+i*.16,.018,8,48),portalLight,0,1.15,-2.95+i*.012);
+    ring.userData.finishRing=i;
+  }
+  for(const side of [-1,1]){
+    part(finish,new T.BoxGeometry(.8,.16,1.3),gold,side*1.65,.08,-2.7);
+    part(finish,new T.BoxGeometry(.22,2.6,.32),gold,side*2.15,1.3,-2.6);
+    part(finish,new T.BoxGeometry(.08,2.1,.34),glow,side*2.15,1.3,-2.6);
+  }
+  part(finish,new T.BoxGeometry(4.5,.25,.5),gold,0,2.65,-2.6);
+  part(finish,new T.BoxGeometry(3.9,.055,.52),glow,0,2.65,-2.6);
+  finish.userData.finishPortal=true;
   // Low-poly mountain scenery alongside the forest track.
   if(selected<2) for (let i = 0; i < Math.ceil(length / 4) + 4; i++) {
     if(selected===0&&forestThemeAt(i*4)===2)continue;
@@ -1062,6 +1091,16 @@ function frame(now:number) {
   trim.emissiveIntensity = (activeTheme === 2 ? 0.85 + Math.sin(animationTime * 3) * 0.15 : 0) + (selected===0?forestAccent*.14:0);
   for (const [index, chunk] of chunks) {
     if(selected===0)for(const child of chunk.children)if(child.userData.weeklyTheme!==undefined)child.visible=child.userData.weeklyTheme===activeTheme;
+    if(selected===0)for(const child of chunk.children){
+      if(child.userData.weeklyAnimate){
+        const t=1.82+(distance-child.userData.weeklyCue)/levels[0].speed;
+        child.userData.weeklyAnimate(Math.max(0,Math.min(4.49,t)));
+      }
+    }
+    for(const child of chunk.children)if(child.userData.finishPortal)for(const ring of child.children)if(ring.userData.finishRing!==undefined){
+      const p=(now*.0015+ring.userData.finishRing*.25)%1;
+      ring.scale.setScalar(.7+p*.3);
+    }
     chunk.visible = (index + 1) * 8 >= distance - 14 && index * 8 <= distance + 100;
   }
   ball.position.set(x, y, -distance);
