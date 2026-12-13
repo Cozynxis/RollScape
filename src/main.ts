@@ -1,3 +1,4 @@
+import {makeFirework,FIREWORK_DURATION} from './effects/firework';
 import { makeCrusher } from './models/crusher';
 import { makeLightBeam } from './models/lightBeam';
 import { makeMiniSpotlight } from './models/miniSpotlight';
@@ -133,7 +134,7 @@ function syncWoosh(index:number,time:number){
 }
 function stopPreviewSounds(){stopWoosh();for(const pool of soundPool.values())for(const audio of pool){audio.pause();audio.currentTime=0;}}
 function playSound(name:SoundName){
-  if(silentPreviewDepth>0||(!menu.hidden&&!(currentPage==='models'&&viewerOpen&&previewPlaying)))return;
+  if(silentPreviewDepth>0||(!menu.hidden&&!((currentPage==='models'||currentPage==='effects')&&viewerOpen&&previewPlaying)))return;
   const now=performance.now();
   if(now-(soundLast.get(name)??-Infinity)<85)return;
   soundLast.set(name,now);
@@ -927,12 +928,12 @@ function frame(now:number) {
   camera.lookAt(0,.15,-cameraDistance-4.1+finishZoom);
   sun.position.set(-8,14,-distance+6);
   sun.target.position.set(0,0,-distance-5);
-  if (!menu.hidden && currentPage === 'models') { if(viewerOpen)renderPreview(now); }
+  if (!menu.hidden && (currentPage === 'models'||currentPage==='effects')) { if(viewerOpen)renderPreview(now); }
   else renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
 
-type MenuPage = 'home' | 'levels' | 'models';
+type MenuPage = 'home' | 'levels' | 'models' | 'effects';
 let currentPage: MenuPage = 'home';
 const previewScene = new T.Scene();
 previewScene.add(new T.HemisphereLight(0xffffff, 0x64778a, 2.4));
@@ -970,7 +971,7 @@ const targetPan=new T.Vector3();
 let targetOrbit=orbit,targetElevation=elevation,targetZoom=zoom;
 let cameraLast=0, pointerX=0,pointerY=0;
 previewCanvas.style.touchAction='none';
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Spotlight', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron','Gingerbread Man','Sweeper','Slasher','Christmas Bell Archway','Christmas Present','Balloon Gift','Christmas Tree','Santa Claus','Snowman','Christmas Pop-Up Gate','Christmas Pop-Up Santa','Mini Spotlight','Light Beam','Crusher','Crusher - Drop'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Spotlight', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron','Gingerbread Man','Sweeper','Slasher','Christmas Bell Archway','Christmas Present','Balloon Gift','Christmas Tree','Santa Claus','Snowman','Christmas Pop-Up Gate','Christmas Pop-Up Santa','Mini Spotlight','Light Beam','Crusher','Crusher - Drop','Firework'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]],51:[['boom',2.37,4.8]],52:[['boom',1.42,4.8]]};
@@ -1040,11 +1041,12 @@ function loadModel(index: number) {
   try {
   for (const child of [...previewRoot.children]) {
     child.traverse(obj => { if (obj instanceof T.Mesh && obj.geometry !== box && obj.geometry !== ball.geometry) obj.geometry.dispose(); if(obj instanceof T.LineSegments&&obj.userData.spaceEdge)obj.geometry.dispose(); });
-    previewRoot.remove(child);
+    child.userData.disposeEffect?.();previewRoot.remove(child);
   }
   previewSoundModel=index;previewSoundTime=-1;previewSpeed=modelSpeed(index);
   previewAnimation = () => {};
-  if(index===52){const crusher=makeCrusher(previewRoot,'drop');previewAnimation=crusher.animate;}
+  if(index===53){const effect=makeFirework(previewRoot);previewAnimation=effect.animate;}
+  else if(index===52){const crusher=makeCrusher(previewRoot,'drop');previewAnimation=crusher.animate;}
   else if(index===51){const crusher=makeCrusher(previewRoot);previewAnimation=crusher.animate;}
   else if(index===50){const light=makeLightBeam(previewRoot);previewAnimation=light.animate;}
   else if(index===49){const spotlight=makeMiniSpotlight(previewRoot);previewAnimation=spotlight.animate;}
@@ -1135,6 +1137,7 @@ function renderPreview(now: number) {
   if (previewPlaying && previewLast) previewTime += Math.min(0.05, (now - previewLast) / 1000)*previewSpeed;
   previewLast = now;
   previewAnimation(previewTime);
+  if(previewSoundModel===53&&previewTime>=FIREWORK_DURATION&&previewPlaying){previewPlaying=false;document.querySelector('#toggle-animation')!.textContent='Play animation';}
   if(previewPlaying){syncWoosh(previewSoundModel,previewTime);previewCue(previewSoundModel,previewSoundTime,previewTime);previewSoundTime=previewTime;}
   const center = previewCenter.clone().add(panOffset);
   const radius = modelSize * 1.8 * zoom / Math.min(1, w/h);
@@ -1143,15 +1146,15 @@ function renderPreview(now: number) {
   previewRenderer.render(previewScene, previewCamera);
 }
 function switchPage(page: MenuPage) {
-  if(currentPage==='models'&&page!=='models'){stopPreviewSounds();previewPlaying=false;}
+  if((currentPage==='models'||currentPage==='effects')&&page!==currentPage){stopPreviewSounds();previewPlaying=false;}
   currentPage = page;
   if (page !== 'home') menu.classList.remove('run-summary');
   menu.dataset.current = page;
   previewLast = 0;
-  document.querySelectorAll<HTMLElement>('[data-page]').forEach(el => { el.hidden = el.dataset.page !== page; });
+  document.querySelectorAll<HTMLElement>('[data-page]').forEach(el => { el.hidden = el.dataset.page !== (page==='effects'?'models':page); });
   document.querySelectorAll<HTMLElement>('[data-tab]').forEach(el => el.classList.toggle('active', el.dataset.tab === page));
   if (page === 'levels') renderLevels();
-  if (page === 'models') {
+  if (page === 'models'||page==='effects') {
     applyTheme(libraryTheme);
     showLibrary();
   } else applyTheme(selected===4?10:selected===3?8:selected===2?6:selected===1?5:0);
@@ -1204,13 +1207,13 @@ for(const category of Object.keys(modelGroups)){
  button.onclick=()=>{modelCategory=category;search.value='';showLibrary();};categoryBar.append(button);
 }
 function showLibrary(){
- stopPreviewSounds();viewerOpen=false;previewPlaying=false;viewer.hidden=true;controls.hidden=true;back.hidden=true;library.hidden=false;search.hidden=false;categoryBar.hidden=false;galleryStatus.hidden=false;
- document.querySelector('#model-title')!.textContent='Model Library';
+ stopPreviewSounds();viewerOpen=false;previewPlaying=false;viewer.hidden=true;controls.hidden=true;back.hidden=true;library.hidden=false;search.hidden=false;categoryBar.hidden=currentPage==='effects';galleryStatus.hidden=false;
+ document.querySelector('#model-title')!.textContent=currentPage==='effects'?'Effects Library':'Model Library';
  const generation=++galleryGeneration;
  const q=search.value.trim().toLowerCase();
- const indices=(q?modelNames.map((_,i)=>i):modelGroups[modelCategory]??[]).filter(i=>modelNames[i].toLowerCase().includes(q));
+ const indices=(currentPage==='effects'?[53]:q?modelNames.map((_,i)=>i).filter(i=>i!==53):modelGroups[modelCategory]??[]).filter(i=>modelNames[i].toLowerCase().includes(q));
  categoryBar.querySelectorAll('button').forEach(button=>button.classList.toggle('active',button.dataset.category===modelCategory&&!q));
- galleryStatus.textContent=(q?'Search results':modelCategory)+' · '+indices.length+' models';
+ galleryStatus.textContent=currentPage==='effects'?indices.length+' effect'+(indices.length===1?'':'s'):(q?'Search results':modelCategory)+' · '+indices.length+' models';
  library.replaceChildren();
  if(!indices.length){const empty=document.createElement('p');empty.className='gallery-empty';empty.textContent=q?'No matching models.':'New models coming soon.';library.append(empty);return;}
  const pending:{index:number;img:HTMLImageElement;key:string}[]=[];
@@ -1224,11 +1227,11 @@ function showLibrary(){
  library.append(button);
  }
  function batch(){
- if(generation!==galleryGeneration||viewerOpen||currentPage!=='models'||!pending.length)return;
+ if(generation!==galleryGeneration||viewerOpen||(currentPage!=='models'&&currentPage!=='effects')||!pending.length)return;
  const {index,img,key}=pending.shift()!;
  silentPreviewDepth++;
  try{
- loadModel(index);previewAnimation(index===48?1:index===47?1:index===43?2:index===38?1.2:index===37?2:index===36?.45:index===34?.8:index===32?1.2:thumbPose[index]??0);
+ loadModel(index);previewAnimation(index===53?1.55:index===48?1:index===47?1:index===43?2:index===38?1.2:index===37?2:index===36?.45:index===34?.8:index===32?1.2:thumbPose[index]??0);
  const bounds=new T.Box3().setFromObject(previewRoot),center=bounds.getCenter(new T.Vector3());
  const radius=Math.max(.6,bounds.getSize(new T.Vector3()).length())*1.35;
  thumbCamera.position.copy(center).add(new T.Vector3(.65,.48,1).normalize().multiplyScalar(radius));thumbCamera.lookAt(center);
@@ -1273,6 +1276,7 @@ switchPage('home');
 document.querySelector<HTMLButtonElement>('#browse-levels')!.onclick = () => switchPage('levels');
 const animationButton = document.querySelector<HTMLButtonElement>('#toggle-animation')!;
 animationButton.onclick = () => {
+  if(previewSoundModel===53&&previewTime>=FIREWORK_DURATION){previewTime=0;previewSoundTime=-1;}
   previewPlaying = !previewPlaying;
   if(!previewPlaying)stopPreviewSounds();
   animationButton.textContent = previewPlaying ? 'Pause animation' : 'Play animation';
