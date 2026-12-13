@@ -1363,7 +1363,7 @@ function frame(now:number) {
   const launchProgress=T.MathUtils.clamp(distance/2.2,0,1);
   const portalHeight=portalLaunch?.65*4*launchProgress*(1-launchProgress):0;
   ball.position.set(x,state==='ready'?.23:y+portalHeight,-distance);
-  ball.scale.setScalar(state==='ready'?.65:portalLaunch?.65+.35*launchProgress:1);
+  if(state==='ready'||state==='playing')ball.scale.setScalar(state==='ready'?.65:portalLaunch?.65+.35*launchProgress:1);
   const cameraDistance=state==='dying'||state==='ended'?deathCamera:distance;
   if(state==='menu'||state==='ready'||Math.abs(cameraDistance-cameraTrack)>2)cameraTrack=cameraDistance;
   else if(state!=='paused')cameraTrack=T.MathUtils.lerp(cameraTrack,cameraDistance,1-Math.exp(-45*dt));
@@ -1726,7 +1726,7 @@ themeLevels.forEach((theme,index)=>{
   const button=document.createElement('button');button.className='theme-card';
   const swatch=document.createElement('span');swatch.style.background=themeImages[index]?'url("'+new URL(themeImages[index],document.baseURI).href+'") center/cover':'linear-gradient(#'+theme.sky.toString(16).padStart(6,'0')+',#'+theme.colors[0].toString(16).padStart(6,'0')+')';
   const name=document.createElement('strong');name.textContent=theme.name;button.append(swatch,name);
-  button.onclick=()=>{libraryTheme=index;applyTheme(index);themePanel.hidden=true;document.querySelector('#theme-open')!.textContent=theme.name;if(!viewerOpen)showLibrary();else {styleSpacePreview();silentPreviewDepth++;try{previewAnimation(previewTime);}finally{silentPreviewDepth--;}}};
+  button.onclick=()=>{libraryTheme=index;applyTheme(index);themePanel.hidden=true;document.querySelector('#theme-open')!.textContent=theme.name;if(!viewerOpen)showLibrary();else {if(previewSoundModel===54||previewSoundModel===55)loadModel(previewSoundModel);styleSpacePreview();silentPreviewDepth++;try{previewAnimation(previewTime);}finally{silentPreviewDepth--;}}};
   button.dataset.theme=String(index);themePanel.append(button);
 });
 const themeButton=document.querySelector<HTMLButtonElement>('#theme-open')!;
