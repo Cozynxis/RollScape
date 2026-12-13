@@ -343,3 +343,18 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 .weekly-progress{height:7px;background:#071c32;border-radius:10px;overflow:hidden;}
 .weekly-progress span{display:block;height:100%;background:linear-gradient(90deg,#35a9ed,#9beeff);border-radius:10px;}
 .weekly-play{display:block;text-align:center;background:linear-gradient(#35a75f,#20834b);border:1px solid #8ce2a4;border-radius:8px;padding:11px;color:white;font-size:16px;font-weight:800;letter-spacing:.6px;}
+
+/* Minimal portrait weekly level selection */
+[data-page="levels"]>h2{display:none;}
+#level-list{padding:4px 8px 12px;}
+#level-list .level-entry,#level-list .level-entry.active{display:flex;flex-direction:column;align-items:center;gap:12px;width:min(340px,100%);background:none;border:0;box-shadow:none;border-radius:0;overflow:visible;}
+#level-list .level-entry:hover{transform:none;}
+.weekly-name{font-size:clamp(23px,3.8vh,34px);color:#ffd27b;}
+#level-list .level-art{width:auto;height:clamp(120px,39vh,420px);aspect-ratio: 5/8;max-height:none;flex-shrink:0;border-radius:2px;clip-path:polygon(6% 0,94% 0,100% 100%,0 100%);transition:filter .18s,transform .18s;}
+#level-list .level-entry:hover .level-art{filter:brightness(1.1);transform:scale(1.025);}
+#level-list .level-art i{top:12%;height:100%;width:100%;left:0;transform:perspective(130px) rotateX(38deg);}
+#level-list .level-art b{width:24%;left:38%;bottom:16%;}
+.weekly-score{font-size:clamp(32px,6vh,58px);font-weight:900;color:#ffc65e;line-height:1;text-shadow:0 3px #0003;}
+.weekly-diamonds{display:flex;align-items:center;gap:8px;color:#8bd9ed;font-size:clamp(23px,4vh,36px);font-weight:800;line-height:1;}
+.weekly-diamonds svg{width:30px;height:28px;}
+.weekly-diamonds small{font-size:.72em;}
