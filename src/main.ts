@@ -1098,19 +1098,23 @@ function makeCheckpointGate(lanes:number[],row:number,pct:number,parent:T.Object
  const gold=new T.MeshBasicMaterial({color:0xffcf65,transparent:true,opacity:.68,depthWrite:false});
  const glass=new T.MeshBasicMaterial({color:0xffcb55,transparent:true,opacity:.075,depthWrite:false,side:T.DoubleSide});
  const add=(g:T.BufferGeometry,m:T.MeshBasicMaterial,x:number,y:number,z=0)=>{const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.userData.baseOpacity=m.opacity;root.add(mesh);return mesh;};
- add(new T.PlaneGeometry(width,1.35),glass,0,.72);
- for(let i=0;i<5;i++){add(new T.BoxGeometry(.92,.025,.55),gold,i-2,.035);}
+ add(new T.PlaneGeometry(width,2.25),glass,0,1.15);
+ for(let i=0;i<5;i++){add(new T.BoxGeometry(.92,.025,.22),gold,i-2,.035);}
+ const scan=new T.MeshBasicMaterial({color:0xffe6a1,transparent:true,opacity:.32,depthWrite:false,blending:T.AdditiveBlending});
+ for(let i=0;i<4;i++){const beam=add(new T.PlaneGeometry(5,.045),scan,0,.3+i*.5,.02);beam.userData.scanIndex=i;}
+ for(const side of [-1,1]){add(new T.BoxGeometry(.055,2.2,.055),gold,side*2.47,1.12);add(new T.BoxGeometry(.38,.055,.055),gold,side*2.28,2.22);}
  for(const side of [-1,1]){for(let i=0;i<3;i++)add(new T.BoxGeometry(.42,.035,.025),gold,side*2.15,.22+i*.18);}
- add(new T.BoxGeometry(width,.025,.025),gold,0,1.35);
+ add(new T.BoxGeometry(width,.025,.025),gold,0,2.25);
  const c=document.createElement('canvas');c.width=1024;c.height=256;const ctx=c.getContext('2d')!;ctx.font='bold 110px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#ffb52e';ctx.shadowBlur=18;ctx.fillStyle='#ffe5a0';ctx.fillText('CHECKPOINT',512,128,970);
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
  const label=new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.95,depthWrite:false,side:T.DoubleSide});
- add(new T.PlaneGeometry(3.4,.65),label,0,1.55,.025);
+ add(new T.PlaneGeometry(3.8,.72),label,0,2.05,.025);
+ root.userData.animate=(time:number)=>{root.traverse(o=>{if(o.userData.scanIndex!==undefined)o.position.y=.12+((time*.8+o.userData.scanIndex*.53)%2.05);});};
  parent.add(root);if(parent===course)checkpointMarks.push(root);return root;
 }
 function updateCheckpointGates(dt:number){
  if(state==='paused')return;
- for(const gate of checkpointMarks){if(gate.userData.fade<0)continue;gate.userData.fade+=dt;const p=T.MathUtils.clamp(gate.userData.fade/.5,0,1);gate.visible=p<1;gate.scale.y=1+.12*p;gate.traverse(o=>{if(o instanceof T.Mesh&&o.material instanceof T.MeshBasicMaterial)o.material.opacity=o.userData.baseOpacity*(1-p)*(1-p);});}
+ for(const gate of checkpointMarks){if(gate.userData.fade<0){gate.userData.animate(performance.now()/1000);continue;}gate.userData.fade+=dt;const p=T.MathUtils.clamp(gate.userData.fade/.5,0,1);gate.visible=p<1;gate.scale.y=1+.12*p;gate.traverse(o=>{if(o instanceof T.Mesh&&o.material instanceof T.MeshBasicMaterial)o.material.opacity=o.userData.baseOpacity*(1-p)*(1-p);});}
 }
 function prepareCheckpoints(){
  for(const mark of checkpointMarks){mark.removeFromParent();const materials=new Set<T.MeshBasicMaterial>();mark.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();if(o.material instanceof T.MeshBasicMaterial)materials.add(o.material);}});for(const m of materials){m.map?.dispose();m.dispose();}}
@@ -1128,14 +1132,15 @@ function prepareCheckpoints(){
 const checkpointAudio=new Audio(new URL('sounds/Checkpoint.mp3',document.baseURI).href);
 checkpointAudio.preload='auto';checkpointAudio.volume=.20;
 function playCheckpointSound(){checkpointAudio.pause();checkpointAudio.currentTime=0;void checkpointAudio.play().catch(e=>console.warn('Checkpoint audio:',e));}
-function captureCheckpoint(){
- if(debugRun||sideDebug||checkpointNext>80||jumpStart!==null||Math.abs(y-BALL_RADIUS)>.03)return;
- const mark=checkpointMarks.find(m=>m.userData.checkpointPct>=checkpointNext&&Math.abs(m.position.z+distance)<.65&&Math.abs(x)<=2.5&&tiles.has(Math.round(x)+':'+Math.round(distance)));
+function captureCheckpoint(previousDistance:number){
+ if(checkpointNext>80)return;
+ const mark=checkpointMarks.find(m=>m.userData.checkpointPct>=checkpointNext&&previousDistance<=-m.position.z&&distance>=-m.position.z);
  if(!mark)return;
  checkpointNext=mark.userData.checkpointPct+20;
  for(const gate of checkpointMarks)if(gate.userData.checkpointPct<checkpointNext&&gate.userData.fade<0)gate.userData.fade=0;
  playCheckpointSound();
- checkpoint={distance,x,theme:activeTheme,music:forestMusic.currentTime,tiles:[...tiles],gems:gems.map(g=>g.visible),special:specialTiles.map(t=>({age:t.age,touched:t.touched,activation:t.root.userData.activationDistance})),pads:jumpPads.map(p=>p.hit),cannons:themeCannons.map(c=>c.fired),heard:[...heardCubes],rotation:ball.rotation.clone(),phrase:lastForestPhrase};
+ const safeLane=(mark.userData.lanes as number[]).reduce((a,b)=>Math.abs(a-x)<Math.abs(b-x)?a:b);
+ checkpoint={distance:-mark.position.z,x:safeLane,theme:activeTheme,music:Math.max(0,forestMusic.currentTime-(distance+mark.position.z)/levels[selected].speed),tiles:[...tiles],gems:gems.map(g=>g.visible),special:specialTiles.map(t=>({age:t.age,touched:t.touched,activation:t.root.userData.activationDistance})),pads:jumpPads.map(p=>p.hit),cannons:themeCannons.map(c=>c.fired),heard:[...heardCubes],rotation:ball.rotation.clone(),phrase:lastForestPhrase};
  const el=document.createElement('div');el.className='diamond-pickup checkpoint-popup';el.textContent='CHECKPOINT!';document.body.append(el);diamondPopups.push({el,position:new T.Vector3(x,y,-distance),age:0});
 }
 function resumeCheckpoint(){
@@ -1536,7 +1541,7 @@ function frame(now:number) {
     if(state==='playing') {
       if(y< BALL_RADIUS-.22)end(false);
       else if(distance>=length)end(true);
-      else captureCheckpoint();
+      else captureCheckpoint(previousDistance);
     }
     const percent=Math.min(100,Math.floor(distance/length*100))+'%';
     if(progress.textContent!==percent){progress.textContent=percent;}
@@ -1773,7 +1778,7 @@ function loadModel(index: number) {
   }
   previewSoundModel=index;previewSoundTime=-1;previewSpeed=modelSpeed(index);
   previewAnimation = () => {};
-  if(index===56){makeCheckpointGate([-1,0,1],0,0,previewRoot);}
+  if(index===56){const gate=makeCheckpointGate([-2,-1,0,1,2],0,0,previewRoot);previewAnimation=gate.userData.animate;}
   else if(index===54||index===55){const portal=makeLevelPortal(previewRoot,index===54?'start':'finish',libraryTheme);if(index===55)portal.position.z=2;previewAnimation=portal.userData.portalAnimate;}
   else if(index===53){const effect=makeFirework(previewRoot);previewAnimation=effect.animate;}
   else if(index===52){const crusher=makeCrusher(previewRoot,'drop');previewAnimation=crusher.animate;}
