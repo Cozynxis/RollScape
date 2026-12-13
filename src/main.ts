@@ -1125,7 +1125,7 @@ function prepareCheckpoints(){
   }
  }
 }
-const checkpointAudio=new Audio(import.meta.env.BASE_URL+'sounds/Checkpoint.mp3');
+const checkpointAudio=new Audio(new URL('sounds/Checkpoint.mp3',document.baseURI).href);
 checkpointAudio.preload='auto';checkpointAudio.volume=.20;
 function playCheckpointSound(){checkpointAudio.pause();checkpointAudio.currentTime=0;void checkpointAudio.play().catch(e=>console.warn('Checkpoint audio:',e));}
 function captureCheckpoint(){
