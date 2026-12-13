@@ -358,3 +358,14 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 .weekly-diamonds{display:flex;align-items:center;gap:8px;color:#8bd9ed;font-size:clamp(23px,4vh,36px);font-weight:800;line-height:1;}
 .weekly-diamonds svg{width:30px;height:28px;}
 .weekly-diamonds small{font-size:.72em;}
+
+/* Weekly cover polish */
+#menu[data-current="levels"]{background:radial-gradient(ellipse at 50% 8%,#357d9c 0%,#245c80 42%,#102b46 100%);}
+#level-list .level-entry,#level-list .level-entry.active{gap:clamp(8px,1.8vh,18px);width:min(420px,100%);}
+#level-list .level-art{isolation:isolate;perspective:none;height:clamp(140px,44vh,480px);aspect-ratio:5/8;background:linear-gradient(#65c9e6 0%,#b5e5e4 42%,#208c9f 100%);}
+#level-list .level-art::before{content:"";position:absolute;inset:20% 0 0;background:#398c9d;clip-path:polygon(0 40%,20% 8%,38% 36%,65% 0,100% 42%,100% 100%,0 100%);opacity:.65;}
+#level-list .level-art i{z-index:1;top:15%;left:0;width:100%;height:85%;transform:none;clip-path:polygon(36% 0,64% 0,100% 100%,0 100%);background:repeating-linear-gradient(90deg,transparent 0 19%,#245c3766 19% 20%),repeating-linear-gradient(0deg,#77bc66 0 26px,#386d48 26px 28px);}
+#level-list .level-art b{z-index:3;display:block;position:absolute;transform:none;width:25%;height:auto;aspect-ratio:1;left:37.5%;bottom:16%;background:radial-gradient(circle at 32% 26%,#ffab79,#f34d35 52%,#b91f25 100%);box-shadow:0 9px 10px #17382c66;}
+.weekly-name{font-weight:900;letter-spacing:.3px;color:#ffe091;text-shadow:0 2px 3px #15334b66;}
+.weekly-score{font-variant-numeric:tabular-nums;letter-spacing:-1px;}
+.weekly-diamonds{font-variant-numeric:tabular-nums;gap:10px;}
