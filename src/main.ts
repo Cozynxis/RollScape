@@ -1,4 +1,4 @@
-import {mountSuggestions} from './suggestions';
+import {mountSuggestions,mountWeeklyRating} from './suggestions';
 import {makeFirework,FIREWORK_DURATION} from './effects/firework';
 import { makeCrusher } from './models/crusher';
 import { makeLightBeam } from './models/lightBeam';
@@ -1863,7 +1863,7 @@ function renderLevels() {
       audio.onended=()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();};
       void audio.play().catch(()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();});
     };
-    wrapper.append(card,cd);list.append(wrapper);
+    wrapper.append(card,cd);list.append(wrapper,mountWeeklyRating(level.name));
     updateWeeklyClock();
   });
 }
