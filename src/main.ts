@@ -384,7 +384,13 @@ function applyTheme(index: number) {
 }
 const forestMusic=new Audio(new URL('music/03. Forest.mp3',document.baseURI).href);
 forestMusic.preload='auto';forestMusic.volume=.65;
+// At 6.25 tiles/second, every 0.48 s musical beat is exactly three tiles.
+const forestBeatSeconds = .48;
+const forestTilesPerBeat = 3;
 const forestChanges=[{time:15.36,theme:1},{time:46.08,theme:2},{time:80.64,theme:0}];
+let forestAudioFailed = false;
+let lastForestPhrase = -1;
+let forestAccent = 0;
 const forestJumps=[48,108,174,234,300,366,426,492,558,624];
 function forestRoute(row:number){
  const centers=[0,-1,-2,-1,0,1,2,1,0,1,0,-1,-2,-1,0,1,2,1,0,-1,0,1,0,-1,0,1,0,-1,0];
@@ -395,8 +401,13 @@ function forestRoute(row:number){
  if(forestJumps.some(j=>row>=j-7&&row<=j+9))return row===forestJumps.find(j=>j===row)?[0]:lanes.filter(l=>Math.abs(l)<=1);
  if(p>=18)return lanes.filter(l=>Math.abs(l-center)<=1||Math.abs(l-next)<=1);
  if(p<5)return lanes.filter(l=>Math.abs(l-center)<=1||Math.abs(l-centers[(n+centers.length-1)%centers.length])<=1);
- const width=n%5===2?0:n%3===0?2:1;
- return lanes.filter(l=>Math.abs(l-center)<=width);
+ // Each 8-beat phrase (24 tiles) has its own character: broad, narrow,
+ // then a brief single-file section. Widen transitions before steering.
+ const phraseShape=n%8;
+ const width=phraseShape===0||phraseShape===5?2:phraseShape===3?0:1;
+ const narrowBeat=width===0 && p>=7 && p<=14;
+ const activeWidth=narrowBeat?0:Math.max(1,width);
+ return lanes.filter(l=>Math.abs(l-center)<=activeWidth);
 }
 function buildCourse() {
   for (const child of [...course.children]) {
@@ -462,7 +473,15 @@ function buildCourse() {
     tiles.add(lane+':'+row);
     mesh(box, trim, lane, -0.12, -row);
     mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], lane, 0.006, -row);
-    if(selected===0&&row>12&&row<length-8&&row%9===0&&forestRoute(row).length>=3&&lane===forestRoute(row)[Math.floor(row/9)%2?0:forestRoute(row).length-1] && !jumpApproach) {
+    // Musical obstacles: every third beat, plus alternating off-beat
+    // counter-rhythms only on wide stretches. Never block a jump approach.
+    const forestLanes=selected===0?forestRoute(row):[];
+    const primaryForestObstacle=row%9===0 && forestLanes.length>=3;
+    const forestCounterBeat=row%12===6 && forestLanes.length>=4;
+    const forestObstacleLane=primaryForestObstacle
+      ?forestLanes[Math.floor(row/9)%2?0:forestLanes.length-1]
+      :forestCounterBeat?forestLanes[Math.floor(row/12)%2?forestLanes.length-1:0]:null;
+    if(selected===0&&row>15&&row<length-12&&!jumpApproach&&forestObstacleLane===lane) {
       reserve(lane,row);
       const o = makeObstacle(lane, row);
       obstacles.push({mesh:o,lane,row,moving:false});
@@ -587,6 +606,23 @@ if(selected===4){
     }
     themeCannons.push({ row, theme, animate: cannon.animate, fired: false, beam: cannon.beam });
   }
+  // Actual forest-tree models populate both banks without occupying a lane.
+  // Trees grow in as they enter the camera, with a subtle wind animation.
+  if(selected===0) for(let row=18;row<length-18;row+=12){
+    const side=Math.floor(row/12)%2?1:-1;
+    const choice=Math.floor(row/12)%3;
+    const tree=(choice===0?createLargeTree():choice===1?createMediumTree():createMiniTree()).tree;
+    const base=tree.scale.x;
+    tree.position.set(side*(4.5+(row%5)*.4),-.10,-row);
+    tree.rotation.y=(row%11)*.27;
+    tree.scale.setScalar(0);
+    course.add(tree);
+    palms.push({row,animate:(time:number)=>{
+      const reveal=T.MathUtils.smoothstep(time,0,.68);
+      tree.scale.setScalar(base*reveal);
+      tree.rotation.z=Math.sin(time*1.6+row*.14)*.017*reveal;
+    }});
+  }
   // Low-poly mountain scenery alongside the forest track.
   if(selected<2) for (let i = 0; i < Math.ceil(length / 4) + 4; i++) {
     const side = i % 2 ? 1 : -1;
@@ -663,7 +699,10 @@ async function enterLevel(index: number) {
 function beginRun() {
   if (state !== 'ready' || transitioning) return;
   state = 'playing';
-  if(selected===0)void forestMusic.play().catch(()=>{});
+  if(selected===0){
+    forestAudioFailed=false;
+    void forestMusic.play().catch(()=>{forestAudioFailed=true;});
+  }
   ready.hidden = true;
   document.body.classList.remove('ready');
   document.body.classList.add('playing');
@@ -688,6 +727,7 @@ function sphereBox(cx:number,cy:number,cz:number,hx:number,hy:number,hz:number){
 }
 function start() {
   forestMusic.pause();forestMusic.currentTime=0;
+  forestAudioFailed=false;lastForestPhrase=-1;forestAccent=0;
   switchPage('home');
   applyTheme(selected===4?10:selected===3?8:selected===2?6:selected===1?5:0);
   x=target=distance=0;
@@ -756,7 +796,11 @@ function pause() {
     menu.classList.add('run-summary');
   }else if(state==='paused') {
     state='playing';
-    if(selected===0){applyTheme(forestChanges.reduce((theme,c)=>c.time<=distance/levels[selected].speed?c.theme:theme,0));void forestMusic.play().catch(()=>{});}
+    if(selected===0){
+      applyTheme(forestChanges.reduce((theme,c)=>c.time<=forestMusic.currentTime?c.theme:theme,0));
+      forestAudioFailed=false;
+      void forestMusic.play().catch(()=>{forestAudioFailed=true;});
+    }
     menu.hidden=true;
     document.body.classList.add('playing');
   }
@@ -805,8 +849,30 @@ function frame(now:number) {
     target=T.MathUtils.clamp(target+dx,-2.15,2.15);
     const oldX=x;
     x=target;
-    distance += levels[selected].speed * dt;
-    if(selected===0){const time=distance/levels[selected].speed;const theme=forestChanges.reduce((v,c)=>time>=c.time?c.theme:v,0);if(activeTheme!==theme)applyTheme(theme);if(!forestMusic.paused&&Math.abs(forestMusic.currentTime-time)>.18)forestMusic.currentTime=Math.min(time,Number.isFinite(forestMusic.duration)?forestMusic.duration:time);}
+    const previousDistance=distance;
+    // The soundtrack is the master clock: never repeatedly seek the MP3 to
+    // correct an independent game timer (which previously caused audio skips).
+    if(selected===0){
+      if(forestMusic.ended)distance=length;
+      else if(!forestMusic.paused)distance=Math.min(length,forestMusic.currentTime*levels[selected].speed);
+      else if(forestAudioFailed)distance=Math.min(length,distance+levels[selected].speed*dt);
+      const time=distance/levels[selected].speed;
+      const theme=forestChanges.reduce((v,c)=>time>=c.time?c.theme:v,0);
+      if(activeTheme!==theme){
+        applyTheme(theme);
+        forestAccent=1;
+        shake=Math.max(shake,.19);
+        if(previousDistance>0){playSound('portal');burst(new T.Vector3(x,.55,-distance-2.5),12);}
+      }
+      const beat=Math.floor(time/forestBeatSeconds+1e-4);
+      const phrase=Math.floor(beat/8);
+      if(phrase>lastForestPhrase){
+        lastForestPhrase=phrase;
+        if(phrase>0){forestAccent=Math.max(forestAccent,.65);if(phrase%4===0)shake=Math.max(shake,.075);}
+      }
+    }else distance+=levels[selected].speed*dt;
+    const simDt=selected===0&&!forestAudioFailed
+      ?Math.min(.04,Math.max(0,(distance-previousDistance)/levels[selected].speed)):dt;
     if(selected===2&&activeTheme===6&&distance>=210)applyTheme(7);
     if(selected===3&&activeTheme===8&&distance>=240)applyTheme(9);
     if(selected===4&&activeTheme===10&&distance>=237)applyTheme(11);
@@ -837,7 +903,7 @@ function frame(now:number) {
         }
       }
       if(tile.age>=0) {
-        tile.age+=dt;
+        tile.age+=simDt;
         const p=T.MathUtils.smoothstep(tile.age,0,.13);
         if(tile.kind==='move'||tile.kind==='auto') {
           tile.root.position.set(tile.lane+tile.dx*p,0,-tile.row-tile.dz*p);
@@ -852,14 +918,14 @@ function frame(now:number) {
     if(jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02&&vy<=0){vy=23*5.65/(2*levels[selected].speed);for(const pad of jumpPads)if(pad.root.position.x===lane&&pad.root.position.z===-row)pad.hit=distance/levels[selected].speed;playSound('jump');}
     prevRow=row;
     if(y > BALL_RADIUS||vy>0||!ground) {
-      vy-=23*dt;
-      y+=vy*dt;
+      vy-=23*simDt;
+      y+=vy*simDt;
     }
     if(ground&&y <= BALL_RADIUS&&y>-.15&&vy<=0) {
       y=BALL_RADIUS;
       vy=0;
     }
-    ball.rotation.x -= levels[selected].speed * dt / BALL_RADIUS;
+    ball.rotation.x -= (distance-previousDistance) / BALL_RADIUS;
     ball.rotation.z -= (x - oldX) / BALL_RADIUS;
     for (const gem of gems) {
       if (Math.abs(gem.position.z + distance) > 100 || gem.position.z + distance > 14) continue;
@@ -941,9 +1007,10 @@ function frame(now:number) {
     if (pad.root.position.z + distance > 14 || pad.root.position.z + distance < -100) continue;
     atModelSpeed(7,()=>pad.animate((animationTime-pad.hit)*modelSpeed(7)));
   }
-  pulseMaterial.emissiveIntensity = 0.35 + Math.sin(animationTime * 5) * 0.2;
+  forestAccent*=Math.exp(-dt*7);
+  pulseMaterial.emissiveIntensity = 0.35 + Math.sin(animationTime * 5) * 0.2 + (selected===0?forestAccent*.16:0);
   pink.emissiveIntensity = activeTheme === 2 ? 0.65 : 0.12;
-  trim.emissiveIntensity = activeTheme === 2 ? 0.85 + Math.sin(animationTime * 3) * 0.15 : 0;
+  trim.emissiveIntensity = (activeTheme === 2 ? 0.85 + Math.sin(animationTime * 3) * 0.15 : 0) + (selected===0?forestAccent*.14:0);
   for (const [index, chunk] of chunks) {
     chunk.visible = (index + 1) * 8 >= distance - 14 && index * 8 <= distance + 100;
   }
