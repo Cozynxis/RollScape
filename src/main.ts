@@ -748,6 +748,7 @@ if(selected===4){
     if('beam' in model)laserHazards.push({root:model.root,beam:model.beam as T.Group,kind:cueIndex===1?'tower':'cannon'});
     reserveFootprint(weeklyFootprint(lane,row,0,1)!);
     for(let r=row-6;r<=row;r++)reserve(lane,r);
+    if(cueIndex===2)model.root.userData.crusherHazard=true;
     model.root.userData.weeklyCue=cue;
     model.root.userData.weeklyAnimate=model.animate;
     model.root.userData.weeklyActivation=cueIndex===1?.9:cueIndex===2?1.42:1.82;
@@ -1351,9 +1352,18 @@ function frame(now:number) {
       if(Math.abs(hammer.row-distance)<12&&((previousAngle>.18&&angle<=.18)||(previousAngle<Math.PI-.18&&angle>=Math.PI-.18))){atModelSpeed(4,()=>playSound('boom'));shake=Math.max(shake,.23);}
       const headX = hammer.lane + Math.cos(angle) * 1.18;
       const headY = 0.35 + Math.sin(angle) * 1.18;
-      if (sphereBox(headX,headY,-hammer.row,.40,.40,.40)) { end(false); break; }
+      const armX=x-hammer.lane,armY=y-.35;
+      const along=armX*Math.cos(angle)+armY*Math.sin(angle);
+      const across=-armX*Math.sin(angle)+armY*Math.cos(angle);
+      const armDx=Math.max(.055-along,along-1.085,0),armDy=Math.max(Math.abs(across)-.105,0),armDz=Math.max(Math.abs(distance-hammer.row)-.115,0);
+      const bearingRadial=Math.max(0,Math.hypot(armX,armY)-.36),bearingDepth=Math.max(0,Math.abs(distance-hammer.row)-.375);
+      if (sphereBox(headX,headY,-hammer.row,.40,.40,.40)||armDx*armDx+armDy*armDy+armDz*armDz<BALL_RADIUS*BALL_RADIUS||bearingRadial*bearingRadial+bearingDepth*bearingDepth<BALL_RADIUS*BALL_RADIUS) { end(false); break; }
     }
     if(selected===0)for(const chunk of chunks.values())for(const gate of chunk.children){
+      if(state==='playing'&&gate.userData.crusherHazard&&Math.abs(gate.position.z+distance)<1.5){
+        const piston=gate.children.find(c=>c.userData.crusherPiston);
+        if(sphereBox(gate.position.x,gate.position.y+.05,gate.position.z,.45,.05,.45)||(piston&&sphereBox(gate.position.x,gate.position.y+piston.position.y+.33,gate.position.z,.40,.33,.40)))end(false);
+      }
       if(gate.userData.weeklyGate&&Math.abs(gate.userData.gateRow-distance)<1){
         const center=gate.userData.gateCenter;
         if([-1,1].some(side=>sphereBox(center+side,.55,-gate.userData.gateRow,.20,.55,.22)))end(false);
