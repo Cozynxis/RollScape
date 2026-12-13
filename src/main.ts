@@ -839,7 +839,7 @@ function frame(now:number) {
       gem.rotation.y += dt * 3.5;
       gem.rotation.z = Math.sin(distance * 0.9 + gem.position.z) * 0.18;
       gem.position.y = 0.55 + Math.sin(distance * 1.4 + gem.position.z) * 0.12;
-      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;document.querySelector('#diamond-count')!.textContent='◆ '+gems.filter(g=>!g.visible).length+' / 20';playSound('pickup');burst(gem.position,16);}
+      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;try{const key='rollscape-diamonds-'+selected;localStorage.setItem(key,String(Math.max(Number(localStorage.getItem(key))||0,gems.filter(g=>!g.visible).length)));}catch{}document.querySelector('#diamond-count')!.textContent='◆ '+gems.filter(g=>!g.visible).length+' / 20';playSound('pickup');burst(gem.position,16);}
     }
     for (const laser of lasers) {
       if (laser.row < distance - 14 || laser.row > distance + 100) continue;
@@ -1171,7 +1171,8 @@ function renderLevels() {
     try { saved = Number(localStorage.getItem('rollscape-best-' + index)) || 0; } catch {}
     const color = '#' + level.colors[0].toString(16).padStart(6,'0');
     const sky = '#' + level.sky.toString(16).padStart(6,'0');
-    card.innerHTML = '<div class="level-art forest-art" style="--sky:'+sky+';--tile:'+color+'"><i></i><b></b><span class="weekly-tag">WEEKLY CHALLENGE</span></div><div class="level-info"><div class="weekly-heading"><strong>'+level.name+'</strong><span class="rating">'+ '★'.repeat(level.stars) + '☆'.repeat(3-level.stars)+'</span></div><div class="weekly-progress-label"><span>Best progress</span><strong>'+saved+'%</strong></div><div class="weekly-progress"><span style="width:'+Math.max(0,Math.min(100,saved))+'%"></span></div><span class="weekly-play">▶ &nbsp; PLAY LEVEL</span></div>';
+    let diamonds=0;try{diamonds=Number(localStorage.getItem('rollscape-diamonds-'+index))||0;}catch{}
+    card.innerHTML = '<strong class="weekly-name">'+level.name+'</strong><div class="level-art forest-art" style="--sky:'+sky+';--tile:'+color+'"><i></i><b></b></div><div class="weekly-score">'+saved+'%</div><div class="weekly-diamonds"><svg viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M7 1h18l7 9-16 18L0 10z"/><path fill="none" stroke="#17465e" stroke-width="1.5" d="M0 10h32M7 1l4 9 5 18 5-18 4-9M11 10l5-9 5 9"/></svg><span>'+diamonds+'<small>/20</small></span></div>';
     card.onclick = () => { void enterLevel(index); };
     list.append(card);
   });
