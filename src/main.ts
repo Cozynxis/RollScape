@@ -902,6 +902,8 @@ function updateWeeklyClock(){
   const now=Date.now(),local=weeklyLocal(now),day=new Date(local).getUTCDay();
   const midnight=Math.floor(local/86400000)*86400000;
   let days=(8-day)%7;
+  const firstRelease=Date.UTC(2026,11,21,12);
+  if(local<firstRelease)days=Math.round((Date.UTC(2026,11,21)-midnight)/86400000);
   if(days===0&&local>=midnight+43200000)days=7;
   const wall=midnight+days*86400000+43200000;
   let release=wall;
@@ -922,7 +924,7 @@ function selectLevel(index: number) {
   state = 'menu';
   message.textContent = levels[selected].name;
   document.querySelector('#stars')!.textContent = '★'.repeat(levels[selected].stars) + '☆'.repeat(3 - levels[selected].stars);
-  document.querySelector('#level-number')!.textContent = 'WEEKLY LEVEL';
+  document.querySelector('#level-number')!.textContent = 'LEVEL';
   try { best = Number(localStorage.getItem('rollscape-best-' + selected) || 0) || 0; } catch { best = 0; }
   showRecord();
   play.textContent = 'Play';
@@ -2112,7 +2114,7 @@ document.addEventListener('pointerdown',e=>{if(!devMenu.contains(e.target as Nod
 const settingsPage=document.createElement('section');settingsPage.dataset.page='settings';settingsPage.hidden=true;settingsPage.className='settings-screen';
 settingsPage.innerHTML='<div class="settings-heading"><h2>Settings</h2><p>Customize your game.</p></div><div class="settings-group"><h3>Controls</h3><label for="control-sensitivity">Mouse sensitivity <output id="control-value"></output></label><input id="control-sensitivity" type="range" min="0.4" max="2.5" step="0.05"><div class="key-guide"><span><kbd>A</kbd> <kbd>D</kbd> Move</span><span><kbd>←</kbd> <kbd>→</kbd> Move</span></div></div><div class="settings-group"><h3>Audio</h3><label for="music-volume">Music volume <output id="music-value"></output></label><input id="music-volume" type="range" min="0" max="100" step="1"></div><div class="settings-group"><h3>Graphics</h3><label for="adaptive-quality">Automatic resolution <input id="adaptive-quality" type="checkbox"></label><p>Adjusts rendering quality when performance drops.</p></div><button id="control-reset">Restore defaults</button>';
 menu.append(settingsPage);
-const suggestionsTab=document.createElement('button');suggestionsTab.dataset.tab='suggestions';suggestionsTab.innerHTML='<span aria-hidden="true">◇</span><span>Suggestions</span>';settingsTab.after(suggestionsTab);
+const suggestionsTab=document.createElement('button');suggestionsTab.dataset.tab='suggestions';suggestionsTab.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6m-5 3h4M8 15c0-2-3-3-3-7a7 7 0 0 1 14 0c0 4-3 5-3 7l-1 1H9z"/></svg><span>Suggestions</span>';settingsTab.after(suggestionsTab);
 const suggestionsPage=document.createElement('section');suggestionsPage.dataset.page='suggestions';suggestionsPage.className='community-page';suggestionsPage.hidden=true;menu.append(suggestionsPage);
 const loadSuggestions=mountSuggestions(suggestionsPage);suggestionsTab.onclick=()=>switchPage('suggestions');
 const controlSlider=settingsPage.querySelector<HTMLInputElement>('input')!;
