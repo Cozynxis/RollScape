@@ -935,7 +935,7 @@ document.querySelector<HTMLButtonElement>('#next')!.hidden = true;
 let transitioning = false;
 const fade = document.querySelector<HTMLElement>('#level-fade')!;
 const ready = document.querySelector<HTMLElement>('#ready-overlay')!;
-async function enterLevel(index: number) {
+async function enterLevel(index: number, entryCard?:HTMLElement) {
   if(transitioning)return;
   transitioning=true;
   syncMenuAudio();
@@ -945,7 +945,23 @@ async function enterLevel(index: number) {
   try{
     fade.getAnimations().forEach(animation=>animation.cancel());
     fade.style.opacity='0';
-    if(!reduced)await fade.animate([{opacity:0},{opacity:1}],{duration:75,fill:'forwards'}).finished;
+    if(entryCard&&!reduced){
+      const cover=entryCard.querySelector<HTMLElement>('.level-art');
+      if(cover){
+        const rect=cover.getBoundingClientRect();
+        const clone=cover.cloneNode(true) as HTMLElement;
+        clone.style.cssText='position:fixed;z-index:9999;pointer-events:none;overflow:hidden;margin:0;max-width:none;max-height:none;left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px;transform-origin:center;border-radius:8px;box-shadow:0 0 40px #0008;';
+        const img=clone.querySelector('img');if(img)img.style.cssText='width:100%;height:100%;object-fit:cover;display:block';
+        document.body.append(clone);
+        const scale=Math.max(innerWidth/Math.max(1,rect.width),innerHeight/Math.max(1,rect.height))*1.12;
+        try{
+          await clone.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:'translate('+(innerWidth/2-rect.left-rect.width/2)+'px,'+(innerHeight/2-rect.top-rect.height/2)+'px) scale('+scale+')',opacity:1,borderRadius:'0px'}],{duration:420,easing:'cubic-bezier(.45,.05,.22,1)',fill:'forwards'}).finished;
+          fade.style.opacity='1';
+          await clone.animate([{opacity:1},{opacity:0}],{duration:110,fill:'forwards'}).finished;
+        }finally{clone.remove();}
+      }
+    }
+    if(!reduced&&!entryCard)await fade.animate([{opacity:0},{opacity:1}],{duration:75,fill:'forwards'}).finished;
     fade.style.opacity='1';
     fade.getAnimations().forEach(animation=>animation.cancel());
     if(index===0)await weeklyBackgroundReady;
@@ -1994,7 +2010,7 @@ function renderLevels() {
     const image=new Image();image.alt=level.name+' level cover';
     image.decoding='async';image.onload=()=>{cover.replaceChildren(image);};
     image.src=new URL('Levelcovers/'+level.name+'.png',document.baseURI).href;
-    card.onclick = () => { void enterLevel(index); };
+    card.onclick = () => { void enterLevel(index,card); };
     card.style.position='relative';
     const timer=document.createElement('div');timer.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;margin:10px auto 0;color:#bceee8;font-size:12px;font-weight:700;letter-spacing:.08em';
     const caption=document.createElement('span');caption.textContent='NEW LEVEL IN';timer.append(caption);
