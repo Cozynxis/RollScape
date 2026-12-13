@@ -811,6 +811,8 @@ const ball=mesh(new T.SphereGeometry(BALL_RADIUS, 48, 32),ballMaterial, 0, BALL_
 scene.add(ball);
 let state:'menu'|'ready'|'playing'|'paused'|'dying'|'celebrating'|'ended'='menu',x=0,target=0,distance=0,y=BALL_RADIUS,vy=0,last=0,drag=false,px=0,prevRow=-1;
 const keys=new Set<string>();
+let sensitivity=1;try{sensitivity=T.MathUtils.clamp(Number(localStorage.getItem('rollscape-sensitivity')||1)||1,.4,2.5);}catch{}
+window.addEventListener('blur',()=>keys.clear());
 let best=0;
 try {
   best=Number(localStorage.getItem('rollscape-best-' + selected)||0)||0;
@@ -1061,7 +1063,7 @@ canvas.onpointerdown=e=> {
 canvas.onpointermove=e=> {
   if (state === 'playing' && (e.pointerType === 'mouse' || drag)) {
     const movement = e.pointerType === 'mouse' ? e.movementX : e.clientX - px;
-    target = T.MathUtils.clamp(target + movement * 5 / Math.min(innerWidth, 600), -2.15, 2.15);
+    target = T.MathUtils.clamp(target + movement * sensitivity * 5 / Math.min(innerWidth, 600), -2.15, 2.15);
     px=e.clientX;
   }
 };
@@ -1081,10 +1083,11 @@ function frame(now:number) {
   const dt=Math.min(.04,(now-last)/1000||0);
   last=now;
   if(state==='playing') {
-    const dx=(Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')))*6.5*dt;
+    const dx=(Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')))*7.5*dt;
     target=T.MathUtils.clamp(target+dx,-2.15,2.15);
     const oldX=x;
-    x=target;
+    x=T.MathUtils.lerp(x,target,1-Math.exp(-65*dt));
+    if(Math.abs(x-target)<.001)x=target;
     const previousDistance=distance;
     // The soundtrack is the master clock: never repeatedly seek the MP3 to
     // correct an independent game timer (which previously caused audio skips).
@@ -1302,7 +1305,7 @@ function frame(now:number) {
 }
 requestAnimationFrame(frame);
 
-type MenuPage = 'home' | 'levels' | 'models' | 'effects';
+type MenuPage = 'home' | 'levels' | 'models' | 'effects' | 'settings';
 let currentPage: MenuPage = 'home';
 const previewScene = new T.Scene();
 previewScene.add(new T.HemisphereLight(0xffffff, 0x64778a, 2.4));
@@ -1638,6 +1641,25 @@ themeButton.onclick=()=>{themePanel.hidden=!themePanel.hidden;if(!themePanel.hid
 document.addEventListener('pointerdown',e=>{if(!themePanel.hidden&&!themePanel.contains(e.target as Node)&&!themeButton.contains(e.target as Node))themePanel.hidden=true;});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!themePanel.hidden){themePanel.hidden=true;themeButton.focus();}});
 window.addEventListener('resize',()=>{if(!themePanel.hidden)positionThemeMenu();});
+const modelsTab=document.querySelector<HTMLButtonElement>('[data-tab="models"]');
+const effectsTab=document.querySelector<HTMLButtonElement>('[data-tab="effects"]');
+const settingsTab=document.createElement('button');settingsTab.dataset.tab='settings';settingsTab.innerHTML='<span style="font-size:22px">⚙</span><span>Settings</span>';
+if(modelsTab)modelsTab.before(settingsTab);
+const devMenu=document.createElement('div');devMenu.style.cssText='position:absolute;top:18px;right:18px;z-index:100;display:flex;flex-direction:column;align-items:flex-end;gap:6px';
+const devToggle=document.createElement('button');devToggle.textContent='☰';devToggle.setAttribute('aria-label','Open tools');devToggle.style.cssText='width:36px;height:36px;border:1px solid #ffffff44;border-radius:7px;background:#103d49;color:white;font-size:20px;cursor:pointer';
+const devItems=document.createElement('div');devItems.hidden=true;devItems.style.cssText='background:#103d49;border:1px solid #ffffff44;border-radius:8px;padding:5px;min-width:120px';
+for(const tab of [modelsTab,effectsTab])if(tab){tab.style.cssText='display:flex;width:100%;padding:10px;gap:8px;align-items:center;justify-content:center;color:white;background:transparent;border:0;cursor:pointer';devItems.append(tab);tab.addEventListener('click',()=>{devItems.hidden=true;devToggle.setAttribute('aria-expanded','false');});}
+devToggle.onclick=()=>{devItems.hidden=!devItems.hidden;devToggle.setAttribute('aria-expanded',String(!devItems.hidden));};
+devMenu.append(devToggle,devItems);menu.append(devMenu);
+document.addEventListener('pointerdown',e=>{if(!devMenu.contains(e.target as Node)){devItems.hidden=true;devToggle.setAttribute('aria-expanded','false');}});
+const settingsPage=document.createElement('section');settingsPage.dataset.page='settings';settingsPage.hidden=true;settingsPage.style.cssText='position:absolute;top:22%;left:50%;transform:translateX(-50%);width:min(420px,85vw);padding:24px;border:1px solid #ffffff44;border-radius:14px;background:#103d49e8;color:white;text-align:left';
+settingsPage.innerHTML='<h2 style="margin:0 0 20px">Settings</h2><label for="control-sensitivity">Mouse sensitivity <output id="control-value"></output></label><input id="control-sensitivity" type="range" min="0.4" max="2.5" step="0.05" style="width:100%;margin:16px 0;accent-color:#a9efdd"><p style="font-size:13px;opacity:.8">Move with your mouse or touchpad. Use A/D or arrow keys for keyboard control.</p><button id="control-reset" style="padding:8px 14px;border:1px solid #ffffff55;border-radius:6px;background:#23636b;color:white;cursor:pointer">Reset to default</button>';
+menu.append(settingsPage);
+const controlSlider=settingsPage.querySelector<HTMLInputElement>('input')!;
+const controlValue=settingsPage.querySelector('output')!;
+function syncControl(){controlSlider.value=String(sensitivity);controlValue.textContent=sensitivity.toFixed(2)+'×';try{localStorage.setItem('rollscape-sensitivity',String(sensitivity));}catch{}}
+controlSlider.oninput=()=>{sensitivity=Number(controlSlider.value);syncControl();};
+settingsPage.querySelector<HTMLButtonElement>('#control-reset')!.onclick=()=>{sensitivity=1;syncControl();};syncControl();
 document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(button => button.onclick = () => switchPage(button.dataset.tab as MenuPage));
 let dragButton=-1;
 previewCanvas.oncontextmenu=e=>e.preventDefault();
