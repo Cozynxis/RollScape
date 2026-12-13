@@ -444,6 +444,7 @@ function buildCourse() {
   const moverPlan=new Map<string,{kind:'move'|'auto';dx:number;dz:number;link?:number;tree?:boolean}>();
   const moverGaps=new Set<string>();
   const moverClearRows=new Set<number>();
+  const moverClearCells=new Set<string>();
   if(selected===0){
     let sectionIndex=0;
     for(let r=22;r<length-28;r+=12){
@@ -457,6 +458,7 @@ function buildCourse() {
       const add=(l:number,n:number,kind:'move'|'auto',dx:number,dz:number,link?:number,tree?:boolean)=>{
         moverPlan.set(l+':'+n,{kind,dx,dz,link,tree});
         moverGaps.add((l+dx)+':'+(n+dz));
+        for(let z=n-3;z<=n+dz+4;z++)for(let x=Math.min(l,l+dx);x<=Math.max(l,l+dx);x++)moverClearCells.add(x+':'+z);
       };
       if(variant===0)add(lane,r,'move',0,1);
       if(variant===1){add(lane,r,'move',0,1,r);add(common[1],r,'move',0,1,r);if(common.length>=3)add(common[2],r,'move',0,1,r);}
@@ -466,12 +468,12 @@ function buildCourse() {
         if(dest<=2&&forestRoute(r+2).includes(dest)&&edge!==lane&&dest!==lane){
           add(lane,r,'move',0,1,r);add(edge,r+2,'auto',1,0,r,true);
         }else if(common.length>=3&&common[2]===common[1]+1){
-          add(lane,r,'move',0,1,r);add(common[1],r+2,'auto',1,0,r,true);
+          add(lane,r,'move',0,1,r);add(common[2],r+2,'auto',-1,0,r,true);
         }else add(lane,r,'move',0,1);
       }
     }
   }
-  const free = (lane: number, row: number) => tiles.has(lane + ':' + row) && !occupied.has(lane + ':' + row) && !moverClearRows.has(row);
+  const free = (lane: number, row: number) => !(selected===0&&Math.abs(row-length*.73)<5&&lane===forestRoute(row)[Math.floor(forestRoute(row).length/2)]) && tiles.has(lane + ':' + row) && !occupied.has(lane + ':' + row) && !moverClearCells.has(lane+':'+row);
   const reserve = (lane: number, row: number) => occupied.add(lane + ':' + row);
   for(let row=-8;row<=length+5;row++) {
   for(let lane=-2;lane<=2;lane++) {
@@ -514,7 +516,7 @@ function buildCourse() {
       if(plannedMover.kind==='move'&&plannedMover.link!==undefined&&!plannedMover.tree&&specialTiles.some(t=>t!==tile&&t.link===tile.link&&t.kind==='move'))tile.root.children[tile.root.children.length-1].visible=false;
       if(plannedMover.tree){
         tile.root.userData.moverCargo=true;
-        const tree=createMiniTree().tree;tree.scale.multiplyScalar(.75);tree.position.set(0,.03,0);tile.root.add(tree);
+        const tree=(row%3===0?createLargeTree():row%3===1?createMediumTree():createMiniTree()).tree;tree.scale.multiplyScalar(.75);tree.position.set(0,.03,0);tile.root.add(tree);
       }
       reserve(lane,row);reserve(lane+plannedMover.dx,row+plannedMover.dz);continue;
     }
@@ -530,7 +532,7 @@ function buildCourse() {
     const forestObstacleLane=primaryForestObstacle
       ?forestLanes[Math.floor(row/9)%2?0:forestLanes.length-1]
       :forestCounterBeat?forestLanes[Math.floor(row/12)%2?forestLanes.length-1:0]:null;
-    if(selected===0&&row>15&&row<length-24&&!jumpApproach&&!moverClearRows.has(row)&&forestObstacleLane===lane&&!forestChanges.some(c=>Math.abs(row-c.time*levels[0].speed)<13)) {
+    if(selected===0&&row>15&&row<length-24&&!jumpApproach&&!moverClearCells.has(lane+':'+row)&&!(Math.abs(row-length*.73)<5&&lane===forestRoute(row)[Math.floor(forestRoute(row).length/2)])&&forestObstacleLane===lane&&!forestChanges.some(c=>Math.abs(row-c.time*levels[0].speed)<13)) {
       reserve(lane,row);
       const o = makeObstacle(lane, row);
       obstacles.push({mesh:o,lane,row,moving:false});
@@ -684,7 +686,7 @@ if(selected===4){
   }
   // Theme-specific scenery sits on supported outer track tiles.
   if(selected===0) for(let row=18;row<length-24;row+=3){
-    if(moverClearRows.has(row)||moverClearRows.has(row-1)||moverClearRows.has(row+1))continue;
+    
     if(forestJumps.some(j=>Math.abs(j-row)<10))continue;
     const lanes=forestRoute(row);
     if(lanes.length<3)continue;
@@ -724,7 +726,7 @@ if(selected===4){
   }
   // Fill unused forest edges without blocking mover approaches or the central route.
   if(selected===0)for(let row=16;row<length-24;row+=2){
-    if(forestThemeAt(row)===2||moverClearRows.has(row)||forestJumps.some(j=>Math.abs(j-row)<8))continue;
+    if(forestThemeAt(row)===2||forestJumps.some(j=>Math.abs(j-row)<8))continue;
     const lanes=forestRoute(row);
     if(lanes.length<3)continue;
     const edges=row%4===0?[lanes[0],lanes[lanes.length-1]]:[lanes[lanes.length-1],lanes[0]];
@@ -1158,7 +1160,7 @@ function frame(now:number) {
     if(selected===0)for(const chunk of chunks.values())for(const gate of chunk.children){
       if(gate.userData.weeklyGate&&Math.abs(gate.userData.gateRow-distance)<1){
         const center=gate.userData.gateCenter;
-        if([-1,1].some(side=>sphereBox(center+side,.55,-gate.userData.gateRow,.30,.55,.30)))end(false);
+        if([-1,1].some(side=>sphereBox(center+side,.55,-gate.userData.gateRow,.20,.55,.22)))end(false);
       }
     }
     for(const o of obstacles) {
@@ -1169,7 +1171,7 @@ function frame(now:number) {
         o.mesh.position.x = o.lane + Math.sin(distance * 0.7 + o.row) * 0.65;
         o.mesh.rotation.y = Math.sin(distance * 0.7 + o.row) * 0.12;
       }
-      if(state === 'playing' && sphereBox(o.mesh.position.x,o.mesh.userData.roller?.43:.48,-o.row,o.mesh.userData.roller?.43:.40,o.mesh.userData.roller?.43:.48,o.mesh.userData.roller?.22:.40)) {
+      if(state === 'playing' && sphereBox(o.mesh.position.x,o.mesh.userData.roller?.43:.48,-o.row,o.mesh.userData.roller?.43:selected===0?.27:.40,o.mesh.userData.roller?.43:.48,o.mesh.userData.roller?.22:selected===0?.29:.40)) {
         end(false);
         break;
       }
