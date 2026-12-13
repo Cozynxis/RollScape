@@ -378,7 +378,9 @@ function themeBackground(index:number):string{
 }
 const themeTint=new T.Color();
 const themeWhite=new T.Color(0xffffff);
+let debugThemeOverride:number|null=null;
 function applyTheme(index: number) {
+  if(debugThemeOverride!==null&&(state==='playing'||state==='paused'||state==='ready'))index=debugThemeOverride;
   canvas.style.transition='none';
   activeTheme = index;
   const theme = themes[index];
@@ -1053,7 +1055,38 @@ function autoPilotTarget(){
  }
  return choice;
 }
+const debugThemeMenu=document.createElement('div');
+debugThemeMenu.id='debug-theme-menu';debugThemeMenu.hidden=true;
+debugThemeMenu.style.cssText='position:fixed;inset:0;z-index:150;background:#07141d66;display:none;place-items:center;cursor:default';
+const debugThemePanel=document.createElement('section');
+debugThemePanel.style.cssText='width:min(440px,90vw);max-height:85vh;overflow:auto;background:#172e40;color:white;padding:22px;border-radius:12px;box-shadow:0 12px 40px #0006;cursor:default';
+debugThemeMenu.append(debugThemePanel);document.body.append(debugThemeMenu);
+let themeResume=false;
+function normalRunTheme(){return selected===0?forestThemeAt(distance):selected===2?(distance>=210?7:6):selected===3?(distance>=240?9:8):selected===4?(distance>=237?11:10):activeTheme;}
+function closeDebugTheme(){
+ debugThemeMenu.hidden=true;debugThemeMenu.style.display='none';
+ if(themeResume&&state==='paused')pause();
+ themeResume=false;
+}
+function openDebugTheme(){
+ if(state!=='playing'&&state!=='paused'&&state!=='ready')return;
+ themeResume=state==='playing';
+ if(themeResume)pause();
+ if(themeResume)pauseScreen.hidden=true;
+ keys.clear();drag=false;sideDrag=false;document.exitPointerLock?.();
+ debugThemeMenu.hidden=false;debugThemeMenu.style.display='grid';
+ debugThemePanel.innerHTML='<h2 style="margin:0 0 6px">Theme Debug</h2><p style="font-size:12px;opacity:.75;margin:0 0 16px">Choose a theme or restore the original level timeline.</p>';
+ const add=(name:string,index:number|null)=>{
+  const b=document.createElement('button');b.textContent=name;
+  b.style.cssText='display:block;width:100%;margin:5px 0;padding:10px;border:0;border-radius:6px;text-align:left;cursor:pointer;color:white;background:'+(debugThemeOverride===index?'#497c53':'#304858');
+  b.onclick=()=>{debugThemeOverride=index;applyTheme(index??normalRunTheme());debugThemePanel.querySelectorAll('button').forEach(el=>el.style.background='#304858');b.style.background='#497c53';closeDebugTheme();};
+  debugThemePanel.append(b);
+ };
+ add('Normal (level theme)',null);themeLevels.forEach((theme,index)=>add(theme.name,index));
+ const close=document.createElement('button');close.textContent='Close · F10';close.style.cssText='margin-top:12px;padding:10px;width:100%;cursor:pointer';close.onclick=closeDebugTheme;debugThemePanel.append(close);
+}
 function start() {
+  debugThemeOverride=null;themeResume=false;debugThemeMenu.hidden=true;debugThemeMenu.style.display='none';
   setSideDebug(false);
   document.querySelector('#game-over-screen')?.remove();
   document.querySelector('#complete-screen')?.remove();
@@ -1161,7 +1194,7 @@ pauseScreen.querySelector<HTMLButtonElement>('[data-exit]')!.onclick=()=>{
  setSideDebug(false);state='menu';ready.hidden=true;document.body.classList.remove('playing','ready');menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');
 };
 function pause() {
-  if(transitioning||debugPromptOpen||document.querySelector('#game-over-screen'))return;
+  if(!debugThemeMenu.hidden||transitioning||debugPromptOpen||document.querySelector('#game-over-screen'))return;
   if(state==='playing') {
     forestMusic.pause();state='paused';keys.clear();drag=false;
     document.body.classList.remove('playing');
@@ -1187,6 +1220,8 @@ play.onclick=()=> {
 document.querySelector<HTMLButtonElement>('#pause')!.onclick=pause;
 addEventListener('keydown',e=> {
   if(debugPromptOpen||transitioning)return;
+  if(e.code==='F10'){e.preventDefault();if(!e.repeat){if(debugThemeMenu.hidden)openDebugTheme();else closeDebugTheme();}return;}
+  if(!debugThemeMenu.hidden){if(e.key==='Escape'){e.preventDefault();closeDebugTheme();}return;}
   if(e.code==='F9'){
     e.preventDefault();if(e.repeat)return;
     if(sideDebug){setSideDebug(false);target=x;if(state==='playing')pause();return;}
@@ -1271,7 +1306,7 @@ function frame(now:number) {
       else if(forestAudioFailed)distance=Math.min(length,distance+levels[selected].speed*dt);
       const time=distance/levels[selected].speed;
       const theme=forestChanges.reduce((v,c)=>time>=c.time?c.theme:v,0);
-      if(activeTheme!==theme){
+      if(debugThemeOverride===null&&activeTheme!==theme){
         applyTheme(theme);
         forestAccent=1;
         shake=Math.max(shake,.19);
