@@ -423,3 +423,28 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 #menu[data-current="levels"] .weekly-diamonds{color:#d5e9ef;text-shadow:none;font-size:clamp(16px,4cqh,24px)}
 #menu button:focus-visible{outline:2px solid #b9ed88;outline-offset:3px}
 @media(max-height:560px){#menu:not(.run-summary){padding-top:10px;gap:5px}.home-hero h2{font-size:clamp(42px,8vw,80px)}#menu header h1{font-size:25px}#menu .menu-nav button{padding:5px}}
+
+/* Expanded front-end panels */
+#menu .settings-screen{width:min(720px,100%);flex:1;min-height:0;overflow:auto;padding:8px 4px 20px;text-align:left;scrollbar-width:thin}
+.settings-heading h2{font-size:30px;margin:0}
+.settings-heading p,.settings-group p{color:#aabdc8;font-size:13px;font-weight:500;margin:6px 0 12px}
+.settings-group{background:#1d3748;border:1px solid #ffffff19;border-radius:5px;padding:15px 20px;margin:12px 0}
+.settings-group h3{margin:0 0 15px;font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:#a9df76}
+.settings-group label{display:flex;align-items:center;justify-content:space-between;font-size:15px;gap:12px}
+.settings-group output{font-variant-numeric:tabular-nums;color:#c5ed9c}
+.settings-group input[type=range]{width:100%;margin:12px 0;accent-color:#a9df76}
+.settings-group input[type=checkbox]{width:20px;height:20px;accent-color:#a9df76}
+.key-guide{display:flex;gap:24px;color:#c4d2da;font-size:13px;flex-wrap:wrap}
+.key-guide kbd{display:inline-block;background:#102332;border:1px solid #ffffff35;border-bottom-width:3px;padding:4px 8px;border-radius:4px;color:white}
+#control-reset{background:#304858;border:1px solid #ffffff24;padding:10px 18px;border-radius:4px}
+#menu.run-summary{background:#102332c9;justify-content:center;gap:24px}
+#menu.run-summary header{display:none}
+#menu.run-summary .selector{width:min(540px,100%);justify-content:center}
+#menu.run-summary .arrow{display:none}
+#menu.run-summary .level-card{width:100%;background:#172e40;border:1px solid #ffffff30;border-radius:6px;padding:30px;box-shadow:0 8px #08192366}
+#menu.run-summary #message{font-size:clamp(24px,4vw,40px);margin:18px 0;color:#fff}
+#menu.run-summary #record{font-size:15px;color:#c1d3dc;margin:12px 0 24px}
+#menu.run-summary #play{width:100%;background:#a9df76;color:#17351e;border:0;border-radius:4px;text-shadow:none;box-shadow:0 4px #547f3e;font-size:21px;padding:13px}
+#menu.run-summary .menu-nav{position:absolute;bottom:0}
+#menu.run-summary.run-ended #message{color:#ffb6a2}
+#menu[data-current="settings"]{background:#152c40}
