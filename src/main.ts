@@ -614,7 +614,7 @@ if(selected===4){
     themeCannons.push({ row, theme, animate: cannon.animate, fired: false, beam: cannon.beam });
   }
   // Theme-specific scenery sits on supported outer track tiles.
-  if(selected===0) for(let row=18;row<length-18;row+=6){
+  if(selected===0) for(let row=18;row<length-24;row+=3){
     if(forestJumps.some(j=>Math.abs(j-row)<10))continue;
     const lanes=forestRoute(row);
     if(lanes.length<3)continue;
@@ -642,6 +642,18 @@ if(selected===4){
       }});
     }
   }
+  // Shared finish for every level: checker line and illuminated portal.
+  const finish=new T.Group();finish.position.z=-length;course.add(finish);
+  const gold=new T.MeshStandardMaterial({color:0xffb54a,roughness:.45});
+  const white=new T.MeshStandardMaterial({color:0xfff1cc});
+  const glow=new T.MeshBasicMaterial({color:0x8afaff});
+  for(let i=0;i<10;i++)for(let j=0;j<2;j++)
+    part(finish,new T.BoxGeometry(.5,.025,.25),(i+j)%2?gold:white,-2.25+i*.5,.035,-j*.25);
+  for(const side of [-1,1])part(finish,new T.BoxGeometry(.42,2.1,.55),gold,side*1.35,1.05,-3);
+  part(finish,new T.TorusGeometry(1.05,.17,12,48),gold,0,1.15,-3);
+  part(finish,new T.TorusGeometry(.89,.045,8,48),glow,0,1.15,-2.97);
+  const portal=part(finish,new T.CircleGeometry(.87,48),new T.MeshBasicMaterial({color:0x55dfea,transparent:true,opacity:.8,side:T.DoubleSide}),0,1.15,-3.02);
+  portal.rotation.y=0;
   // Low-poly mountain scenery alongside the forest track.
   if(selected<2) for (let i = 0; i < Math.ceil(length / 4) + 4; i++) {
     if(selected===0&&forestThemeAt(i*4)===2)continue;
@@ -791,7 +803,7 @@ function end(win:boolean) {
     }
     return;
   }
-  if(win) deathCamera=distance;
+  if(win) deathCamera=length;
   state='ended';
   document.body.classList.remove('playing');
   best=Math.max(best,Math.min(100,Math.floor(distance/length*100)));
@@ -800,6 +812,17 @@ function end(win:boolean) {
   }catch {
   }
   showRecord();
+  if(win){
+    menu.hidden=true;
+    const panel=document.createElement('div');panel.id='complete-screen';
+    panel.style.cssText='position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#0006;color:white;font-family:inherit';
+    const count=gems.filter(g=>!g.visible).length;
+    panel.innerHTML='<section style="width:min(380px,90vw);padding:36px 28px;background:#101827dc;border-radius:18px;text-align:center;box-shadow:0 12px 50px #0005"><div style="font-size:20px;font-weight:700">LEVEL COMPLETE</div><div style="font-size:72px;font-weight:900;margin:12px 0">100%</div><div style="height:12px;border-radius:20px;background:#79e5ff"></div><div style="font-size:26px;font-weight:700;margin:24px;color:'+(count<gems.length?'#ff6464':'#fff')+'">◆ '+count+' / '+gems.length+'</div><div style="display:flex;gap:12px"><button data-menu style="flex:1;padding:14px;border:0;border-radius:8px;font-weight:700;cursor:pointer">Menu</button><button data-replay style="flex:1;padding:14px;border:0;border-radius:8px;background:#79e5ff;font-weight:700;cursor:pointer">Replay</button></div></section>';
+    document.body.append(panel);
+    panel.querySelector('[data-menu]')!.addEventListener('click',()=>{panel.remove();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.hidden=false;switchPage('levels');});
+    panel.querySelector('[data-replay]')!.addEventListener('click',()=>{panel.remove();void enterLevel(selected);});
+    return;
+  }
   message.textContent=win?'Level complete!':'Run ended · '+Math.floor(distance/length*100)+'%';
   play.textContent='Play again';
   menu.hidden=false;
@@ -1002,11 +1025,14 @@ function frame(now:number) {
   if(state==='celebrating'){
     finishTime+=dt;
     const p=Math.min(1,finishTime/1.65);
-    y=BALL_RADIUS+Math.sin(p*Math.PI)*.95;
+    distance=length+3*p;
+    x=T.MathUtils.lerp(x,0,Math.min(1,dt*7));
+    y=T.MathUtils.lerp(BALL_RADIUS,1.15,p);
+    ball.scale.setScalar(Math.max(.001,1-T.MathUtils.smoothstep(p,.65,1)));
     ball.rotation.y+=dt*7;
     ball.rotation.x-=dt*3;
     if(finishTime-dt<.65&&finishTime>=.65)burst(new T.Vector3(x,y,-distance),48,true);
-    if(finishTime>=2.1){y=BALL_RADIUS;end(true);}
+    if(finishTime>=2.1){ball.visible=false;end(true);}
   }
   if(state!=='paused')for(let i=effects.length-1;i>=0;i--){const p=effects[i];p.age+=dt;p.velocity.y-=dt*4;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.rotation.x+=dt*5;p.mesh.scale.setScalar(Math.max(.01,1-p.age/p.life));if(p.age>=p.life){scene.remove(p.mesh);effects.splice(i,1);}}
   if(state==='dying') {
