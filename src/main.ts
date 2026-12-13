@@ -891,7 +891,7 @@ function selectLevel(index: number) {
   try { best = Number(localStorage.getItem('rollscape-best-' + selected) || 0) || 0; } catch { best = 0; }
   showRecord();
   play.textContent = 'Play';
-  progress.textContent = '0%'; document.querySelector('#diamond-count')!.textContent='◆ 0 / 20'; document.querySelector<HTMLElement>('#hud')!.style.setProperty('--progress','0%');
+  progress.textContent = '0%'; 
 }
 document.querySelector<HTMLButtonElement>('#prev')!.hidden = true;
 document.querySelector<HTMLButtonElement>('#next')!.hidden = true;
@@ -969,7 +969,7 @@ document.addEventListener('keydown',e=>{
   for(const o of obstacles){if(o.mesh.userData.roller)o.mesh.userData.roller(Math.max(0,(distance-o.row+4)/levels[selected].speed));if(o.moving){o.mesh.position.x=o.lane+Math.sin(distance*.7+o.row)*.65;o.mesh.rotation.y=Math.sin(distance*.7+o.row)*.12;}}
 
   progress.textContent=Math.floor(distance/length*100)+'%';
-  document.querySelector<HTMLElement>('#hud')!.style.setProperty('--progress',progress.textContent);
+  
   beginRun();
 });
 let shake=0, finishTime=0;
@@ -990,7 +990,26 @@ function sphereBox(cx:number,cy:number,cz:number,hx:number,hy:number,hz:number){
   return dx*dx+dy*dy+dz*dz<=BALL_RADIUS*BALL_RADIUS;
 }
 let debugRun=false;
+const diamondPopups:{el:HTMLDivElement;position:T.Vector3;age:number}[]=[];
+const diamondScreen=new T.Vector3();
+function clearDiamondPopups(){for(const p of diamondPopups)p.el.remove();diamondPopups.length=0;}
+function showDiamondPickup(position:T.Vector3,count:number){
+ const el=document.createElement('div');el.className='diamond-pickup';el.textContent=count+'/'+gems.length;document.body.append(el);
+ diamondPopups.push({el,position:position.clone(),age:0});
+}
+function updateDiamondPopups(dt:number){
+ for(let i=diamondPopups.length-1;i>=0;i--){
+ const p=diamondPopups[i];if(state!=='paused')p.age+=dt;
+ if(p.age>=.85||state==='menu'||state==='ended'){p.el.remove();diamondPopups.splice(i,1);continue;}
+ diamondScreen.copy(p.position);diamondScreen.y+=.55+p.age*.65;diamondScreen.project(camera);
+ const rect=canvas.getBoundingClientRect();
+ p.el.style.left=(rect.left+(diamondScreen.x+1)*rect.width/2)+'px';p.el.style.top=(rect.top+(1-diamondScreen.y)*rect.height/2)+'px';
+ p.el.style.opacity=String(diamondScreen.z>1||diamondScreen.z< -1?0:Math.min(1,(.85-p.age)/.25));
+ p.el.hidden=state==='paused';
+ }
+}
 function start() {
+  clearDiamondPopups();
   debugRun=false;
   portalLaunch=false;
   forestMusic.pause();forestMusic.currentTime=0;
@@ -1017,7 +1036,7 @@ function start() {
   document.body.classList.remove('playing');
   document.body.classList.add('ready');
   ready.hidden = false;
-  progress.textContent = '0%'; document.querySelector('#diamond-count')!.textContent='◆ 0 / 20'; document.querySelector<HTMLElement>('#hud')!.style.setProperty('--progress','0%');
+  progress.textContent = '0%'; 
   for (const chunk of chunks.values()) chunk.visible = true;
   for (const cannon of themeCannons) { cannon.fired = false; cannon.animate(0); }
   for (const hammer of hammers) hammer.pivot.rotation.z = hammerSwing(0, hammer.row);
@@ -1247,7 +1266,7 @@ function frame(now:number) {
       gem.rotation.y = distance / levels[selected].speed * 3.5;
       gem.rotation.z = Math.sin(distance * 0.9 + gem.position.z) * 0.18;
       gem.position.y = 0.55 + Math.sin(distance * 1.4 + gem.position.z) * 0.12;
-      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;try{const key='rollscape-diamonds-'+selected;localStorage.setItem(key,String(Math.max(Number(localStorage.getItem(key))||0,gems.filter(g=>!g.visible).length)));}catch{}document.querySelector('#diamond-count')!.textContent='◆ '+gems.filter(g=>!g.visible).length+' / 20';playSound('pickup');burst(gem.position,16);}
+      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;try{const key='rollscape-diamonds-'+selected;localStorage.setItem(key,String(Math.max(Number(localStorage.getItem(key))||0,gems.filter(g=>!g.visible).length)));}catch{}showDiamondPickup(gem.position,gems.filter(g=>!g.visible).length);playSound('pickup');burst(gem.position,16);}
     }
     for (const laser of lasers) {
       if (laser.row < distance - 14 || laser.row > distance + (selected===0?32:100)) continue;
@@ -1297,7 +1316,7 @@ function frame(now:number) {
       else if(distance>=length)end(true);
     }
     const percent=Math.min(100,Math.floor(distance/length*100))+'%';
-    if(progress.textContent!==percent){progress.textContent=percent;document.querySelector<HTMLElement>('#hud')!.style.setProperty('--progress',percent);}
+    if(progress.textContent!==percent){progress.textContent=percent;}
   }
   if(state==='celebrating'){
     finishTime+=dt;
@@ -1374,7 +1393,7 @@ function frame(now:number) {
   sun.position.set(-8,14,-distance+6);
   sun.target.position.set(0,0,-distance-5);
   if (!menu.hidden && (currentPage === 'models'||currentPage==='effects')) { if(viewerOpen)renderPreview(now); }
-  else renderer.render(scene,camera);
+  else {renderer.render(scene,camera);updateDiamondPopups(dt);}
 }
 requestAnimationFrame(frame);
 
