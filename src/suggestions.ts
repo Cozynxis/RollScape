@@ -10,7 +10,7 @@ async function anonymous(){if(!session)save(await request('/auth/v1/signup','POS
 try{session=JSON.parse(localStorage.getItem('rollscape-community-session')||'null');}catch{}
 function save(s:Session|null){session=s;try{localStorage.setItem('rollscape-community-session',JSON.stringify(s));}catch{}}
 async function request(path:string,method='GET',body?:unknown,auth=true):Promise<any>{
- const res=await fetch(base+path,{method,headers:{apikey:key,Authorization:'Bearer '+(auth&&session?session.access_token:key),'Content-Type':'application/json',Prefer:'return=representation'},body:body===undefined?undefined:JSON.stringify(body)});
+ const res=await fetch(base+path,{method,headers:{apikey:key,...(auth&&session?{Authorization:'Bearer '+session.access_token}:{}),'Content-Type':'application/json',Prefer:'return=representation'},body:body===undefined?undefined:JSON.stringify(body)});
  const data=await res.json().catch(()=>null);
  if(!res.ok)throw Error(data?.msg||data?.message||data?.error_description||'Request failed');
  return data;
@@ -60,4 +60,18 @@ export async function mountAdmin(page:HTMLElement){
  const password=document.createElement('input');password.type='password';password.required=true;password.placeholder='Admin password';password.autocomplete='current-password';
  const b=document.createElement('button');b.textContent='Sign in';const msg=document.createElement('p');form.append(password,b,msg);page.replaceChildren(h,form);
  form.onsubmit=async e=>{e.preventDefault();b.disabled=true;try{const result=await request('/auth/v1/token?grant_type=password','POST',{email:'admin@rollscape.invalid',password:password.value},false);if(result.user?.app_metadata?.rollscape_admin!==true)throw Error('Access denied');save(result);password.value='';await mountSuggestions(page,true)();}catch{msg.textContent='Access denied';}finally{b.disabled=false;}};
+}
+
+export function mountWeeklyRating(level:string){
+ const root=document.createElement('section');root.className='weekly-rating';
+ const title=document.createElement('strong');title.textContent='RATE THIS LEVEL';
+ const buttons=document.createElement('div');buttons.className='weekly-rating-buttons';
+ const count=document.createElement('small');count.setAttribute('aria-live','polite');count.textContent='Loading votes…';
+ const week=()=>{const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const get=(k:string)=>Number(parts.find(p=>p.type===k)?.value);const d=new Date(Date.UTC(get('year'),get('month')-1,get('day'),get('hour')-12));d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10);};
+ let currentWeek=week(),busy=false;
+ const query=()=>'?level_key=eq.'+encodeURIComponent(level)+'&week_start=eq.'+currentWeek;
+ const choices=['fire','poop'] as const;
+ const controls=choices.map((vote,i)=>{const b=document.createElement('button');b.type='button';b.textContent=i?'💩':'🔥';b.setAttribute('aria-label',i?'Dislike level':'Like level');b.onclick=async()=>{if(busy)return;busy=true;controls.forEach(c=>c.disabled=true);try{await refresh();await anonymous();currentWeek=week();const own=await request('/rest/v1/weekly_ratings'+query()+'&voter=eq.'+session!.user.id);await request('/rest/v1/weekly_ratings'+(own.length?query()+'&voter=eq.'+session!.user.id:''),own.length?'PATCH':'POST',own.length?{vote}:{level_key:level,vote});await load();}catch(e){count.textContent=e instanceof Error?e.message:'Could not vote';}finally{busy=false;controls.forEach(c=>c.disabled=false);}};buttons.append(b);return b;});
+ async function load(){try{const rows:{vote:string;voter:string}[]=await request('/rest/v1/weekly_ratings'+query()+'&select=vote,voter');controls.forEach((b,i)=>{b.textContent=(i?'💩':'🔥')+' '+rows.filter(r=>r.vote===choices[i]).length;b.setAttribute('aria-pressed',String(rows.some(r=>r.voter===session?.user.id&&r.vote===choices[i])));});count.textContent=rows.length+' '+(rows.length===1?'player':'players')+' voted';}catch{count.textContent='Votes unavailable';}}
+ root.append(title,buttons,count);void load();const timer=window.setInterval(()=>{if(!root.isConnected){clearInterval(timer);return;}if(currentWeek!==week())currentWeek=week();if(!busy)void load();},30000);return root;
 }
