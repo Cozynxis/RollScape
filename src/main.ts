@@ -116,7 +116,7 @@ const specialTiles: SpecialTile[] = [];
 const fallingSurfaces: { material:T.MeshStandardMaterial; instant:boolean }[]=[];
 const fragments: T.Mesh[] = [];
 let deathTime = 0, deathCamera = 0, deathFall = false;
-const soundFiles={morse:['Morse Code.ogg',.35],portal:['07_Portal2.ogg',.35],jump:['02_Jump.ogg',.35],crash:['03_Crash.ogg',.40],pickup:['04_Pickup.ogg',.30],fragile:['05_Fragile.ogg',.30],boom:['06_Boom_2.ogg',.30],explosion:['09_Explosion.ogg',.25],movement1:['10_Movement1.ogg',.25],sharp:['10_Sharp.ogg',.25],movement2:['11_Movement2.ogg',.30]} as const;
+const soundFiles={checkpoint:['Checkpoint.ogg',.35],morse:['Morse Code.ogg',.35],portal:['07_Portal2.ogg',.35],jump:['02_Jump.ogg',.35],crash:['03_Crash.ogg',.40],pickup:['04_Pickup.ogg',.30],fragile:['05_Fragile.ogg',.30],boom:['06_Boom_2.ogg',.30],explosion:['09_Explosion.ogg',.25],movement1:['10_Movement1.ogg',.25],sharp:['10_Sharp.ogg',.25],movement2:['11_Movement2.ogg',.30]} as const;
 type SoundName=keyof typeof soundFiles;
 const soundPool=new Map<SoundName,HTMLAudioElement[]>();
 const soundLast=new Map<SoundName,number>();
@@ -1090,26 +1090,47 @@ function openDebugTheme(){
 type CheckpointSnapshot={distance:number;x:number;theme:number;music:number;tiles:string[];gems:boolean[];special:{age:number;touched:boolean;activation:number|undefined}[];pads:number[];cannons:boolean[];heard:T.Object3D[];rotation:T.Euler;phrase:number};
 let checkpoint:CheckpointSnapshot|null=null;
 let checkpointNext=20;
-const checkpointMarks:T.Mesh[]=[];
-const checkpointMaterial=new T.MeshBasicMaterial({color:0x79ffad,transparent:true,opacity:.65,depthWrite:false});
+const checkpointMarks:T.Group[]=[];
+function makeCheckpointGate(lanes:number[],row:number,pct:number){
+ const root=new T.Group();root.position.set((Math.min(...lanes)+Math.max(...lanes))/2,0,-row);root.userData.checkpointPct=pct;root.userData.lanes=lanes;root.userData.fade=-1;
+ const width=Math.max(...lanes)-Math.min(...lanes)+.94;
+ const gold=new T.MeshBasicMaterial({color:0xffcf65,transparent:true,opacity:.68,depthWrite:false});
+ const glass=new T.MeshBasicMaterial({color:0xffcb55,transparent:true,opacity:.075,depthWrite:false,side:T.DoubleSide});
+ const add=(g:T.BufferGeometry,m:T.MeshBasicMaterial,x:number,y:number,z=0)=>{const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.userData.baseOpacity=m.opacity;root.add(mesh);return mesh;};
+ add(new T.PlaneGeometry(width,1.8),glass,0,.95);
+ for(const side of [-1,1]){add(new T.BoxGeometry(.045,1.8,.07),gold,side*width/2,.95);add(new T.BoxGeometry(.15,.06,.24),gold,side*width/2,.05);}
+ add(new T.BoxGeometry(width,.045,.07),gold,0,1.85);
+ add(new T.BoxGeometry(width,.025,.12),gold,0,.045);
+ const c=document.createElement('canvas');c.width=1024;c.height=256;const ctx=c.getContext('2d')!;ctx.font='bold 110px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#ffb52e';ctx.shadowBlur=18;ctx.fillStyle='#ffe5a0';ctx.fillText('CHECKPOINT',512,128,970);
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
+ const label=new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.95,depthWrite:false,side:T.DoubleSide});
+ add(new T.PlaneGeometry(Math.min(width,2.7),.55),label,0,1.55,.025);
+ course.add(root);checkpointMarks.push(root);
+}
+function updateCheckpointGates(dt:number){
+ if(state==='paused')return;
+ for(const gate of checkpointMarks){if(gate.userData.fade<0)continue;gate.userData.fade+=dt;const p=T.MathUtils.clamp(gate.userData.fade/.5,0,1);gate.visible=p<1;gate.scale.y=1+.12*p;gate.traverse(o=>{if(o instanceof T.Mesh&&o.material instanceof T.MeshBasicMaterial)o.material.opacity=o.userData.baseOpacity*(1-p)*(1-p);});}
+}
 function prepareCheckpoints(){
- for(const mark of checkpointMarks){mark.removeFromParent();mark.geometry.dispose();}
+ for(const mark of checkpointMarks){mark.removeFromParent();const materials=new Set<T.MeshBasicMaterial>();mark.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();if(o.material instanceof T.MeshBasicMaterial)materials.add(o.material);}});for(const m of materials){m.map?.dispose();m.dispose();}}
  checkpointMarks.length=0;checkpoint=null;checkpointNext=20;
  for(const pct of [20,40,60,80]){
   const wanted=Math.round(length*pct/100);
   for(let row=wanted;row<wanted+20&&row<length-5;row++){
    const lanes=[-2,-1,0,1,2].filter(l=>[0,1,2,3].every(n=>tiles.has(l+':'+(row+n)))&&!specialTiles.some(t=>Math.abs(t.row-row)<4&&Math.abs(t.lane-l)<1)&&!obstacles.some(o=>Math.abs(o.row-row)<4&&Math.abs(o.lane-l)<1.5)&&!hammers.some(h=>Math.abs(h.row-row)<5)&&!laserHazards.some(h=>Math.abs(h.root.position.z+row)<8)&&!jumpPads.some(p=>Math.abs(p.root.position.z+row)<5));
    if(!lanes.length)continue;
-   for(const lane of lanes){const mark=new T.Mesh(new T.BoxGeometry(.91,.025,.91),checkpointMaterial);mark.position.set(lane,.045,-row);mark.userData.checkpointPct=pct;course.add(mark);checkpointMarks.push(mark);}
+   makeCheckpointGate(lanes,row,pct);
    break;
   }
  }
 }
 function captureCheckpoint(){
  if(debugRun||sideDebug||checkpointNext>80||jumpStart!==null||Math.abs(y-BALL_RADIUS)>.03)return;
- const mark=checkpointMarks.find(m=>m.userData.checkpointPct>=checkpointNext&&Math.abs(m.position.z+distance)<.55&&Math.abs(m.position.x-x)<.49);
+ const mark=checkpointMarks.find(m=>m.userData.checkpointPct>=checkpointNext&&Math.abs(m.position.z+distance)<.55&&(m.userData.lanes as number[]).some(l=>Math.abs(l-x)<.49));
  if(!mark)return;
  checkpointNext=mark.userData.checkpointPct+20;
+ for(const gate of checkpointMarks)if(gate.userData.checkpointPct<checkpointNext&&gate.userData.fade<0)gate.userData.fade=0;
+ playSound('checkpoint');
  checkpoint={distance,x,theme:activeTheme,music:forestMusic.currentTime,tiles:[...tiles],gems:gems.map(g=>g.visible),special:specialTiles.map(t=>({age:t.age,touched:t.touched,activation:t.root.userData.activationDistance})),pads:jumpPads.map(p=>p.hit),cannons:themeCannons.map(c=>c.fired),heard:[...heardCubes],rotation:ball.rotation.clone(),phrase:lastForestPhrase};
  const el=document.createElement('div');el.className='diamond-pickup checkpoint-popup';el.textContent='CHECKPOINT!';document.body.append(el);diamondPopups.push({el,position:new T.Vector3(x,y,-distance),age:0});
 }
@@ -1118,6 +1139,7 @@ function resumeCheckpoint(){
  document.querySelector('#game-over-screen')?.remove();clearEffects();clearDiamondPopups();keys.clear();drag=false;
  for(const f of fragments){scene.remove(f);f.geometry.dispose();}fragments.length=0;
  for(const pool of soundPool.values())for(const audio of pool){audio.pause();audio.currentTime=0;}
+ for(const gate of checkpointMarks)if(gate.userData.checkpointPct<checkpointNext){gate.visible=false;gate.userData.fade=.5;}
  distance=c.distance;x=target=c.x;y=BALL_RADIUS;vy=0;jumpStart=null;prevRow=Math.round(distance);cameraTrack=distance;deathCamera=distance;deathAmbient=0;shake=finishTime=0;portalLaunch=false;
  tiles.clear();for(const key of c.tiles)tiles.add(key);
  gems.forEach((g,i)=>g.visible=c.gems[i]);
@@ -1324,6 +1346,7 @@ resize();
 function frame(now:number) {
   requestAnimationFrame(frame);
   const dt=Math.min(.04,(now-last)/1000||0);
+  updateCheckpointGates(dt);
   const rawFrame=now-last;
   last=now;
   if(adaptiveQuality&&state==='playing'&&rawFrame>0&&rawFrame<250){
