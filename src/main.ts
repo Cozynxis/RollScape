@@ -624,19 +624,22 @@ if(selected===4){
   };
   const reserveFootprint=(cells:{lane:number;row:number}[])=>cells.forEach(c=>reserve(c.lane,c.row));
   // Fixed, grounded theme cannons: their firing frame matches the musical cue.
-  if(selected===0)for(const change of forestChanges){
+  if(selected===0)for(const [cueIndex,change] of forestChanges.entries()){
     const cue=change.time*levels[0].speed;
     const candidates=Array.from({length:5},(_,i)=>Math.round(cue)+3+i);
     const placement=candidates.flatMap(row=>forestRoute(row).filter(l=>l!==0).map(lane=>({row,lane}))).find(({row,lane})=>weeklyFootprint(lane,row,0,1)&&Array.from({length:7},(_,i)=>row-i).every(r=>free(lane,r)));
     if(!placement)continue;
     const {row,lane}=placement;
-    const model=makeThemeCannon(course);
+    const model=cueIndex===1?makeLaserTower(course):cueIndex===2?makeCrusher(course,'drop'):makeThemeCannon(course);
     model.root.position.set(lane,0,-row);
     model.root.rotation.y=0;
     reserveFootprint(weeklyFootprint(lane,row,0,1)!);
     for(let r=row-6;r<=row;r++)reserve(lane,r);
     model.root.userData.weeklyCue=cue;
     model.root.userData.weeklyAnimate=model.animate;
+    model.root.userData.weeklyActivation=cueIndex===1?.9:cueIndex===2?1.42:1.82;
+    model.root.userData.weeklyDuration=cueIndex===1?3.19:cueIndex===2?4.79:4.49;
+    model.root.userData.weeklySound=cueIndex===2?'boom':'explosion';
   }
   // Theme-specific scenery sits on supported outer track tiles.
   if(selected===0) for(let row=18;row<length-24;row+=3){
@@ -1152,8 +1155,13 @@ function frame(now:number) {
         child.userData.weeklyGate(t);
       }
       if(child.userData.weeklyAnimate){
-        const t=1.82+(distance-child.userData.weeklyCue)/levels[0].speed;
-        child.userData.weeklyAnimate(Math.max(0,Math.min(4.49,t)));
+        const t=child.userData.weeklyActivation+(distance-child.userData.weeklyCue)/levels[0].speed;
+        child.userData.weeklyAnimate(Math.max(0,Math.min(child.userData.weeklyDuration,t)));
+        if(distance<child.userData.weeklyCue)child.userData.weeklySoundPlayed=false;
+        else if(!child.userData.weeklySoundPlayed){
+          child.userData.weeklySoundPlayed=true;
+          if(state==='playing'&&distance-child.userData.weeklyCue<1)playSound(child.userData.weeklySound as SoundName);
+        }
       }
     }
     for(const child of chunk.children)if(child.userData.finishPortal)for(const ring of child.children)if(ring.userData.finishRing!==undefined){
