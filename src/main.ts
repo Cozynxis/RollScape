@@ -1731,6 +1731,7 @@ previewCanvas.onpointermove=e=>{
 previewCanvas.addEventListener('wheel',e=>{e.preventDefault();const unit=e.deltaMode===1?16:e.deltaMode===2?previewCanvas.clientHeight:1;const dy=T.MathUtils.clamp(e.deltaY*unit,-180,180);if(e.shiftKey){const right=new T.Vector3(1,0,0).applyQuaternion(previewCamera.quaternion);const up=new T.Vector3(0,1,0).applyQuaternion(previewCamera.quaternion);const scale=modelSize*targetZoom/Math.max(1,previewCanvas.clientHeight)*2;targetPan.addScaledVector(right,-e.deltaX*unit*scale).addScaledVector(up,dy*scale);}else{targetZoom=T.MathUtils.clamp(targetZoom*Math.exp(dy*(e.ctrlKey?.009:.004)),.008,150);}}, {passive:false});
 document.querySelector<HTMLButtonElement>('#reset-view')!.onclick=()=>{targetOrbit=.65;targetElevation=.35;targetZoom=1;targetPan.set(0,0,0);};
 switchPage('home');
+menu.hidden=false;
 
 document.querySelector<HTMLButtonElement>('#browse-levels')!.onclick = () => switchPage('levels');
 const animationButton = document.querySelector<HTMLButtonElement>('#toggle-animation')!;
