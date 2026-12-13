@@ -12,13 +12,15 @@
 .startup-ring{position:absolute;inset:0;border:4px solid #ffffff20;border-top-color:#a7e6bc;border-right-color:#f3b84e;border-radius:50%;animation:startup-spin .85s linear infinite}
 @keyframes startup-spin{to{transform:rotate(360deg)}}@keyframes startup-in{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.startup-symbol,.startup-ring{animation:none}}
+#pause{position:relative;overflow:visible}
+#pause::after{content:"ESC";position:absolute;top:100%;left:50%;transform:translateX(-50%);font:700 10px/1.3 system-ui,sans-serif;letter-spacing:1px;color:#fff;text-shadow:0 1px 3px #0009;pointer-events:none}
 </style></head>
   <body>
 <div id="startup-splash" role="status" aria-label="Loading RollScape"><div class="startup-symbol"><svg class="rollscape-mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M7 53 24 30h16l17 23H7Z" fill="#285b48"/><path d="m7 53 17-23m8 23V30m25 23L40 30M15 42h34" fill="none" stroke="#a7e6bc" stroke-width="2.5"/><circle cx="32" cy="21" r="15" fill="#f3b84e"/><circle cx="28" cy="17" r="7" fill="#ffe5a0" opacity=".65"/></svg><div class="startup-ring"></div></div></div>
     <canvas id="game"></canvas>
     <div id="hud">
       <span id="progress">0%</span>
-      <button id="pause" aria-label="Pause"><i></i><i></i></button>
+      <button id="pause" aria-label="Pause (Escape)" aria-keyshortcuts="Escape"><i></i><i></i></button>
     </div>
     <div id="menu" hidden>
       <header>
