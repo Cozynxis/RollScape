@@ -1,4 +1,4 @@
-import {mountSuggestions,mountWeeklyRating} from './suggestions';
+import {mountSuggestions,mountWeeklyRating,verifyAdmin} from './suggestions';
 import {makeFirework,FIREWORK_DURATION} from './effects/firework';
 import { makeCrusher } from './models/crusher';
 import { makeLightBeam } from './models/lightBeam';
@@ -1916,6 +1916,7 @@ function renderPreview(now: number) {
   previewRenderer.render(previewScene, previewCamera);
 }
 function switchPage(page: MenuPage) {
+  if((page==='models'||page==='effects')&&!adminToolsAllowed)return;
   const changed=currentPage!==page;
   stopLevelMusicPreview();
   if((currentPage==='models'||currentPage==='effects')&&page!==currentPage){stopPreviewSounds();previewPlaying=false;}
@@ -2122,13 +2123,8 @@ const modelsTab=document.querySelector<HTMLButtonElement>('[data-tab="models"]')
 const effectsTab=document.querySelector<HTMLButtonElement>('[data-tab="effects"]');
 const settingsTab=document.createElement('button');settingsTab.dataset.tab='settings';settingsTab.innerHTML='<span aria-hidden="true">⚙</span><span>Settings</span>';
 if(modelsTab)modelsTab.before(settingsTab);
-const devMenu=document.createElement('div');devMenu.style.cssText='position:absolute;top:18px;right:18px;z-index:100;display:flex;flex-direction:column;align-items:flex-end;gap:6px';
-const devToggle=document.createElement('button');devToggle.textContent='☰';devToggle.setAttribute('aria-label','Open tools');devToggle.style.cssText='width:36px;height:36px;border:1px solid #ffffff44;border-radius:7px;background:#103d49;color:white;font-size:20px;cursor:pointer';
-const devItems=document.createElement('div');devItems.hidden=true;devItems.style.cssText='background:#103d49;border:1px solid #ffffff44;border-radius:8px;padding:5px;min-width:120px';
-for(const tab of [modelsTab,effectsTab])if(tab){tab.style.cssText='display:flex;width:100%;padding:10px;gap:8px;align-items:center;justify-content:center;color:white;background:transparent;border:0;cursor:pointer';devItems.append(tab);tab.addEventListener('click',()=>{devItems.hidden=true;devToggle.setAttribute('aria-expanded','false');});}
-devToggle.onclick=()=>{devItems.hidden=!devItems.hidden;devToggle.setAttribute('aria-expanded',String(!devItems.hidden));};
-devMenu.append(devToggle,devItems);menu.append(devMenu);
-document.addEventListener('pointerdown',e=>{if(!devMenu.contains(e.target as Node)){devItems.hidden=true;devToggle.setAttribute('aria-expanded','false');}});
+let adminToolsAllowed=false;
+modelsTab?.remove();effectsTab?.remove();
 const settingsPage=document.createElement('section');settingsPage.dataset.page='settings';settingsPage.hidden=true;settingsPage.className='settings-screen';
 settingsPage.innerHTML='<div class="settings-heading"><h2>Settings</h2><p>Customize your game.</p></div><div class="settings-group"><h3>Controls</h3><label for="control-sensitivity">Mouse sensitivity <output id="control-value"></output></label><input id="control-sensitivity" type="range" min="0.4" max="2.5" step="0.05"><div class="key-guide"><span><kbd>A</kbd> <kbd>D</kbd> Move</span><span><kbd>←</kbd> <kbd>→</kbd> Move</span></div></div><div class="settings-group"><h3>Audio</h3><label for="music-volume">Music volume <output id="music-value"></output></label><input id="music-volume" type="range" min="0" max="100" step="1"></div><div class="settings-group"><h3>Graphics</h3><label for="adaptive-quality">Automatic resolution <input id="adaptive-quality" type="checkbox"></label><p>Adjusts rendering quality when performance drops.</p></div><button id="control-reset">Restore defaults</button>';
 menu.append(settingsPage);
@@ -2162,6 +2158,8 @@ previewCanvas.addEventListener('wheel',e=>{e.preventDefault();const unit=e.delta
 document.querySelector<HTMLButtonElement>('#reset-view')!.onclick=()=>{targetOrbit=.65;targetElevation=.35;targetZoom=1;targetPan.set(0,0,0);};
 switchPage('home');
 menu.hidden=false;
+const requestedTool=new URLSearchParams(location.search).get('adminTool');
+if(requestedTool==='models'||requestedTool==='effects')void verifyAdmin().then(ok=>{if(!ok){location.replace(new URL('admin/',document.baseURI).href);return;}adminToolsAllowed=true;const nav=menu.querySelector('.menu-nav');if(modelsTab)nav?.append(modelsTab);if(effectsTab)nav?.append(effectsTab);const back=document.createElement('button');back.textContent='Admin';back.onclick=()=>location.assign(new URL('admin/',document.baseURI).href);nav?.append(back);if(modelsTab)modelsTab.onclick=()=>switchPage('models');if(effectsTab)effectsTab.onclick=()=>switchPage('effects');switchPage(requestedTool);});
 
 document.querySelector<HTMLButtonElement>('#browse-levels')!.onclick = () => switchPage('levels');
 const animationButton = document.querySelector<HTMLButtonElement>('#toggle-animation')!;
