@@ -513,7 +513,7 @@ function buildCourse() {
     if(plannedMover){
       makeSpecialTile(lane,row,plannedMover.kind,plannedMover.dx,plannedMover.dz);
       const tile=specialTiles[specialTiles.length-1];tile.link=plannedMover.link;
-      if(plannedMover.kind==='move'&&plannedMover.link!==undefined&&!plannedMover.tree&&specialTiles.some(t=>t!==tile&&t.link===tile.link&&t.kind==='move'))tile.root.children[tile.root.children.length-1].visible=false;
+      if(plannedMover.kind==='move'&&plannedMover.link!==undefined&&!plannedMover.tree&&specialTiles.some(t=>t!==tile&&t.link===tile.link&&t.kind==='move')){tile.root.userData.passiveMover=true;tile.root.children[tile.root.children.length-1].visible=false;}
       if(plannedMover.tree){
         tile.root.userData.moverCargo=true;
         const tree=(row%3===0?createLargeTree():row%3===1?createMediumTree():createMiniTree()).tree;tree.scale.multiplyScalar(.75);tree.position.set(0,.03,0);tile.root.add(tree);
@@ -742,6 +742,27 @@ if(selected===4){
       tree.scale.setScalar(base*reveal);
       tree.rotation.z=Math.sin(time*1.6+row*.14)*.017*reveal;
     }});
+  }
+  // Decorative finish approach: keep the central three lanes unobstructed.
+  if(selected===0){
+    const accent=new T.MeshBasicMaterial({color:0x55dfea});
+    const body=new T.MeshStandardMaterial({color:0x20283e,roughness:.65});
+    for(let row=length-22;row<length-3;row+=3){
+      for(const lane of [-2,2]){
+        if(!free(lane,row))continue;
+        const root=new T.Group();root.position.set(lane,0,-row);course.add(root);
+        part(root,new T.BoxGeometry(.52,.12,.52),body,0,.06,0);
+        part(root,new T.BoxGeometry(.40,.38,.40),body,0,.29,0);
+        part(root,new T.BoxGeometry(.46,.065,.46),accent,0,.51,0);
+        part(root,new T.BoxGeometry(.24,.18,.24),accent,0,.63,0);
+        reserve(lane,row);
+        obstacles.push({mesh:root,lane,row,moving:false});
+      }
+      for(const lane of [-1,1])if(free(lane,row)){
+        const strip=new T.Group();strip.position.set(lane,0,-row);course.add(strip);
+        part(strip,new T.BoxGeometry(.62,.012,.07),accent,0,.032,0);
+      }
+    }
   }
   // Shared finish for every level: checker line and illuminated portal.
   const finish=new T.Group();finish.position.z=-length;course.add(finish);
@@ -1087,8 +1108,8 @@ function frame(now:number) {
     for(const tile of specialTiles) {
       const on = Math.abs(x-tile.lane)<.5 && Math.abs(distance-tile.row)<.5 && y<=BALL_RADIUS+.05;
       if(tile.age<0) {
-        if(on && (tile.kind==='move'||tile.kind==='instant')) {if(tile.kind==='move')tile.touched=true;activateTile(tile);}
-        if(on&&tile.kind==='auto'&&!tile.root.userData.moverCargo){tile.touched=true;activateTile(tile);}
+        if(on&&tile.kind==='instant')activateTile(tile);
+        if(on&&tile.kind==='move'&&!tile.root.userData.passiveMover&&Math.abs(x-tile.lane)<.30&&Math.abs(distance-tile.row)<.30){tile.touched=true;activateTile(tile);}
         if(tile.kind==='fall') {
           if(Math.min(oldX,x)<=tile.lane+.5 && Math.max(oldX,x)>=tile.lane-.5 && distance>=tile.row-.5 && distance-levels[selected].speed*dt<=tile.row+.5) tile.touched=true;
           if(tile.touched && (distance>=tile.row+.5 || Math.abs(x-tile.lane)>.55) && tiles.has(lane+':'+row) && (lane!==tile.lane||row!==tile.row)) activateTile(tile);
