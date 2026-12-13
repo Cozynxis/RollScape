@@ -1770,7 +1770,7 @@ function loadModel(index: number) {
   previewSoundModel=index;previewSoundTime=-1;previewSpeed=modelSpeed(index);
   previewAnimation = () => {};
   if(index===56){makeCheckpointGate([-1,0,1],0,0,previewRoot);}
-  if(index===54||index===55){const portal=makeLevelPortal(previewRoot,index===54?'start':'finish',libraryTheme);if(index===55)portal.position.z=2;previewAnimation=portal.userData.portalAnimate;}
+  else if(index===54||index===55){const portal=makeLevelPortal(previewRoot,index===54?'start':'finish',libraryTheme);if(index===55)portal.position.z=2;previewAnimation=portal.userData.portalAnimate;}
   else if(index===53){const effect=makeFirework(previewRoot);previewAnimation=effect.animate;}
   else if(index===52){const crusher=makeCrusher(previewRoot,'drop');previewAnimation=crusher.animate;}
   else if(index===51){const crusher=makeCrusher(previewRoot);previewAnimation=crusher.animate;}
