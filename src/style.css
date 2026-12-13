@@ -395,3 +395,31 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 #menu[data-current="levels"] .menu-nav button{color:#b4dcd7;transition:background .18s,color .18s;}
 #menu[data-current="levels"] .menu-nav button.active{background:#227b76;color:#fff;box-shadow:inset 0 3px #a5f5df;}
 #menu[data-current="levels"] .menu-nav button:hover{background:#ffffff18;color:white;}
+
+
+/* RollScape front end — restrained, classic game menu. */
+#menu:not(.run-summary){background:#152c40;padding:24px clamp(24px,5vw,76px) 0;gap:12px}
+#menu[data-current="home"]:not(.run-summary){background:linear-gradient(90deg,#102a3af5 0%,#102a3ad9 35%,#102a3a22 100%),url('../public/forest-background.svg') center/cover no-repeat}
+#menu[data-current="home"]:not(.run-summary) .home-hero{align-items:flex-start;justify-content:center;padding:0 0 5vh 5vw;overflow:visible}
+.home-hero:before,.hero-orbit,.hero-ball{display:none}
+.home-hero h2{animation:none;font-family:Arial,Helvetica,sans-serif;font-style:italic;font-weight:900;font-size:clamp(48px,8vw,108px);letter-spacing:-.075em;text-shadow:0 4px #102a3a;line-height:1}
+.home-hero h2 span{color:#a7e6bc}
+.home-hero p{letter-spacing:.23em;font-size:13px;margin:12px 0 26px;color:#e0e9e5}
+#menu #browse-levels{margin:0;padding:14px 52px;background:#a9df76;border:0;border-radius:4px;color:#17351e;box-shadow:0 4px #547f3e;text-shadow:none;font-size:24px;letter-spacing:.04em}
+#menu #browse-levels:hover{background:#c2ee99}
+#menu header{text-shadow:none}
+#menu header h1{font-family:Arial,Helvetica,sans-serif;font-size:36px;font-weight:900}
+#menu header small{letter-spacing:.15em;color:#c1d3dc}
+#menu .menu-nav{width:min(560px,100%);background:#102332;border:1px solid #ffffff24;border-bottom:0;border-radius:5px 5px 0 0;box-shadow:none}
+#menu .menu-nav button{padding:10px 8px 13px;color:#aabdc8;font-size:22px;background:transparent;box-shadow:none}
+#menu .menu-nav button span{font-size:13px;font-weight:700;letter-spacing:.02em;margin-top:3px}
+#menu .menu-nav button.active{background:#263f4c;color:white;box-shadow:inset 0 3px #a9df76}
+#menu .menu-nav button:hover{background:#ffffff12}
+#menu[data-current="levels"]{background:linear-gradient(90deg,#102e36c9,#102e3670),url('../public/forest-background.svg') center/cover no-repeat}
+#menu[data-current="levels"] #level-list .level-entry{gap:clamp(5px,1.5cqh,12px)}
+#menu[data-current="levels"] .level-art.has-cover{clip-path:none;border-radius:4px;filter:none;border:2px solid #e0eadb;box-shadow:0 5px 0 #102b38;height:min(63cqh,460px)}
+#menu[data-current="levels"] .weekly-name{color:#fff;font-size:clamp(20px,5cqh,30px);text-shadow:none}
+#menu[data-current="levels"] .weekly-score{color:#b9ed88;font-size:clamp(24px,7cqh,42px);text-shadow:none}
+#menu[data-current="levels"] .weekly-diamonds{color:#d5e9ef;text-shadow:none;font-size:clamp(16px,4cqh,24px)}
+#menu button:focus-visible{outline:2px solid #b9ed88;outline-offset:3px}
+@media(max-height:560px){#menu:not(.run-summary){padding-top:10px;gap:5px}.home-hero h2{font-size:clamp(42px,8vw,80px)}#menu header h1{font-size:25px}#menu .menu-nav button{padding:5px}}
