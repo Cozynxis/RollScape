@@ -164,7 +164,7 @@ function activateTile(tile: SpecialTile) {
     const nextLane = tile.lane + tile.dx, nextRow = tile.row + tile.dz;
     const next = specialTiles.find(t => t.kind === 'auto' && t.age < 0 && t.lane === nextLane && t.row === nextRow);
     if (next) activateTile(next);
-    tiles.add(nextLane+':'+nextRow);
+    // Destination becomes solid only when the platform arrives.
   }
 }
 function makeSpecialTile(lane:number,row:number,kind:SpecialTile['kind'],dx=0,dz=0) {
@@ -194,7 +194,7 @@ function makeSpecialTile(lane:number,row:number,kind:SpecialTile['kind'],dx=0,dz
   }
   const arrow = new T.Shape();
   arrow.moveTo(-.22,-.15); arrow.lineTo(0,.23); arrow.lineTo(.22,-.15); arrow.closePath();
-  const mark = part(root,new T.ShapeGeometry(arrow),kind==='auto'?pulseMaterial:dark,0,.03,0);
+  const mark = part(root,new T.ShapeGeometry(arrow),new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}),0,.03,0);
   mark.rotation.x=-Math.PI/2;
   mark.rotation.z=dx===1?-Math.PI/2:dx===-1?Math.PI/2:0;
   if(falling) mark.visible=false;
@@ -440,6 +440,7 @@ function buildCourse() {
   applyTheme(selected===4?10:selected===3?8:selected===2?6:selected===1?5:0);
   length = level.length;
   const occupied = new Set<string>();
+  const forestMoverRows=[84,156,288,384].filter(r=>r<length-24&&!forestJumps.some(j=>Math.abs(j-r)<12)&&!forestChanges.some(c=>Math.abs(r-c.time*levels[0].speed)<16));
   const free = (lane: number, row: number) => tiles.has(lane + ':' + row) && !occupied.has(lane + ':' + row);
   const reserve = (lane: number, row: number) => occupied.add(lane + ':' + row);
   for(let row=-8;row<=length+5;row++) {
@@ -476,8 +477,10 @@ function buildCourse() {
       makeSpecialTile(lane,row,'instant'); reserve(lane,row); continue;
     }
     if(selected===0&&!jumpApproach&&row%48===30&&forestRoute(row).length>=3&&lane===forestRoute(row)[0]){makeSpecialTile(lane,row,'fall');reserve(lane,row);continue;}
-    if(selected===0&&!jumpApproach&&row%72===42&&forestRoute(row).length>=3&&lane===forestRoute(row)[0]){makeSpecialTile(lane,row,'move',0,1);reserve(lane,row);continue;}
-    if(selected===0&&!jumpApproach&&row%72===43&&forestRoute(row-1).length>=3&&lane===forestRoute(row-1)[0]&&forestRoute(row).length>=2)continue;
+    if(selected===0&&forestMoverRows.includes(row)&&forestRoute(row).includes(lane)&&forestRoute(row+2).includes(lane)&&lane===forestRoute(row).find(l=>forestRoute(row+2).includes(l))){
+      makeSpecialTile(lane,row,'move',0,1);reserve(lane,row);reserve(lane,row+1);continue;
+    }
+    if(selected===0&&forestMoverRows.includes(row-1)&&lane===forestRoute(row-1).find(l=>forestRoute(row+1).includes(l)))continue;
     tiles.add(lane+':'+row);
     mesh(box, trim, lane, -0.12, -row);
     mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], lane, 0.006, -row);
@@ -1019,11 +1022,12 @@ function frame(now:number) {
       }
     }
 
-    const row=Math.round(distance),lane=Math.round(x);
+    let row=Math.round(distance),lane=Math.round(x);
+    let riding=false;
     for(const tile of specialTiles) {
       const on = Math.abs(x-tile.lane)<.5 && Math.abs(distance-tile.row)<.5 && y<=BALL_RADIUS+.05;
       if(tile.age<0) {
-        if(on && (tile.kind==='move'||tile.kind==='instant')) activateTile(tile);
+        if(on && (tile.kind==='move'||tile.kind==='instant')) {if(tile.kind==='move')tile.touched=true;activateTile(tile);}
         if(tile.kind==='fall') {
           if(Math.min(oldX,x)<=tile.lane+.5 && Math.max(oldX,x)>=tile.lane-.5 && distance>=tile.row-.5 && distance-levels[selected].speed*dt<=tile.row+.5) tile.touched=true;
           if(tile.touched && (distance>=tile.row+.5 || Math.abs(x-tile.lane)>.55) && tiles.has(lane+':'+row) && (lane!==tile.lane||row!==tile.row)) activateTile(tile);
@@ -1033,7 +1037,13 @@ function frame(now:number) {
         tile.age+=simDt;
         const p=T.MathUtils.smoothstep(tile.age,0,.13);
         if(tile.kind==='move'||tile.kind==='auto') {
+          const oldTileX=tile.root.position.x;
           tile.root.position.set(tile.lane+tile.dx*p,0,-tile.row-tile.dz*p);
+          if(tile.touched&&tile.age<=.13+simDt&&y<=BALL_RADIUS+.05){
+            x+=tile.root.position.x-oldTileX;target+=tile.root.position.x-oldTileX;
+            riding=true;
+          }
+          if(tile.age>=.13)tiles.add((tile.lane+tile.dx)+':'+(tile.row+tile.dz));
         } else {
           tile.root.position.y=-.12*tile.age-5.2*tile.age*tile.age;
           tile.root.rotation.x=tile.age*.48;
@@ -1041,7 +1051,8 @@ function frame(now:number) {
         }
       }
     }
-    const ground=tiles.has(lane+':'+row) || specialTiles.some(t=>t.kind==='fall'&&t.touched&&t.age<0&&Math.abs(t.lane-x)<.5&&distance>=t.row-.5&&distance<=t.row+.5+BALL_RADIUS) || specialTiles.some(t=>t.age>=0&&t.age<.13&&(t.kind==='move'||t.kind==='auto')&&Math.abs(t.root.position.x-x)<.55&&Math.abs(t.root.position.z+distance)<.55);
+    row=Math.round(distance);lane=Math.round(x);
+    const ground=riding || tiles.has(lane+':'+row) || specialTiles.some(t=>t.kind==='fall'&&t.touched&&t.age<0&&Math.abs(t.lane-x)<.5&&distance>=t.row-.5&&distance<=t.row+.5+BALL_RADIUS) || specialTiles.some(t=>t.age>=0&&t.age<.13&&(t.kind==='move'||t.kind==='auto')&&Math.abs(t.root.position.x-x)<.55&&Math.abs(t.root.position.z+distance)<.55);
     if(jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02&&vy<=0){vy=23*5.65/(2*levels[selected].speed);for(const pad of jumpPads)if(pad.root.position.x===lane&&pad.root.position.z===-row)pad.hit=distance/levels[selected].speed;playSound('jump');}
     prevRow=row;
     if(y > BALL_RADIUS||vy>0||!ground) {
