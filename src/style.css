@@ -575,3 +575,12 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 .community-more[open]{display:flex;align-items:center;gap:6px}
 .community-more button{font-size:13px;padding:6px 12px}
 .community-card .community-bar{flex-wrap:wrap}
+
+.weekly-rating{display:flex;flex-direction:column;align-items:center;gap:7px;margin:10px auto 0;padding:10px 16px;width:min(100%,300px);box-sizing:border-box;color:#d9f3ed;background:#163b3b66;border-radius:10px}
+.weekly-rating>strong{font-size:11px;letter-spacing:.1em}
+.weekly-rating-buttons{display:flex;gap:10px}
+.weekly-rating-buttons button{min-width:76px;padding:7px 12px;border:1px solid #ffffff25;border-radius:8px;background:#ffffff10;color:white;font-size:19px;cursor:pointer;transition:transform .15s,background .15s,border-color .15s}
+.weekly-rating-buttons button:hover{transform:translateY(-2px);background:#ffffff22}
+.weekly-rating-buttons button[aria-pressed=true]{border-color:#ffbc65;background:#ffbc6533}
+.weekly-rating-buttons button:disabled{opacity:.6;cursor:wait}
+.weekly-rating>small{font-size:12px;color:#c1d9d5}
