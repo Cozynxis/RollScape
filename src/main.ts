@@ -430,45 +430,43 @@ function forestRoute(row:number){
  return lanes.filter(l=>Math.abs(l-center)<=activeWidth);
 }
 function makeLevelPortal(parent:T.Object3D,kind:'start'|'finish',themeIndex:number){
- const theme=themes[themeIndex]??themes[0];
- const finish=new T.Group();parent.add(finish);
- if(kind==='finish'){
-  const gold=new T.MeshStandardMaterial({color:theme.base,roughness:.45});
-  const white=new T.MeshStandardMaterial({color:0xfff1cc});
-  const glow=new T.MeshBasicMaterial({color:theme.accent});
-  for(let i=0;i<10;i++)for(let j=0;j<2;j++)
-    part(finish,new T.BoxGeometry(.5,.025,.25),(i+j)%2?gold:white,-2.25+i*.5,.035,-j*.25);
-  for(const side of [-1,1])part(finish,new T.BoxGeometry(.42,2.1,.55),gold,side*1.35,1.05,-3);
-  part(finish,new T.TorusGeometry(1.05,.17,12,48),gold,0,1.15,-3);
-  part(finish,new T.TorusGeometry(.89,.045,8,48),glow,0,1.15,-2.97);
-  const portal=part(finish,new T.CircleGeometry(.87,48),new T.MeshBasicMaterial({color:theme.accent,transparent:true,opacity:.8,side:T.DoubleSide}),0,1.15,-3.02);
-  portal.rotation.y=0;
-  const portalLight=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.38,depthWrite:false});
-  for(let i=0;i<4;i++){
-    const ring=part(finish,new T.TorusGeometry(.24+i*.16,.018,8,48),portalLight,0,1.15,-2.95+i*.012);
-    ring.userData.finishRing=i;
-  }
-  for(const side of [-1,1]){
-    part(finish,new T.BoxGeometry(.8,.16,1.3),gold,side*1.65,.08,-2.7);
-    part(finish,new T.BoxGeometry(.22,2.6,.32),gold,side*2.15,1.3,-2.6);
-    part(finish,new T.BoxGeometry(.08,2.1,.34),glow,side*2.15,1.3,-2.6);
-  }
-  part(finish,new T.BoxGeometry(4.5,.25,.5),gold,0,2.65,-2.6);
-  part(finish,new T.BoxGeometry(3.9,.055,.52),glow,0,2.65,-2.6);
-
- }else{
- const rim=new T.MeshStandardMaterial({color:theme.base,roughness:.4});
- const energy=new T.MeshBasicMaterial({color:theme.accent,side:T.DoubleSide});
- const base=part(finish,new T.CylinderGeometry(.72,.79,.18,48),rim,0,.09,0);
- base.receiveShadow=true;
- const ring=part(finish,new T.TorusGeometry(.61,.11,12,48),rim,0,.19,0);ring.rotation.x=-Math.PI/2;
- const disk=part(finish,new T.CircleGeometry(.55,48),energy,0,.20,0);disk.rotation.x=-Math.PI/2;
- const core=new T.Group();core.position.y=.215;finish.add(core);
- for(let i=0;i<5;i++){const arc=part(core,new T.TorusGeometry(.13+i*.085,.018,8,32,Math.PI*1.35),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.65-i*.08}),0,i*.003,0);arc.rotation.set(-Math.PI/2,0,i*1.7);}
- finish.userData.portalCore=core;
+ const theme=themes[themeIndex]??themes[0],root=new T.Group();parent.add(root);
+ const shell=new T.MeshStandardMaterial({color:theme.top,roughness:.48,metalness:.18});
+ const edge=new T.MeshStandardMaterial({color:theme.base,roughness:.42});
+ const darkRim=new T.MeshStandardMaterial({color:theme.housing,roughness:.7});
+ const energy=new T.Group();root.add(energy);
+ const upright=kind==='finish',radius=upright?1.12:.66;
+ const assembly=new T.Group();root.add(assembly);
+ assembly.position.set(0,upright?1.15:.20,upright?-3:0);
+ if(!upright)assembly.rotation.x=-Math.PI/2;
+ assembly.add(energy);
+ const ring=(r:number,t:number,z:number,mat:T.Material)=>part(assembly,new T.TorusGeometry(r,t,12,64),mat,0,0,z);
+ ring(radius,.16,0,edge);ring(radius+.06,.095,.10,shell);ring(radius-.12,.045,.15,shell);ring(radius-.20,.045,.12,darkRim);ring(radius+.08,.065,-.14,darkRim);
+ for(let i=0;i<12;i++){const angle=i*Math.PI/6;const detail=part(assembly,new T.BoxGeometry(.12,.07,.07),shell,Math.cos(angle)*radius,Math.sin(angle)*radius,.20);detail.rotation.z=angle;}
+ const coreRadius=radius-.23;
+ const disk=part(energy,new T.CircleGeometry(coreRadius,64),new T.ShaderMaterial({uniforms:{tint:{value:new T.Color(theme.accent)},time:{value:0}},vertexShader:'varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec2 vUv; uniform vec3 tint; uniform float time; void main(){vec2 p=vUv-.5;float r=length(p)*2.0;float a=atan(p.y,p.x);float spiral=.5+.5*sin(a*5.0-r*15.0-time*2.0);float core=exp(-r*r*14.0);vec3 c=mix(tint,vec3(1.0),core*.95+spiral*.12);gl_FragColor=vec4(c,1.0);}',side:T.DoubleSide}),0,0,.03);
+ const arcs=new T.Group();energy.add(arcs);
+ for(let i=0;i<3;i++){const arc=part(arcs,new T.TorusGeometry(coreRadius*(.55+i*.17),.012,8,48,Math.PI*.85),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35}),0,0,.05);arc.rotation.z=i*2.1;}
+ const hologram=new T.Group();root.add(hologram);
+ const holoMat=new T.MeshBasicMaterial({color:theme.accent,transparent:true,opacity:.65,depthWrite:false});
+ if(upright){
+ for(const side of [-1,1]){
+ const support=part(root,new T.BoxGeometry(.52,1.75,.65),shell,side*1.25,.84,-3);support.rotation.z=side*.37;
+ part(root,new T.BoxGeometry(.85,.18,1.55),edge,side*1.48,.09,-2.55);
+ part(root,new T.BoxGeometry(.65,.09,1.25),shell,side*1.48,.22,-2.55);
  }
- finish.userData.portalAnimate=(t:number)=>{const core=finish.userData.portalCore as T.Group|undefined;if(core){core.rotation.y=t*1.8;core.scale.setScalar(1+Math.sin(t*3)*.035);}for(const ring of finish.children)if(ring.userData.finishRing!==undefined){ring.rotation.z=t*(.6+ring.userData.finishRing*.2);ring.scale.setScalar(.85+.15*Math.sin(t*2+ring.userData.finishRing));}};
- return finish;
+ for(let i=0;i<10;i++)for(let j=0;j<2;j++){const cell=part(hologram,new T.BoxGeometry(.47,.23,.10),holoMat,-2.25+i*.5,.16+j*.25,0);cell.userData.holoPhase=(i+j)%2;}
+ }else{
+ part(root,new T.CylinderGeometry(.79,.86,.16,64),darkRim,0,.08,0);
+ }
+ root.userData.portalAnimate=(t:number,dissolve=0)=>{
+ arcs.rotation.z=t*1.4;
+ (disk.material as T.ShaderMaterial).uniforms.time.value=t;
+ const p=T.MathUtils.clamp(dissolve,0,1);
+ hologram.visible=p<1;holoMat.opacity=.65*(1-p);
+ for(const cell of hologram.children){cell.position.y=.16+Math.floor(hologram.children.indexOf(cell)%2)*.25+p*(1.4+Math.abs(cell.position.x)*.35);cell.scale.setScalar(1-p*.65);cell.visible=(Math.floor(t*4)+cell.userData.holoPhase)%2===0||p>0;}
+ };
+ return root;
 }
 function buildCourse() {
   for (const child of [...course.children]) {
@@ -1357,7 +1355,7 @@ function frame(now:number) {
         }
       }
     }
-    for(const child of chunk.children)if(child.userData.portalAnimate)child.userData.portalAnimate(state==='ready'?now/1000:animationTime);
+    for(const child of chunk.children)if(child.userData.portalAnimate)child.userData.portalAnimate(state==='ready'?now/1000:animationTime,state==='celebrating'||state==='ended'&&finishTime>0?Math.min(1,finishTime/.8):0);
   }
   if(portalLaunch&&distance>=2.2)portalLaunch=false;
   const launchProgress=T.MathUtils.clamp(distance/2.2,0,1);
