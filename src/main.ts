@@ -62,7 +62,8 @@ const record=document.querySelector<HTMLParagraphElement>('#record')!;
 const scene=new T.Scene();
  scene.background=new T.Color(0x9bd6e5);
  scene.fog=new T.Fog(0x9bd6e5,25,90);
-const camera = new T.PerspectiveCamera(49, 1, 0.1, 150);
+const camera = new T.PerspectiveCamera(50, 1, 0.1, 150);
+let cameraTrack=0;
 const BALL_RADIUS = 0.34;
 const renderer=new T.WebGLRenderer( {
   canvas,antialias:true,alpha:true
@@ -1073,7 +1074,7 @@ canvas.onpointerup=canvas.onpointercancel=()=> {
 function resize() {
   renderer.setSize(innerWidth,innerHeight,false);
   camera.aspect = innerWidth / innerHeight;
-  camera.fov = T.MathUtils.radToDeg(2 * Math.atan(Math.tan(T.MathUtils.degToRad(54 / 2)) * Math.max(1, 0.95 / camera.aspect)));
+  camera.fov = T.MathUtils.radToDeg(2 * Math.atan(Math.tan(T.MathUtils.degToRad(50 / 2)) * Math.max(1, 1.45 / camera.aspect)));
   camera.updateProjectionMatrix();
 }
 addEventListener('resize',resize);
@@ -1293,11 +1294,14 @@ function frame(now:number) {
   }
   ball.position.set(x, y, -distance);
   const cameraDistance=state==='dying'||state==='ended'?deathCamera:distance;
-  shake*=Math.exp(-dt*8);
-  const sx=Math.sin(now*.071)*shake,sy=Math.cos(now*.083)*shake*.65;
+  if(state==='menu'||state==='ready'||Math.abs(cameraDistance-cameraTrack)>2)cameraTrack=cameraDistance;
+  else if(state!=='paused')cameraTrack=T.MathUtils.lerp(cameraTrack,cameraDistance,1-Math.exp(-45*dt));
+  if(state!=='paused')shake*=Math.exp(-dt*10);
+  const amplitude=state==='paused'?0:Math.min(shake,.075);
+  const sx=Math.sin(now*.071)*amplitude,sy=Math.cos(now*.083)*amplitude*.45;
   const finishZoom=state==='celebrating'||(state==='ended'&&finishTime>=2.1)?T.MathUtils.smoothstep(finishTime,0,1.4)*.85:0;
-  camera.position.set(sx,3.65+sy-finishZoom*.45,-cameraDistance+4.15-finishZoom);
-  camera.lookAt(0,.15,-cameraDistance-4.1+finishZoom);
+  camera.position.set(sx,4.25+sy-finishZoom*.45,-cameraTrack+4.65-finishZoom);
+  camera.lookAt(0,.15,-cameraTrack-5.2+finishZoom);
   sun.position.set(-8,14,-distance+6);
   sun.target.position.set(0,0,-distance-5);
   if (!menu.hidden && (currentPage === 'models'||currentPage==='effects')) { if(viewerOpen)renderPreview(now); }
