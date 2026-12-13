@@ -496,3 +496,12 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 .game-over-panel button{display:block;width:100%;padding:12px;margin:9px 0;background:#304858;border:1px solid #ffffff22;border-radius:4px;font-size:17px;font-weight:700}
 .game-over-panel [data-retry]{background:#a9df76;color:#17351e}
 .game-over-panel [data-exit]{background:transparent;color:#ffb6a2;border-color:#ffb6a244}
+
+#complete-screen{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#08151d70;color:white}
+.complete-panel{border-color:#a9df7670;animation:pause-enter .22s ease-out}
+.complete-panel h2{color:#c6f49e;font-size:clamp(23px,5vw,30px);margin:8px 0}
+.complete-medal{display:grid;place-items:center;margin:14px auto 8px;width:48px;height:48px;border:2px solid #a9df76;border-radius:50%;background:#a9df7620;color:#c6f49e;font-size:28px;font-weight:900;animation:complete-medal-in .32s ease-out}
+.complete-diamond-label{display:block;font-size:10px;letter-spacing:.08em;color:#b9d1da;margin-top:6px}
+.complete-panel [data-replay]{background:#304858;color:white}
+.complete-panel [data-menu]{background:#a9df76;color:#17351e}
+@keyframes complete-medal-in{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
