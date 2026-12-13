@@ -92,7 +92,8 @@ const themeLevels = [
   { name: 'Neon Circuit', length: 260, speed: 8, sky: 0x15151e, colors: [0x17192b, 0x202136, 0x17192b], stars: 3 },
   { name: 'Untextured', length: 240, speed: 6, sky: 0x09bde5, colors: [0x408ee1,0x519ce9,0x408ee1], stars: 2 }
 ];
-const levels = [{ ...themeLevels[0] }, {name:'Desert',length:780,speed:6.5,sky:0xe9faff,colors:[0xd0c8a4,0xe6dfc5,0xb6ab89],stars:2},{name:'Seaworld',length:420,speed:6.5,sky:0x29bce9,colors:[0x287bb6,0x53c7e9,0x164c87],stars:2}];
+const forestOriginalLength=themeLevels[0].length;
+const levels = [{ ...themeLevels[0], length:Math.round(forestOriginalLength*.85) }, {name:'Desert',length:780,speed:6.5,sky:0xe9faff,colors:[0xd0c8a4,0xe6dfc5,0xb6ab89],stars:2},{name:'Seaworld',length:420,speed:6.5,sky:0x29bce9,colors:[0x287bb6,0x53c7e9,0x164c87],stars:2}];
 themeLevels.push({ ...levels[1], name:'Desert',sky:0xd98639,colors:[0xc49b36,0xe1b94c,0xa77b25] },{...levels[1],name:'Desert Intro'});
 levels.push({name:'Space',length:480,speed:7,sky:0x071d29,colors:[0x102536,0x18394a,0x0a1928],stars:3});
 themeLevels.push({...levels[2],name:'Seaworld Blue'},{...levels[2],name:'Seaworld Purple',sky:0xe9a087,colors:[0x985cae,0xd18acb,0x633e8c]});
@@ -391,12 +392,12 @@ forestMusic.preload='auto';forestMusic.volume=.65;
 // At 6.25 tiles/second, every 0.48 s musical beat is exactly three tiles.
 const forestBeatSeconds = .48;
 const forestTilesPerBeat = 3;
-const forestChanges=[{progress:.15,theme:1},{progress:.43,theme:2},{progress:.57,theme:0},{progress:.71,theme:2}].map(c=>({...c,time:c.progress*levels[0].length/levels[0].speed}));
-const forestThemeAt=(row:number)=>forestChanges.reduce((v,c)=>row>=c.progress*levels[0].length?c.theme:v,0);
+const forestChanges=[{progress:.15,theme:1},{progress:.43,theme:2},{progress:.57,theme:0},{progress:.71,theme:2}].map(c=>({...c,time:c.progress*forestOriginalLength/levels[0].speed}));
+const forestThemeAt=(row:number)=>forestChanges.reduce((v,c)=>row>=c.progress*forestOriginalLength?c.theme:v,0);
 let forestAudioFailed = false;
 let lastForestPhrase = -1;
 let forestAccent = 0;
-const forestJumps=[48,108,174,234,300,366,426,492,558,624];
+const forestJumps=[48,108,174,234,300,366,426,492,558,624].filter(row=>row<levels[0].length-24);
 function forestRoute(row:number){
  const centers=[0,-1,-2,-1,0,1,2,1,0,1,0,-1,-2,-1,0,1,2,1,0,-1,0,1,0,-1,0,1,0,-1,0];
  const n=Math.floor(Math.max(0,row-12)/24),p=Math.max(0,row-12)%24;
