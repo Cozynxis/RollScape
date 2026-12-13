@@ -505,3 +505,22 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 .complete-panel [data-replay]{background:#304858;color:white}
 .complete-panel [data-menu]{background:#a9df76;color:#17351e}
 @keyframes complete-medal-in{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+
+.community-page{width:min(760px,94vw);max-height:65vh;overflow:auto;margin:auto;padding:16px;color:white;text-align:left}
+.community-page[hidden]{display:none!important}
+.community-card,.community-dialog{background:#172e40;color:white;border:1px solid #ffffff25;border-radius:12px;padding:16px;margin:12px 0}
+.community-card p,.community-reply p{white-space:pre-wrap;overflow-wrap:anywhere}
+.community-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.community-bar h3{flex:1;margin:0}
+.community-page button,.community-dialog button,.community-page select{background:#304858;color:white;border:0;border-radius:7px;padding:9px 12px;cursor:pointer}
+.community-page button.active{background:#497c53}
+.community-status{background:#38576a;padding:5px 9px;border-radius:5px;text-transform:capitalize;font-size:12px}
+.community-page form,.community-dialog form{display:grid;gap:10px;margin:12px 0}
+.community-page label,.community-dialog label{display:grid;gap:5px}
+.community-page input,.community-page textarea,.community-dialog input,.community-dialog textarea{width:100%;box-sizing:border-box;background:#102536;color:white;border:1px solid #ffffff30;border-radius:6px;padding:10px;font:inherit}
+.community-page textarea,.community-dialog textarea{min-height:90px;resize:vertical}
+.community-dialog{position:fixed;inset:0;margin:auto;width:min(460px,90vw);max-height:85vh;overflow:auto}
+.community-dialog::backdrop{background:#0009}
+.community-replies{border-top:1px solid #ffffff25;margin-top:12px;padding-top:8px}
+.community-reply{padding:10px 0;border-bottom:1px solid #ffffff15}
+.community-notice{color:#ffcb8c}
