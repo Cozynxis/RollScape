@@ -484,3 +484,15 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 .pause-panel [data-resume] small{position:absolute;right:12px;top:15px;font-size:10px;letter-spacing:0;opacity:.65}
 .pause-panel [data-exit]{background:transparent;color:#ffb6a2;border-color:#ffb6a244}
 @keyframes pause-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+
+#game-over-screen{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#08151d70;color:white}
+.game-over-panel{width:min(360px,85vw);padding:26px 30px;background:#172e40f2;border:1px solid #ffffff35;border-radius:6px;box-shadow:0 6px 0 #08192388;text-align:center;animation:pause-enter .18s ease-out}
+.game-over-level{font-size:13px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:#b9d1da}
+.game-over-panel h2{font-size:32px;letter-spacing:.04em;margin:8px 0;color:#ffb6a2}
+.game-over-percent{font-size:76px;font-weight:900;line-height:1.15;font-variant-numeric:tabular-nums}
+.game-over-record{font-size:14px;font-weight:800;letter-spacing:.08em;color:#d7e8a4}
+.game-over-stats{margin:18px 0;padding:12px;border-block:1px solid #ffffff22;font-size:23px;font-weight:700}
+.game-over-diamond{color:#ffe27c}
+.game-over-panel button{display:block;width:100%;padding:12px;margin:9px 0;background:#304858;border:1px solid #ffffff22;border-radius:4px;font-size:17px;font-weight:700}
+.game-over-panel [data-retry]{background:#a9df76;color:#17351e}
+.game-over-panel [data-exit]{background:transparent;color:#ffb6a2;border-color:#ffb6a244}
