@@ -1614,7 +1614,7 @@ function renderLevels() {
     timer.append(clock);card.append(timer);
     const wrapper=document.createElement('div');wrapper.className='weekly-card-wrap';
     const cd=document.createElement('button');cd.type='button';cd.className='level-music-button';cd.setAttribute('aria-label','Play level music');cd.setAttribute('aria-pressed','false');cd.title='Preview level music';
-    cd.innerHTML='<span class="music-disc" aria-hidden="true"></span><span class="music-note note-one" aria-hidden="true">♪</span><span class="music-note note-two" aria-hidden="true">♫</span>';
+    cd.innerHTML='<span class="music-disc" aria-hidden="true"><svg viewBox="0 0 48 48" width="100%" height="100%"><circle cx="24" cy="24" r="22" fill="#c1ccce"/><circle cx="24" cy="24" r="9" fill="#19333c"/><circle cx="24" cy="24" r="3" fill="#c1ccce"/><g fill="none" stroke="#60767c" stroke-width="1.5" stroke-linecap="round"><path d="M31 7a19 19 0 0 1 10 10M29 11a15 15 0 0 1 8 8M28 15a10 10 0 0 1 5 5M17 41A19 19 0 0 1 7 31M19 37a15 15 0 0 1-8-8M20 33a10 10 0 0 1-5-5"/></g></svg></span><span class="music-note note-one" aria-hidden="true">♪</span><span class="music-note note-two" aria-hidden="true">♫</span>';
     cd.onclick=()=>{
       if(levelMusicButton===cd){stopLevelMusicPreview();return;}
       stopLevelMusicPreview();
