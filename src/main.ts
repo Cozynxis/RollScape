@@ -32,7 +32,6 @@ import { makeStar } from './models/star';
 import { makeUfo } from './models/ufo';
 import { makeSideUfo } from './models/sideUfo';
 import { makeCommunicationTower } from './models/communicationTower';
-import { makeOverheadGate } from './models/overheadGate';
 import { makeMiniCommunicationTower } from './models/miniCommunicationTower';
 import { makeSpaceTower } from './models/spaceTower';
 import { makeSatelliteDish } from './models/satelliteDish';
