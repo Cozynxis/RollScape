@@ -219,7 +219,7 @@ const jumps = new Set<string>();
 const gems: T.Mesh[] = [];
 const jumpPads:{root:T.Group;animate:(age:number)=>void;hit:number}[]=[];
 const pulseMaterial = new T.MeshStandardMaterial({ color: 0xffdd39, emissive: 0xffa500, emissiveIntensity: 0.3 });
-const laserHazards:{root:T.Group;beam:T.Group;kind:'tower'|'pumpkin'}[]=[];
+const laserHazards:{root:T.Group;beam:T.Group;kind:'tower'|'pumpkin'|'cannon'}[]=[];
 const laserPoint=new T.Vector3(),laserA=new T.Vector3(),laserB=new T.Vector3(),laserDelta=new T.Vector3();
 function hitsLaserBeam(beam:T.Object3D,a:T.Vector3,b:T.Vector3,radius:number){
  for(let node:T.Object3D|null=beam;node;node=node.parent)if(!node.visible)return false;
@@ -230,7 +230,7 @@ function hitsLaserBeam(beam:T.Object3D,a:T.Vector3,b:T.Vector3,radius:number){
  const t=T.MathUtils.clamp(laserPoint.dot(laserDelta)/Math.max(.000001,laserDelta.lengthSq()),0,1);
  return laserPoint.addScaledVector(laserDelta,-t).lengthSq()<(BALL_RADIUS+radius)**2;
 }
-const laserStart=new T.Vector3(0,.60,0),laserEnd=new T.Vector3(0,4.40,0);
+const cannonStart=new T.Vector3(0,0,.15),cannonEnd=new T.Vector3(0,0,5.35);
 const towerStart=new T.Vector3(0,.24,.28),towerEnd=new T.Vector3(0,.24,4.08);
 const pumpkinStart=new T.Vector3(),pumpkinEnd=new T.Vector3(0,0,6);
 const lasers: { beam: T.Group; row: number; lane: number }[] = [];
@@ -744,7 +744,7 @@ if(selected===4){
     const model=cueIndex===1?makeLaserTower(course):cueIndex===2?makeCrusher(course,'drop'):makeThemeCannon(course);
     model.root.position.set(lane,0,-row);
     model.root.rotation.y=0;
-    if(cueIndex===1&&'beam' in model)laserHazards.push({root:model.root,beam:model.beam as T.Group,kind:'tower'});
+    if('beam' in model)laserHazards.push({root:model.root,beam:model.beam as T.Group,kind:cueIndex===1?'tower':'cannon'});
     reserveFootprint(weeklyFootprint(lane,row,0,1)!);
     for(let r=row-6;r<=row;r++)reserve(lane,r);
     model.root.userData.weeklyCue=cue;
@@ -1290,7 +1290,6 @@ function frame(now:number) {
       if (laser.row < distance - 14 || laser.row > distance + (selected===0?32:100)) continue;
       const angle = laserSwing(distance / levels[selected].speed*modelSpeed(5), laser.row);
       laser.beam.rotation.z = angle;
-      if(hitsLaserBeam(laser.beam,laserStart,laserEnd,.085)){end(false);break;}
       // Solid mechanical base.
       const dx = Math.max(Math.abs(x - laser.lane) - 0.47, 0);
       const dz = Math.max(Math.abs(distance - laser.row) - 0.47, 0);
@@ -1305,7 +1304,7 @@ function frame(now:number) {
       if(Math.abs(hazard.root.position.z+distance)>13)continue;
       const p=hazard.root.position;
       const body=hazard.kind==='pumpkin'?sphereBox(p.x,.85,p.z,.42,.85,.42):sphereBox(p.x,.65,p.z,.46,.65,.46);
-      if(body||hitsLaserBeam(hazard.beam,hazard.kind==='pumpkin'?pumpkinStart:towerStart,hazard.kind==='pumpkin'?pumpkinEnd:towerEnd,.10)){end(false);break;}
+      if(body||hitsLaserBeam(hazard.beam,hazard.kind==='pumpkin'?pumpkinStart:hazard.kind==='cannon'?cannonStart:towerStart,hazard.kind==='pumpkin'?pumpkinEnd:hazard.kind==='cannon'?cannonEnd:towerEnd,hazard.kind==='cannon'?.21:.10)){end(false);break;}
     }
     for (const hammer of hammers) {
       if (state !== 'playing') break;
