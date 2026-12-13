@@ -219,6 +219,20 @@ const jumps = new Set<string>();
 const gems: T.Mesh[] = [];
 const jumpPads:{root:T.Group;animate:(age:number)=>void;hit:number}[]=[];
 const pulseMaterial = new T.MeshStandardMaterial({ color: 0xffdd39, emissive: 0xffa500, emissiveIntensity: 0.3 });
+const laserHazards:{root:T.Group;beam:T.Group;kind:'tower'|'pumpkin'}[]=[];
+const laserPoint=new T.Vector3(),laserA=new T.Vector3(),laserB=new T.Vector3(),laserDelta=new T.Vector3();
+function hitsLaserBeam(beam:T.Object3D,a:T.Vector3,b:T.Vector3,radius:number){
+ for(let node:T.Object3D|null=beam;node;node=node.parent)if(!node.visible)return false;
+ beam.updateWorldMatrix(true,false);
+ laserA.copy(a).applyMatrix4(beam.matrixWorld);laserB.copy(b).applyMatrix4(beam.matrixWorld);
+ laserDelta.subVectors(laserB,laserA);
+ laserPoint.set(x,y,-distance).sub(laserA);
+ const t=T.MathUtils.clamp(laserPoint.dot(laserDelta)/Math.max(.000001,laserDelta.lengthSq()),0,1);
+ return laserPoint.addScaledVector(laserDelta,-t).lengthSq()<(BALL_RADIUS+radius)**2;
+}
+const laserStart=new T.Vector3(0,.60,0),laserEnd=new T.Vector3(0,4.40,0);
+const towerStart=new T.Vector3(0,.24,.28),towerEnd=new T.Vector3(0,.24,4.08);
+const pumpkinStart=new T.Vector3(),pumpkinEnd=new T.Vector3(0,0,6);
 const lasers: { beam: T.Group; row: number; lane: number }[] = [];
 const lasersMaterial = new T.MeshBasicMaterial({ color: 0x7dffff, transparent: true, opacity: 0.55, depthWrite: false });
 const hammers: { pivot: T.Group; row: number; lane: number }[] = [];
@@ -488,6 +502,7 @@ function buildCourse() {
   jumpPads.length = 0;
   hammers.length = 0;
   lasers.length = 0;
+  laserHazards.length=0;
   const level = levels[selected];
   applyTheme(selected===4?10:selected===3?8:selected===2?6:selected===1?5:0);
   length = level.length;
@@ -677,6 +692,7 @@ if(selected===4){
       for(const side of [-1,1]){
         const tower=makePumpkinLaserTower(course);tower.root.position.set(side*2,.024,-row+4);
         tower.root.rotation.y=0;
+        laserHazards.push({root:tower.root,beam:tower.beam,kind:'pumpkin'});
         palms.push({row,animate:timedModel(36,t=>{tower.animate(Math.min(Math.max(0,t+.2),3.3));})});
         reserve(side*2,row-4);
         obstacles.push({mesh:tower.root,lane:side*2,row:row-4,moving:false});
@@ -706,6 +722,7 @@ if(selected===4){
       mesh(box, trim, platform, -0.12, -(row + offset));
       mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], platform, 0.006, -(row + offset));
     }
+    if(selected===1)laserHazards.push({root:cannon.root,beam:cannon.beam,kind:'tower'});
     themeCannons.push({ row, theme, animate: cannon.animate, fired: false, beam: cannon.beam });
   }
   // Reserve the entire footprint, including clearance around animated models.
@@ -727,6 +744,7 @@ if(selected===4){
     const model=cueIndex===1?makeLaserTower(course):cueIndex===2?makeCrusher(course,'drop'):makeThemeCannon(course);
     model.root.position.set(lane,0,-row);
     model.root.rotation.y=0;
+    if(cueIndex===1&&'beam' in model)laserHazards.push({root:model.root,beam:model.beam as T.Group,kind:'tower'});
     reserveFootprint(weeklyFootprint(lane,row,0,1)!);
     for(let r=row-6;r<=row;r++)reserve(lane,r);
     model.root.userData.weeklyCue=cue;
@@ -1272,7 +1290,8 @@ function frame(now:number) {
       if (laser.row < distance - 14 || laser.row > distance + (selected===0?32:100)) continue;
       const angle = laserSwing(distance / levels[selected].speed*modelSpeed(5), laser.row);
       laser.beam.rotation.z = angle;
-      // Only the solid mechanical base is collidable; the light beam is decorative.
+      if(hitsLaserBeam(laser.beam,laserStart,laserEnd,.085)){end(false);break;}
+      // Solid mechanical base.
       const dx = Math.max(Math.abs(x - laser.lane) - 0.47, 0);
       const dz = Math.max(Math.abs(distance - laser.row) - 0.47, 0);
       const dy = Math.max(0.02 - y, y - 0.78, 0);
@@ -1280,6 +1299,13 @@ function frame(now:number) {
         end(false);
         break;
       }
+    }
+    for(const hazard of laserHazards){
+      if(state!=='playing')break;
+      if(Math.abs(hazard.root.position.z+distance)>13)continue;
+      const p=hazard.root.position;
+      const body=hazard.kind==='pumpkin'?sphereBox(p.x,.85,p.z,.42,.85,.42):sphereBox(p.x,.65,p.z,.46,.65,.46);
+      if(body||hitsLaserBeam(hazard.beam,hazard.kind==='pumpkin'?pumpkinStart:towerStart,hazard.kind==='pumpkin'?pumpkinEnd:towerEnd,.10)){end(false);break;}
     }
     for (const hammer of hammers) {
       if (state !== 'playing') break;
