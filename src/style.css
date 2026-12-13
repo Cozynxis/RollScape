@@ -283,10 +283,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 #model-list .model-card img{background:radial-gradient(ellipse,#42617c,#152a43);min-height:100px}
 #model-list .model-card strong{padding:10px 12px}
 .model-stage{border:1px solid #6386a7;background:radial-gradient(#42617c,#10243c)}
-#hud{--progress:0%;padding:0 0 14px;inset:14px 20px auto}
-#hud:before,#hud:after{content:'';position:absolute;bottom:0;left:0;height:6px;border-radius:5px}
-#hud:before{width:100%;background:#0005}
-#hud:after{width:var(--progress);background:#d6ff8c;box-shadow:0 0 8px #caff77}
+
 #pause{background:#173654cc;border:1px solid #ffffff77}
 #menu.run-summary .level-card{background:#102e50;border-radius:14px;border:2px solid #8cc9ee}
 @media(max-width:600px){#menu{padding:10px 10px 0;gap:8px}#model-list{grid-template-columns:repeat(2,minmax(0,1fr));padding:8px;gap:8px}#model-search{max-width:none}.model-toolbar h2{flex-basis:100%}#browse-levels{padding:10px 44px}.level-info strong{font-size:19px}}
@@ -463,3 +460,9 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 @keyframes disc-spin{to{transform:rotate(360deg)}}
 @keyframes disc-note{0%{opacity:0;transform:translateY(0)}20%{opacity:1}100%{opacity:0;transform:translateY(-28px)}}
 @media(prefers-reduced-motion:reduce){.level-music-button.is-playing .music-disc,.is-playing .music-note{animation:none}.is-playing .music-note{opacity:1}}
+
+#hud{inset:16px 22px auto;padding:0;justify-content:space-between;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+#hud #progress{order:2;margin-left:auto}
+#hud #pause{order:1;display:flex;align-items:center;justify-content:center;gap:5px;width:32px;height:32px;padding:4px;background:none;border:0;border-radius:0;box-shadow:none}
+#pause i{display:block;width:5px;height:21px;background:white;border-radius:1px;box-shadow:0 1px 3px #0005}
+.diamond-pickup{position:fixed;z-index:5;pointer-events:none;transform:translate(-50%,-100%);font-size:clamp(18px,2.4vw,28px);font-weight:800;color:#fff;text-shadow:0 2px 3px #173a45,0 0 5px #173a45;font-variant-numeric:tabular-nums;white-space:nowrap}
