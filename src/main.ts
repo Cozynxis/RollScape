@@ -116,7 +116,7 @@ const specialTiles: SpecialTile[] = [];
 const fallingSurfaces: { material:T.MeshStandardMaterial; instant:boolean }[]=[];
 const fragments: T.Mesh[] = [];
 let deathTime = 0, deathCamera = 0, deathFall = false;
-const soundFiles={checkpoint:['Checkpoint.ogg',.35],morse:['Morse Code.ogg',.35],portal:['07_Portal2.ogg',.35],jump:['02_Jump.ogg',.35],crash:['03_Crash.ogg',.40],pickup:['04_Pickup.ogg',.30],fragile:['05_Fragile.ogg',.30],boom:['06_Boom_2.ogg',.30],explosion:['09_Explosion.ogg',.25],movement1:['10_Movement1.ogg',.25],sharp:['10_Sharp.ogg',.25],movement2:['11_Movement2.ogg',.30]} as const;
+const soundFiles={checkpoint:['Checkpoint.ogg',.20],morse:['Morse Code.ogg',.35],portal:['07_Portal2.ogg',.35],jump:['02_Jump.ogg',.35],crash:['03_Crash.ogg',.40],pickup:['04_Pickup.ogg',.30],fragile:['05_Fragile.ogg',.30],boom:['06_Boom_2.ogg',.30],explosion:['09_Explosion.ogg',.25],movement1:['10_Movement1.ogg',.25],sharp:['10_Sharp.ogg',.25],movement2:['11_Movement2.ogg',.30]} as const;
 type SoundName=keyof typeof soundFiles;
 const soundPool=new Map<SoundName,HTMLAudioElement[]>();
 const soundLast=new Map<SoundName,number>();
@@ -1091,7 +1091,7 @@ type CheckpointSnapshot={distance:number;x:number;theme:number;music:number;tile
 let checkpoint:CheckpointSnapshot|null=null;
 let checkpointNext=20;
 const checkpointMarks:T.Group[]=[];
-function makeCheckpointGate(lanes:number[],row:number,pct:number){
+function makeCheckpointGate(lanes:number[],row:number,pct:number,parent:T.Object3D=course){
  const root=new T.Group();root.position.set((Math.min(...lanes)+Math.max(...lanes))/2,0,-row);root.userData.checkpointPct=pct;root.userData.lanes=lanes;root.userData.fade=-1;
  const width=Math.max(...lanes)-Math.min(...lanes)+.94;
  const gold=new T.MeshBasicMaterial({color:0xffcf65,transparent:true,opacity:.68,depthWrite:false});
@@ -1105,7 +1105,7 @@ function makeCheckpointGate(lanes:number[],row:number,pct:number){
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
  const label=new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.95,depthWrite:false,side:T.DoubleSide});
  add(new T.PlaneGeometry(Math.min(width,2.7),.55),label,0,1.55,.025);
- course.add(root);checkpointMarks.push(root);
+ parent.add(root);if(parent===course)checkpointMarks.push(root);return root;
 }
 function updateCheckpointGates(dt:number){
  if(state==='paused')return;
@@ -1695,7 +1695,7 @@ const targetPan=new T.Vector3();
 let targetOrbit=orbit,targetElevation=elevation,targetZoom=zoom;
 let cameraLast=0, pointerX=0,pointerY=0;
 previewCanvas.style.touchAction='none';
-const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Spotlight', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron','Gingerbread Man','Sweeper','Slasher','Christmas Bell Archway','Christmas Present','Balloon Gift','Christmas Tree','Santa Claus','Snowman','Christmas Pop-Up Gate','Christmas Pop-Up Santa','Mini Spotlight','Light Beam','Crusher','Crusher - Drop','Firework','Start Portal','Finish Portal'];
+const modelNames = ['Mini Tree', 'Medium Tree', 'Large Tree', 'Classic Cube', 'Classic Hammer', 'Spotlight', 'Gem', 'Jump Pad', 'Ball', 'Track Tile', 'Mountain', 'Laser Cannon', 'Star', 'Palm Tree', 'Laser Tower', 'Cactus', 'Scorpion', 'Camel Left', 'Camel Right', 'UFO', 'UFO Side Beam', 'Space Communication Tower', 'Overhead Gate', 'Static Gate', 'Troll Gate', 'Mini Communication Tower', 'Space Tower', 'Satellite Dish', 'Roller', 'Halloween Iron Gate', 'Pumpkin', 'Ghost', 'Dancing Skeleton', 'Skull & Sword', 'Spooky Tree', 'Gravestone', 'Pumpkin Laser Tower', 'Witch Cauldron','Gingerbread Man','Sweeper','Slasher','Christmas Bell Archway','Christmas Present','Balloon Gift','Christmas Tree','Santa Claus','Snowman','Christmas Pop-Up Gate','Christmas Pop-Up Santa','Mini Spotlight','Light Beam','Crusher','Crusher - Drop','Firework','Start Portal','Finish Portal','Checkpoint'];
 let previewSoundModel=-1, previewSoundTime=-1;
 function previewCue(index:number,from:number,to:number){
   const cues:Record<number,[SoundName,number,number][]>={3:[['movement1',.1,100000]],6:[['pickup',.65,3.2]],7:[['jump',.65,3.2]],13:[['movement1',.15,3.2]],15:[['movement1',.12,3.2],['sharp',.60,3.2]],16:[['jump',.36,3.2],['sharp',1.43,3.2]],17:[['movement1',.25,3.2]],18:[['movement1',.25,3.2]],51:[['boom',2.37,4.8]],52:[['boom',1.42,4.8]]};
@@ -1769,6 +1769,7 @@ function loadModel(index: number) {
   }
   previewSoundModel=index;previewSoundTime=-1;previewSpeed=modelSpeed(index);
   previewAnimation = () => {};
+  if(index===56){makeCheckpointGate([-1,0,1],0,0,previewRoot);}
   if(index===54||index===55){const portal=makeLevelPortal(previewRoot,index===54?'start':'finish',libraryTheme);if(index===55)portal.position.z=2;previewAnimation=portal.userData.portalAnimate;}
   else if(index===53){const effect=makeFirework(previewRoot);previewAnimation=effect.animate;}
   else if(index===52){const crusher=makeCrusher(previewRoot,'drop');previewAnimation=crusher.animate;}
@@ -1958,7 +1959,7 @@ const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
 const thumbPose=[.8,.8,.8,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.65];
 let galleryGeneration=0;
 let modelCategory='General';
-const modelGroups:Record<string,number[]>={'Level Build':[54,55],General:[3,4,5,6,7,8,9,11,12,22,23,24,28,39,40,49,50,51,52],Forest:[0,1,2,10],Desert:[13,14,15,16,17,18],Seaworld:[],Space:[19,20,21,25,26,27],Halloween:[29,30,31,32,33,34,35,36,37],Christmas:[38,41,42,43,44,45,46,47,48]};
+const modelGroups:Record<string,number[]>={'Level Build':[54,55,56],General:[3,4,5,6,7,8,9,11,12,22,23,24,28,39,40,49,50,51,52],Forest:[0,1,2,10],Desert:[13,14,15,16,17,18],Seaworld:[],Space:[19,20,21,25,26,27],Halloween:[29,30,31,32,33,34,35,36,37],Christmas:[38,41,42,43,44,45,46,47,48]};
 const thumbnailCache=new Map<string,string>();
 const categoryBar=document.createElement('div');categoryBar.className='model-categories';library.before(categoryBar);
 const galleryStatus=document.createElement('div');galleryStatus.className='gallery-status';library.before(galleryStatus);
