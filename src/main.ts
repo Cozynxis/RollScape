@@ -710,7 +710,7 @@ if(selected===4){
       }
     }else{
       const footprint=weeklyFootprint(lane,row,0,1);if(!footprint)continue;
-      const tree=(row%18===0?createMediumTree():createMiniTree()).tree;
+      const tree=(row%27===0?createLargeTree():row%18===0?createMediumTree():createMiniTree()).tree;
       const base=tree.scale.x*.75;
       tree.position.set(lane,.024,-row);
       tree.scale.setScalar(0);course.add(tree);reserveFootprint(footprint);
@@ -730,7 +730,7 @@ if(selected===4){
     const edges=row%4===0?[lanes[0],lanes[lanes.length-1]]:[lanes[lanes.length-1],lanes[0]];
     const lane=edges.find(l=>free(l,row)&&free(l,row-1)&&free(l,row+1)&&lanes.filter(other=>other!==l&&free(other,row)).length>=2);
     if(lane===undefined)continue;
-    const tree=(row%6===0?createMediumTree():createMiniTree()).tree;
+    const tree=(row%10===0?createLargeTree():row%6===0?createMediumTree():createMiniTree()).tree;
     const base=tree.scale.x*.75;
     tree.position.set(lane,.024,-row);tree.scale.setScalar(0);course.add(tree);
     reserve(lane,row);reserve(lane,row-1);reserve(lane,row+1);
