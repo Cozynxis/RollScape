@@ -6,6 +6,10 @@ export function makeHammer(lane: number, row: number, parent: T.Group = course) 
   pivot.position.set(lane, 0.35, -row);
   parent.add(pivot);
 
+  // Grounded mounting foot, independent of the rotating arm.
+  part(parent, new T.BoxGeometry(0.78, 0.075, 0.78), laserBase, lane, 0.0375, -row);
+  part(parent, new T.BoxGeometry(0.58, 0.16, 0.48), laserHousing, lane, 0.10, -row);
+
   // The stationary circular bearing uses the same palette as the laser.
   const bearing = new T.Group();
   bearing.position.copy(pivot.position);
