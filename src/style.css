@@ -448,3 +448,18 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 #menu.run-summary .menu-nav{position:absolute;bottom:0}
 #menu.run-summary.run-ended #message{color:#ffb6a2}
 #menu[data-current="settings"]{background:#152c40}
+
+/* Weekly soundtrack preview */
+.weekly-card-wrap{position:relative;width:min(420px,100%);height:100%;max-height:650px;display:flex;justify-content:center;align-items:center}
+#level-list .weekly-card-wrap .level-entry{width:100%}
+#menu .level-music-button{position:absolute;right:clamp(0px,3cqw,20px);bottom:19%;width:48px;height:48px;padding:5px;background:transparent;border:0;box-shadow:none;isolation:isolate}
+.music-disc{display:block;width:100%;height:100%;border-radius:50%;border:1px solid #e6edf2;background:radial-gradient(circle,#18333e 0 8%,#dce7eb 9% 17%,transparent 18%),conic-gradient(#c3d4df,#f0e5c4,#94b8c6,#e2e8ef,#a8c6d9,#c3d4df);box-shadow:0 2px 4px #0005}
+.level-music-button:hover .music-disc{filter:brightness(1.15)}
+.level-music-button.is-playing .music-disc{animation:disc-spin 2s linear infinite}
+.music-note{position:absolute;opacity:0;pointer-events:none;color:#e5f6c6;font-size:19px;text-shadow:0 1px 3px #102a3a}
+.note-one{right:1px;top:0}.note-two{left:0;top:4px}
+.is-playing .music-note{animation:disc-note 1.8s ease-out infinite}
+.is-playing .note-two{animation-delay:.9s}
+@keyframes disc-spin{to{transform:rotate(360deg)}}
+@keyframes disc-note{0%{opacity:0;transform:translateY(0)}20%{opacity:1}100%{opacity:0;transform:translateY(-28px)}}
+@media(prefers-reduced-motion:reduce){.level-music-button.is-playing .music-disc,.is-playing .music-note{animation:none}.is-playing .music-note{opacity:1}}
