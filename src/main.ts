@@ -981,7 +981,7 @@ function beginRun() {
   if (state !== 'ready' || transitioning) return;
   state = 'playing';
   portalLaunch=true;
-  checkpointAudio.load();
+  keys.clear();drag=false;target=x=0;
   if(selected===0){
     forestAudioFailed=false;
     void forestMusic.play().catch(()=>{forestAudioFailed=true;});
@@ -1401,8 +1401,10 @@ function frame(now:number) {
     }
   }else{frameSamples=0;frameTotal=0;slowWindows=0;fastWindows=0;}
   if(state==='playing') {
+    const waitingForMusic=selected===0&&!forestAudioFailed&&!forestMusic.ended&&distance===0&&forestMusic.currentTime<.015;
+    if(waitingForMusic){target=x=0;keys.clear();drag=false;}
     const dx=(Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')))*7.5*dt;
-    target=sideDebug?autoPilotTarget():T.MathUtils.clamp(target+dx,-2.15,2.15);
+    target=waitingForMusic?0:sideDebug?autoPilotTarget():T.MathUtils.clamp(target+dx,-2.15,2.15);
     const oldX=x;
     x=T.MathUtils.lerp(x,target,1-Math.exp(-65*dt));
     if(Math.abs(x-target)<.001)x=target;
