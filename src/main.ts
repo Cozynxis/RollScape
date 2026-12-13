@@ -16,6 +16,7 @@ import { makeGem } from './models/gem';
 import { makeBallPreview } from './models/ball';
 import { makeTrackTile } from './models/trackTile';
 import { makeMountain } from './models/mountain';
+import { makeOverheadGate } from './models/overheadGate';
 import { makeStaticGate } from './models/staticGate';
 import { makeTrollGate } from './models/trollGate';
 import { addClassicCube } from './models/classicCube';
@@ -626,13 +627,15 @@ if(selected===4){
   // Fixed, grounded theme cannons: their firing frame matches the musical cue.
   if(selected===0)for(const change of forestChanges){
     const cue=change.time*levels[0].speed;
-    const row=Math.round(cue)+3;
-    const lane=forestRoute(row).find(l=>l!==0&&weeklyFootprint(l,row,0,1));
-    if(lane===undefined)continue;
+    const candidates=Array.from({length:7},(_,i)=>Math.round(cue)+2+i);
+    const placement=candidates.flatMap(row=>forestRoute(row).filter(l=>l!==0).map(lane=>({row,lane}))).find(({row,lane})=>weeklyFootprint(lane,row,0,1)&&Array.from({length:7},(_,i)=>row-i).every(r=>free(lane,r)));
+    if(!placement)continue;
+    const {row,lane}=placement;
     const model=makeThemeCannon(course);
     model.root.position.set(lane,0,-row);
-    model.root.rotation.y=Math.PI/2*(lane<0?-1:1);
+    model.root.rotation.y=0;
     reserveFootprint(weeklyFootprint(lane,row,0,1)!);
+    for(let r=row-6;r<=row;r++)reserve(lane,r);
     model.root.userData.weeklyCue=cue;
     model.root.userData.weeklyAnimate=model.animate;
   }
@@ -649,8 +652,11 @@ if(selected===4){
       const center=lanes.find(l=>weeklyFootprint(l,row,1,1));
       if(center===undefined)continue;
       const footprint=weeklyFootprint(center,row,1,1)!;
-      const gate=makeStaticGate(course);gate.root.position.set(center,0,-row);reserveFootprint(footprint);
-      obstacles.push({mesh:gate.root,lane:center,row,moving:false});
+      const gate=row%42===0?makeStaticGate(course):makeOverheadGate(course,'open');
+      gate.root.position.set(center,0,-row);reserveFootprint(footprint);
+      gate.root.userData.weeklyGate=gate.animate;
+      gate.root.userData.gateRow=row;
+      gate.root.userData.gateCenter=center;
     }else if(theme===2){
       if(row%12===0){const footprint=weeklyFootprint(lane,row,0,1);if(!footprint)continue;makeRotatingLaser(lane,row);reserveFootprint(footprint);}
       else {
@@ -1105,6 +1111,10 @@ function frame(now:number) {
   for (const [index, chunk] of chunks) {
     if(selected===0)for(const child of chunk.children)if(child.userData.weeklyTheme!==undefined)child.visible=child.userData.weeklyTheme===activeTheme;
     if(selected===0)for(const child of chunk.children){
+      if(child.userData.weeklyGate){
+        const t=T.MathUtils.clamp((distance-child.userData.gateRow+10)/levels[0].speed,0,2.9);
+        child.userData.weeklyGate(t);
+      }
       if(child.userData.weeklyAnimate){
         const t=1.82+(distance-child.userData.weeklyCue)/levels[0].speed;
         child.userData.weeklyAnimate(Math.max(0,Math.min(4.49,t)));
