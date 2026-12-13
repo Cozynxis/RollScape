@@ -448,10 +448,10 @@ function buildCourse() {
     let sectionIndex=0;
     for(let r=22;r<length-28;r+=12){
       if(forestJumps.some(j=>Math.abs(j-r)<9)||forestChanges.some(c=>Math.abs(r-c.time*levels[0].speed)<13))continue;
-      const common=forestRoute(r).filter(l=>[r-1,r+1,r+2,r+3,r+4].every(n=>forestRoute(n).includes(l)));
+      const common=forestRoute(r).filter(l=>[r-3,r-2,r-1,r+1,r+2,r+3,r+4,r+5].every(n=>forestRoute(n).includes(l)));
       if(common.length<2)continue;
-      if([...moverClearRows].some(n=>Math.abs(n-r)<3))continue;
-      for(let n=r-2;n<=r+5;n++)moverClearRows.add(n);
+      if([...moverClearRows].some(n=>Math.abs(n-r)<4))continue;
+      for(let n=r-4;n<=r+7;n++)moverClearRows.add(n);
       const variant=sectionIndex++%4;
       const lane=common[0];
       const add=(l:number,n:number,kind:'move'|'auto',dx:number,dz:number,link?:number,tree?:boolean)=>{
@@ -459,7 +459,7 @@ function buildCourse() {
         moverGaps.add((l+dx)+':'+(n+dz));
       };
       if(variant===0)add(lane,r,'move',0,1);
-      if(variant===1){add(lane,r,'move',0,1,r);add(common[1],r,'auto',0,1,r);if(common.length>=3)add(common[2],r,'auto',0,1,r);}
+      if(variant===1){add(lane,r,'move',0,1,r);add(common[1],r,'move',0,1,r);if(common.length>=3)add(common[2],r,'move',0,1,r);}
       if(variant===2){add(lane,r,'move',0,1);add(lane,r+1,'auto',0,1);add(lane,r+2,'auto',0,1);}
       if(variant===3){
         const edge=common[common.length-1],dest=edge+1;
@@ -471,7 +471,7 @@ function buildCourse() {
       }
     }
   }
-  const free = (lane: number, row: number) => tiles.has(lane + ':' + row) && !occupied.has(lane + ':' + row);
+  const free = (lane: number, row: number) => tiles.has(lane + ':' + row) && !occupied.has(lane + ':' + row) && !moverClearRows.has(row);
   const reserve = (lane: number, row: number) => occupied.add(lane + ':' + row);
   for(let row=-8;row<=length+5;row++) {
   for(let lane=-2;lane<=2;lane++) {
@@ -511,7 +511,7 @@ function buildCourse() {
     if(plannedMover){
       makeSpecialTile(lane,row,plannedMover.kind,plannedMover.dx,plannedMover.dz);
       const tile=specialTiles[specialTiles.length-1];tile.link=plannedMover.link;
-      if(plannedMover.kind==='auto'&&plannedMover.link!==undefined&&!plannedMover.tree)tile.root.children[tile.root.children.length-1].visible=false;
+      if(plannedMover.kind==='move'&&plannedMover.link!==undefined&&!plannedMover.tree&&specialTiles.some(t=>t!==tile&&t.link===tile.link&&t.kind==='move'))tile.root.children[tile.root.children.length-1].visible=false;
       if(plannedMover.tree){
         tile.root.userData.moverCargo=true;
         const tree=createMiniTree().tree;tree.scale.multiplyScalar(.75);tree.position.set(0,.03,0);tile.root.add(tree);
