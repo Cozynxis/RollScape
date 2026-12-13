@@ -353,7 +353,16 @@ const laserCore = new T.MeshBasicMaterial({ color: 0xffffff });
 
 themes.push({...themes[3],tree:['#33263d','#40316a','#62508e','#9680c4'],ball:0xff982e,base:0x55417e,housing:0x29213d,rock:0x4c3a72,body:0x34284c,top:0x8173bc,accent:0xbba4ff,wood:0x49364f,green:0x66518e,gem:0xff9a27,jump:0xc2aaff},{...themes[3],tree:['#333333','#555555','#888888','#bbbbbb'],ball:0xff982e,base:0x777777,housing:0x292929,rock:0x555555,body:0x333333,top:0xaaaaaa,accent:0xeeeeee,wood:0x444444,green:0x777777,gem:0xff9a27,jump:0xdddddd});
 themes.push({...themes[3],ball:0xffb7e5,base:0xa96b42,housing:0x9e593b,body:0xc99150,top:0xffe6a1,accent:0xffd77b,gem:0xffa4e8,jump:0xffe08a},{...themes[3],ball:0xffa43c,base:0x5965ad,housing:0x414c91,body:0x8594cf,top:0xe7edff,accent:0x9fe5ff,gem:0xffd76b,jump:0xc1e8ff});
+const themeBackgroundCache=new Map<number,string>();
+function themeBackground(index:number):string{
+  const cached=themeBackgroundCache.get(index);if(cached!==undefined)return cached;
+  const value=index>=12?'url("'+new URL(index===12?'./Evening_Christmas2.webp':'./Christmas2.webp',document.baseURI).href+'") center / cover no-repeat':index>=10?'url("'+new URL(index===10?'./Skeleton_Night.webp':'./Hurricane_Night.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#111111,'+(index===10?'#536ee2':'#999999')+')':(index>=8&&index<=9)?'url("'+new URL(index===8?'./AlienPlanet.webp':'./Alien_Territory_BG.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#071522,#00a8ad)':index===6||index===7?'url("'+new URL(index===6?'./Tsunami.webp':'./Purpur_Waters_BG.webp',document.baseURI).href+'") center / cover no-repeat':index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : index===1?`url("${new URL('./20190703_213014_0000.webp',document.baseURI).href}") center / cover no-repeat, linear-gradient(#e87550,#fff0b8)`:index===2?`url("${new URL('./Dark_Universe_And_Nighttime_Tech.webp',document.baseURI).href}") center / cover no-repeat, linear-gradient(#101014,#20202b)`:index===5?'linear-gradient(#a0e8f7, #ffffff 65%)':index===4?'url("'+new URL('./desert-background.svg',document.baseURI).href+'") center / cover no-repeat':'none';
+  themeBackgroundCache.set(index,value);return value;
+}
+const themeTint=new T.Color();
+const themeWhite=new T.Color(0xffffff);
 function applyTheme(index: number) {
+  canvas.style.transition='none';
   activeTheme = index;
   const theme = themes[index];
   const level = themeLevels[index];
@@ -368,11 +377,12 @@ function applyTheme(index: number) {
   pulseMaterial.emissive.setHex(theme.jump);
   scene.background = [0,1,2,4,5,6,7,8,9,10,11].includes(index) ? null : new T.Color(level.sky);
   renderer.setClearColor(level.sky, [0,1,2,4,5,6,7,8,9,10,11].includes(index) ? 0 : 1);
-  canvas.style.background = index>=12?'url("'+new URL(index===12?'./Evening_Christmas2.webp':'./Christmas2.webp',document.baseURI).href+'") center / cover no-repeat':index>=10?'url("'+new URL(index===10?'./Skeleton_Night.webp':'./Hurricane_Night.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#111111,'+(index===10?'#536ee2':'#999999')+')':(index>=8&&index<=9)?'url("'+new URL(index===8?'./AlienPlanet.webp':'./Alien_Territory_BG.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#071522,#00a8ad)':index===6||index===7?'url("'+new URL(index===6?'./Tsunami.webp':'./Purpur_Waters_BG.webp',document.baseURI).href+'") center / cover no-repeat':index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : index===1?`url("${new URL('./20190703_213014_0000.webp',document.baseURI).href}") center / cover no-repeat, linear-gradient(#e87550,#fff0b8)`:index===2?`url("${new URL('./Dark_Universe_And_Nighttime_Tech.webp',document.baseURI).href}") center / cover no-repeat, linear-gradient(#101014,#20202b)`:index===5?'linear-gradient(#a0e8f7, #ffffff 65%)':index===4?'url("'+new URL('./desert-background.svg',document.baseURI).href+'") center / cover no-repeat':'none';
+  const background=themeBackground(index);
+  if(canvas.style.background!==background)canvas.style.background=background;
   document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon', 'untextured','desert','desert-intro','seaworld-blue','seaworld-purple','alien-planet','alien-territory','skeleton-night','hurricane-night'][index];
-  scene.fog = new T.Fog(level.sky, selected===0?18:25, selected===0?32:90);
+  if(scene.fog instanceof T.Fog){scene.fog.color.setHex(level.sky);scene.fog.near=selected===0?18:25;scene.fog.far=selected===0?32:90;}else scene.fog=new T.Fog(level.sky,selected===0?18:25,selected===0?32:90);
   mats.forEach((mat,i) => mat.color.setHex(level.colors[i]));
-  for(const entry of fallingSurfaces) entry.material.color.setHex(level.colors[0]).lerp(new T.Color(index===11?(entry.instant?0xaaaaaa:0x333333):(entry.instant?0x447caa:0x302438)),entry.instant?.35:.72);
+  for(const entry of fallingSurfaces) entry.material.color.setHex(level.colors[0]).lerp(themeTint.setHex(index===11?(entry.instant?0xaaaaaa:0x333333):(entry.instant?0x447caa:0x302438)),entry.instant?.35:.72);
   trim.color.setHex((index>=8&&index<=9)?theme.accent:index===0?level.colors[2]:level.colors[0]);
   trim.emissive.setHex((index>=8&&index<=9)?theme.accent:index === 2 ? 0x12aacc : 0);
   trim.emissiveIntensity=(index>=8&&index<=9)?.65:1;
@@ -384,11 +394,9 @@ function applyTheme(index: number) {
   laserHousing.color.setHex(theme.housing);
   laserRing.color.setHex(theme.accent);
   laserRing.emissive.setHex(theme.accent);
-  laserCore.color.setHex(theme.accent).lerp(new T.Color(0xffffff), 0.75);
+  laserCore.color.setHex(theme.accent).lerp(themeWhite, 0.75);
 }
-const weeklyBackgrounds=['forest-background.svg','20190703_213014_0000.webp','Dark_Universe_And_Nighttime_Tech.webp'].map(file=>{
-  const image=new Image();image.src=new URL(file,document.baseURI).href;return image;
-});
+const weeklyBackgrounds=[0,1,2].flatMap(index=>Array.from(themeBackground(index).matchAll(/url\("([^"]+)"\)/g),match=>{const image=new Image();image.src=match[1];return image;}));
 const weeklyBackgroundReady=Promise.allSettled(weeklyBackgrounds.map(image=>image.decode()));
 const forestMusic=new Audio(new URL('music/03. Forest.mp3',document.baseURI).href);
 forestMusic.preload='auto';forestMusic.volume=.65;
