@@ -53,9 +53,15 @@ export function mountSuggestions(page:HTMLElement,initialAdmin=false){
  return async()=>{await refresh();try{await anonymous();if(session){const rows=await request('/rest/v1/community_profiles?id=eq.'+session.user.id);if(rows.length){profile={name:rows[0].username,avatar:rows[0].avatar};}else await request('/rest/v1/community_profiles','POST',{username:profile.name,avatar:profile.avatar});}}catch{}await render();};
 }
 
+export async function verifyAdmin(){await refresh();if(!session)return false;try{const user=await request('/auth/v1/user');return user.app_metadata?.rollscape_admin===true;}catch{return false;}}
+async function showAdmin(page:HTMLElement){
+ const nav=document.createElement('nav');nav.style.cssText='display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px';
+ for(const [label,tool] of [['Model Browser','models'],['Effects Browser','effects']]){const a=document.createElement('a');a.textContent=label;a.href='../?adminTool='+tool;a.style.cssText='padding:12px;background:#263f4c;color:white;border-radius:8px';nav.append(a);}
+ const content=document.createElement('section');page.replaceChildren(nav,content);await mountSuggestions(content,true)();
+}
 export async function mountAdmin(page:HTMLElement){
  await refresh();
- if(session?.user.app_metadata?.rollscape_admin===true){await mountSuggestions(page,true)();return;}
+ if(session?.user.app_metadata?.rollscape_admin===true){await showAdmin(page);return;}
  const form=document.createElement('form');const h=document.createElement('h2');h.textContent='RollScape Admin';
  const password=document.createElement('input');password.type='password';password.required=true;password.placeholder='Admin password';password.autocomplete='current-password';
  const b=document.createElement('button');b.textContent='Sign in';const msg=document.createElement('p');form.append(password,b,msg);page.replaceChildren(h,form);
@@ -71,7 +77,7 @@ export function mountWeeklyRating(level:string){
  let currentWeek=week(),busy=false;
  const query=()=>'?level_key=eq.'+encodeURIComponent(level)+'&week_start=eq.'+currentWeek;
  const choices=['fire','poop'] as const;
- const controls=choices.map((vote,i)=>{const b=document.createElement('button');b.type='button';b.textContent=i?'💩':'🔥';b.setAttribute('aria-label',i?'Dislike level':'Like level');b.onclick=async()=>{if(busy)return;busy=true;controls.forEach(c=>c.disabled=true);try{await refresh();await anonymous();currentWeek=week();const own=await request('/rest/v1/weekly_ratings'+query()+'&voter=eq.'+session!.user.id);await request('/rest/v1/weekly_ratings'+(own.length?query()+'&voter=eq.'+session!.user.id:''),own.length?'PATCH':'POST',own.length?{vote}:{level_key:level,vote});await load();}catch(e){count.textContent=e instanceof Error?e.message:'Could not vote';}finally{busy=false;controls.forEach(c=>c.disabled=false);}};buttons.append(b);return b;});
+ const controls=choices.map((vote,i)=>{const b=document.createElement('button');b.type='button';b.textContent=i?'💩':'🔥';b.setAttribute('aria-label',i?'Dislike level':'Like level');b.onclick=async()=>{if(busy)return;busy=true;controls.forEach(c=>c.disabled=true);try{await refresh();await anonymous();currentWeek=week();const own=await request('/rest/v1/weekly_ratings'+query()+'&voter=eq.'+session!.user.id);if(own.length&&own[0].vote===vote){await request('/rest/v1/weekly_ratings'+query()+'&voter=eq.'+session!.user.id,'DELETE');}else{await request('/rest/v1/weekly_ratings'+(own.length?query()+'&voter=eq.'+session!.user.id:''),own.length?'PATCH':'POST',own.length?{vote}:{level_key:level,vote});}await load();}catch(e){count.textContent=e instanceof Error?e.message:'Could not vote';}finally{busy=false;controls.forEach(c=>c.disabled=false);}};buttons.append(b);return b;});
  async function load(){try{const rows:{vote:string;voter:string}[]=await request('/rest/v1/weekly_ratings'+query()+'&select=vote,voter');controls.forEach((b,i)=>{b.textContent=(i?'💩':'🔥')+' '+rows.filter(r=>r.vote===choices[i]).length;b.setAttribute('aria-pressed',String(rows.some(r=>r.voter===session?.user.id&&r.vote===choices[i])));});count.textContent=rows.length+' '+(rows.length===1?'player':'players')+' voted';}catch{count.textContent='Votes unavailable';}}
  root.append(title,buttons,count);void load();const timer=window.setInterval(()=>{if(!root.isConnected){clearInterval(timer);return;}if(currentWeek!==week())currentWeek=week();if(!busy)void load();},30000);return root;
 }
