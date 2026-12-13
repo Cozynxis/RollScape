@@ -69,6 +69,7 @@ const renderer=new T.WebGLRenderer( {
   canvas,antialias:true,alpha:true
 });
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+let adaptiveQuality=true;
 let renderScale=Math.min(devicePixelRatio,2),frameSamples=0,frameTotal=0,slowWindows=0,fastWindows=0;
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -1040,12 +1041,16 @@ function end(win:boolean) {
   menu.hidden=false;
   switchPage('home');
   menu.classList.add('run-summary');
+  menu.classList.add('run-ended');
+  const result=document.querySelector<HTMLElement>('#record')!;
+  result.textContent='Best: '+best+'% · Diamonds: '+gems.filter(g=>!g.visible).length+'/'+gems.length;
 }
 function pause() {
   if(state==='playing') {
     forestMusic.pause();
     state='paused';
     document.body.classList.remove('playing');
+    menu.classList.remove('run-ended');
     message.textContent='Paused';
     play.textContent='Resume';
     menu.hidden=false;
@@ -1102,7 +1107,7 @@ function frame(now:number) {
   const dt=Math.min(.04,(now-last)/1000||0);
   const rawFrame=now-last;
   last=now;
-  if(state==='playing'&&rawFrame>0&&rawFrame<250){
+  if(adaptiveQuality&&state==='playing'&&rawFrame>0&&rawFrame<250){
     frameTotal+=rawFrame;frameSamples++;
     if(frameSamples>=120){
       const average=frameTotal/frameSamples;frameSamples=0;frameTotal=0;
@@ -1697,14 +1702,21 @@ for(const tab of [modelsTab,effectsTab])if(tab){tab.style.cssText='display:flex;
 devToggle.onclick=()=>{devItems.hidden=!devItems.hidden;devToggle.setAttribute('aria-expanded',String(!devItems.hidden));};
 devMenu.append(devToggle,devItems);menu.append(devMenu);
 document.addEventListener('pointerdown',e=>{if(!devMenu.contains(e.target as Node)){devItems.hidden=true;devToggle.setAttribute('aria-expanded','false');}});
-const settingsPage=document.createElement('section');settingsPage.dataset.page='settings';settingsPage.hidden=true;settingsPage.style.cssText='position:absolute;top:22%;left:50%;transform:translateX(-50%);width:min(420px,85vw);padding:24px;border:1px solid #ffffff44;border-radius:14px;background:#103d49e8;color:white;text-align:left';
-settingsPage.innerHTML='<h2 style="margin:0 0 20px">Settings</h2><label for="control-sensitivity">Mouse sensitivity <output id="control-value"></output></label><input id="control-sensitivity" type="range" min="0.4" max="2.5" step="0.05" style="width:100%;margin:16px 0;accent-color:#a9efdd"><p style="font-size:13px;opacity:.8">Move with your mouse or touchpad. Use A/D or arrow keys for keyboard control.</p><button id="control-reset" style="padding:8px 14px;border:1px solid #ffffff55;border-radius:6px;background:#23636b;color:white;cursor:pointer">Reset to default</button>';
+const settingsPage=document.createElement('section');settingsPage.dataset.page='settings';settingsPage.hidden=true;settingsPage.className='settings-screen';
+settingsPage.innerHTML='<div class="settings-heading"><h2>Settings</h2><p>Customize your game.</p></div><div class="settings-group"><h3>Controls</h3><label for="control-sensitivity">Mouse sensitivity <output id="control-value"></output></label><input id="control-sensitivity" type="range" min="0.4" max="2.5" step="0.05"><div class="key-guide"><span><kbd>A</kbd> <kbd>D</kbd> Move</span><span><kbd>←</kbd> <kbd>→</kbd> Move</span></div></div><div class="settings-group"><h3>Audio</h3><label for="music-volume">Music volume <output id="music-value"></output></label><input id="music-volume" type="range" min="0" max="100" step="1"></div><div class="settings-group"><h3>Graphics</h3><label for="adaptive-quality">Automatic resolution <input id="adaptive-quality" type="checkbox"></label><p>Adjusts rendering quality when performance drops.</p></div><button id="control-reset">Restore defaults</button>';
 menu.append(settingsPage);
 const controlSlider=settingsPage.querySelector<HTMLInputElement>('input')!;
 const controlValue=settingsPage.querySelector('output')!;
 function syncControl(){controlSlider.value=String(sensitivity);controlValue.textContent=sensitivity.toFixed(2)+'×';try{localStorage.setItem('rollscape-sensitivity',String(sensitivity));}catch{}}
 controlSlider.oninput=()=>{sensitivity=Number(controlSlider.value);syncControl();};
-settingsPage.querySelector<HTMLButtonElement>('#control-reset')!.onclick=()=>{sensitivity=1;syncControl();};syncControl();
+const musicSlider=settingsPage.querySelector<HTMLInputElement>('#music-volume')!;
+const musicValue=settingsPage.querySelector<HTMLOutputElement>('#music-value')!;
+const qualityToggle=settingsPage.querySelector<HTMLInputElement>('#adaptive-quality')!;
+try{const saved=localStorage.getItem('rollscape-music');if(saved!==null)forestMusic.volume=T.MathUtils.clamp(Number(saved)||0,0,1);adaptiveQuality=localStorage.getItem('rollscape-adaptive')!=='false';}catch{}
+function syncOptions(){musicSlider.value=String(Math.round(forestMusic.volume*100));musicValue.textContent=musicSlider.value+'%';qualityToggle.checked=adaptiveQuality;try{localStorage.setItem('rollscape-music',String(forestMusic.volume));localStorage.setItem('rollscape-adaptive',String(adaptiveQuality));}catch{}}
+musicSlider.oninput=()=>{forestMusic.volume=Number(musicSlider.value)/100;syncOptions();};
+qualityToggle.onchange=()=>{adaptiveQuality=qualityToggle.checked;if(!adaptiveQuality){renderScale=Math.min(devicePixelRatio,2);renderer.setPixelRatio(renderScale);}syncOptions();};
+settingsPage.querySelector<HTMLButtonElement>('#control-reset')!.onclick=()=>{sensitivity=1;forestMusic.volume=.65;adaptiveQuality=true;syncControl();syncOptions();};syncControl();syncOptions();
 document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(button => button.onclick = () => switchPage(button.dataset.tab as MenuPage));
 let dragButton=-1;
 previewCanvas.oncontextmenu=e=>e.preventDefault();
