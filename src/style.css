@@ -379,3 +379,19 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 #level-list .level-art.has-cover::before{display:none;}
 #menu[data-current="levels"] .weekly-name,#menu[data-current="levels"] .weekly-score{color:#ffdc82;text-shadow:0 2px 5px #123e38aa;}
 #menu[data-current="levels"] .weekly-diamonds{color:#a6f1ed;text-shadow:0 2px 4px #123e38aa;}
+
+/* Weekly menu: fit the available space without scrolling. */
+#menu[data-current="levels"] [data-page="levels"]{min-height:0;flex:1;overflow:hidden;}
+#menu[data-current="levels"] #level-list{flex:1;min-height:0;overflow:hidden;scrollbar-width:none;padding:6px 12px 10px;justify-content:center;container-type:size;}
+#menu[data-current="levels"] #level-list::-webkit-scrollbar{display:none;}
+#level-list .level-entry,#level-list .level-entry.active{height:100%;max-height:650px;box-sizing:border-box;justify-content:center;gap:clamp(5px,2cqh,14px);padding:4px 0;}
+#level-list .level-art.has-cover{height:min(68cqh,460px);min-height:0;max-width:90cqw;aspect-ratio:5/8;filter:drop-shadow(0 6px 10px #003d3955);}
+#menu[data-current="levels"] .weekly-name{font-size:clamp(18px,6cqh,34px);line-height:1.15;font-weight:800;letter-spacing:.5px;color:#ffe6a5;text-shadow:0 2px 3px #003b3980;}
+#menu[data-current="levels"] .weekly-score{font-size:clamp(24px,9cqh,52px);font-weight:800;line-height:1;color:#ffda80;letter-spacing:-.7px;}
+#menu[data-current="levels"] .weekly-diamonds{font-size:clamp(16px,5.5cqh,30px);font-weight:700;gap:8px;line-height:1.1;color:#b1f4ee;}
+#menu[data-current="levels"] .weekly-diamonds svg{width:1.05em;height:1em;flex-shrink:0;}
+#menu[data-current="levels"] .weekly-diamonds small{font-size:.8em;opacity:.8;}
+#menu[data-current="levels"] .menu-nav{background:#073f40e8;border-color:#a2e8d34d;}
+#menu[data-current="levels"] .menu-nav button{color:#b4dcd7;transition:background .18s,color .18s;}
+#menu[data-current="levels"] .menu-nav button.active{background:#227b76;color:#fff;box-shadow:inset 0 3px #a5f5df;}
+#menu[data-current="levels"] .menu-nav button:hover{background:#ffffff18;color:white;}
