@@ -1863,7 +1863,7 @@ function renderLevels() {
       audio.onended=()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();};
       void audio.play().catch(()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();});
     };
-    wrapper.append(card,cd);list.append(wrapper,mountWeeklyRating(level.name));
+    wrapper.append(card,cd);const rating=mountWeeklyRating(level.name);list.append(wrapper,rating);
     updateWeeklyClock();
   });
 }
@@ -1953,7 +1953,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!themePanel.hidden)
 window.addEventListener('resize',()=>{if(!themePanel.hidden)positionThemeMenu();});
 const modelsTab=document.querySelector<HTMLButtonElement>('[data-tab="models"]');
 const effectsTab=document.querySelector<HTMLButtonElement>('[data-tab="effects"]');
-const settingsTab=document.createElement('button');settingsTab.dataset.tab='settings';settingsTab.innerHTML='<span style="font-size:22px">⚙</span><span>Settings</span>';
+const settingsTab=document.createElement('button');settingsTab.dataset.tab='settings';settingsTab.innerHTML='<span aria-hidden="true">⚙</span><span>Settings</span>';
 if(modelsTab)modelsTab.before(settingsTab);
 const devMenu=document.createElement('div');devMenu.style.cssText='position:absolute;top:18px;right:18px;z-index:100;display:flex;flex-direction:column;align-items:flex-end;gap:6px';
 const devToggle=document.createElement('button');devToggle.textContent='☰';devToggle.setAttribute('aria-label','Open tools');devToggle.style.cssText='width:36px;height:36px;border:1px solid #ffffff44;border-radius:7px;background:#103d49;color:white;font-size:20px;cursor:pointer';
@@ -1965,7 +1965,7 @@ document.addEventListener('pointerdown',e=>{if(!devMenu.contains(e.target as Nod
 const settingsPage=document.createElement('section');settingsPage.dataset.page='settings';settingsPage.hidden=true;settingsPage.className='settings-screen';
 settingsPage.innerHTML='<div class="settings-heading"><h2>Settings</h2><p>Customize your game.</p></div><div class="settings-group"><h3>Controls</h3><label for="control-sensitivity">Mouse sensitivity <output id="control-value"></output></label><input id="control-sensitivity" type="range" min="0.4" max="2.5" step="0.05"><div class="key-guide"><span><kbd>A</kbd> <kbd>D</kbd> Move</span><span><kbd>←</kbd> <kbd>→</kbd> Move</span></div></div><div class="settings-group"><h3>Audio</h3><label for="music-volume">Music volume <output id="music-value"></output></label><input id="music-volume" type="range" min="0" max="100" step="1"></div><div class="settings-group"><h3>Graphics</h3><label for="adaptive-quality">Automatic resolution <input id="adaptive-quality" type="checkbox"></label><p>Adjusts rendering quality when performance drops.</p></div><button id="control-reset">Restore defaults</button>';
 menu.append(settingsPage);
-const suggestionsTab=document.createElement('button');suggestionsTab.dataset.tab='suggestions';suggestionsTab.innerHTML='<span>☏</span><span>Suggestions</span>';settingsTab.after(suggestionsTab);
+const suggestionsTab=document.createElement('button');suggestionsTab.dataset.tab='suggestions';suggestionsTab.innerHTML='<span aria-hidden="true">◇</span><span>Suggestions</span>';settingsTab.after(suggestionsTab);
 const suggestionsPage=document.createElement('section');suggestionsPage.dataset.page='suggestions';suggestionsPage.className='community-page';suggestionsPage.hidden=true;menu.append(suggestionsPage);
 const loadSuggestions=mountSuggestions(suggestionsPage);suggestionsTab.onclick=()=>switchPage('suggestions');
 const controlSlider=settingsPage.querySelector<HTMLInputElement>('input')!;
