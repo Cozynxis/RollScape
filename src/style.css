@@ -611,3 +611,5 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 #menu .home-hero .rollscape-wordmark{font-size:clamp(38px,7vw,100px)}
 #menu header .rollscape-wordmark{font-size:clamp(24px,4.5vh,38px)}
 #menu .home-hero p,#menu header small{font-weight:700;letter-spacing:.18em;color:#d4e5db}
+
+#menu .menu-nav button{transition:transform 140ms ease,background-color 140ms ease,color 140ms ease,filter 140ms ease}#menu .menu-nav button:hover{transform:translateY(-2px);filter:brightness(1.13)}#menu .menu-nav button:active{transform:translateY(0) scale(.96)}@media(prefers-reduced-motion:reduce){#menu .menu-nav button{transition:none}#menu .menu-nav button:hover,#menu .menu-nav button:active{transform:none}}
