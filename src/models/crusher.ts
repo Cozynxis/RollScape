@@ -15,7 +15,7 @@ export function makeCrusher(parent:T.Group,mode:'rise'|'drop'='rise'){
  const shadowMaterial=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
  const shadow=part(root,new T.PlaneGeometry(.68,.68),shadowMaterial,0,.103,0);
  shadow.rotation.x=-Math.PI/2;shadow.castShadow=false;shadow.receiveShadow=false;
- const piston=new T.Group();root.add(piston);
+ const piston=new T.Group();piston.userData.crusherPiston=true;root.add(piston);
  part(piston,beveledBlock(.69,.055,.055),accent,0,0,0);
  const profile=[[0,0],[.43,0],[.43,.045],[.235,.40],[.20,.43],[0,.43]].map(([x,y])=>new T.Vector2(x,y));
  const body=part(piston,new T.LatheGeometry(profile,4),housing,0,.055,0);body.rotation.y=Math.PI/4;
