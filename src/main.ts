@@ -991,9 +991,11 @@ function beginRun() {
   document.body.classList.add('playing');
 }
 ready.onclick = beginRun;
+// Development shortcuts are disabled in public releases.
+const DEBUG_TOOLS_ENABLED:boolean=false;
 let debugPromptOpen=false;
 document.addEventListener('keydown',e=>{
-  if(e.code!=='F8'||e.repeat||transitioning)return;
+  if(!DEBUG_TOOLS_ENABLED||e.code!=='F8'||e.repeat||transitioning)return;
   e.preventDefault();
   debugPromptOpen=true;
   const raw=prompt('Debug spawn: percentage (0–99)',String(Math.floor(distance/length*100)));
@@ -1328,6 +1330,7 @@ play.onclick=()=> {
 document.querySelector<HTMLButtonElement>('#pause')!.onclick=pause;
 addEventListener('keydown',e=> {
   if(debugPromptOpen||transitioning)return;
+  if(!DEBUG_TOOLS_ENABLED&&['F8','F9','F10'].includes(e.code))return;
   if(e.code==='F10'){e.preventDefault();if(!e.repeat){if(debugThemeMenu.hidden)openDebugTheme();else closeDebugTheme();}return;}
   if(!debugThemeMenu.hidden){if(e.key==='Escape'){e.preventDefault();closeDebugTheme();}return;}
   if(e.code==='F9'){
