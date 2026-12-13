@@ -841,6 +841,7 @@ function updateWeeklyClock(){
   const pad=(n:number)=>String(n).padStart(2,'0');
   const label=days===0?pad(Math.floor(seconds/3600))+':'+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60):Math.floor(seconds/86400)+'d '+Math.floor(seconds/3600)%24+'h';
   weeklyClock.textContent='NEXT WEEKLY LEVEL  ·  '+label;
+  document.querySelectorAll<HTMLElement>('.weekly-card-clock').forEach(el=>{el.textContent='NEXT LEVEL  ·  '+label;});
 }
 updateWeeklyClock();
 window.setInterval(updateWeeklyClock,1000);
@@ -1543,7 +1544,12 @@ function renderLevels() {
     image.decoding='async';image.onload=()=>{cover.replaceChildren(image);};
     image.src=new URL('Levelcovers/'+level.name+'.png',document.baseURI).href;
     card.onclick = () => { void enterLevel(index); };
+    card.style.position='relative';
+    const clock=document.createElement('span');clock.className='weekly-card-clock';
+    clock.style.cssText='position:absolute;top:10px;right:10px;z-index:10;background:rgba(12,20,32,.88);color:white;padding:7px 10px;border-radius:6px;font-size:12px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none';
+    card.append(clock);
     list.append(card);
+    updateWeeklyClock();
   });
 }
 const library=document.querySelector<HTMLElement>('#model-list')!;
