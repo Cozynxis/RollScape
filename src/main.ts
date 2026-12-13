@@ -918,31 +918,28 @@ document.querySelector<HTMLButtonElement>('#next')!.hidden = true;
 let transitioning = false;
 const fade = document.querySelector<HTMLElement>('#level-fade')!;
 const ready = document.querySelector<HTMLElement>('#ready-overlay')!;
-const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
 async function enterLevel(index: number) {
+  if(transitioning)return;
+  transitioning=true;
   stopLevelMusicPreview();
-  if (transitioning) return;
-  transitioning = true;
-  fade.style.pointerEvents = 'auto';
-  const paint = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-  try {
-    fade.style.opacity = '0';
-    await paint();
-    await fade.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, easing: 'ease-in-out', fill: 'forwards' }).finished;
-    fade.style.opacity = '1';
-    fade.getAnimations().forEach(animation => animation.cancel());
-    await paint();
+  fade.style.pointerEvents='auto';
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try{
+    fade.getAnimations().forEach(animation=>animation.cancel());
+    fade.style.opacity='0';
+    if(!reduced)await fade.animate([{opacity:0},{opacity:1}],{duration:75,fill:'forwards'}).finished;
+    fade.style.opacity='1';
+    fade.getAnimations().forEach(animation=>animation.cancel());
     if(index===0)await weeklyBackgroundReady;
     selectLevel(index);
     start();
-    await paint();
-    await wait(0);
-    await fade.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in-out', fill: 'forwards' }).finished;
-  } finally {
-    fade.style.opacity = '0';
-    fade.getAnimations().forEach(animation => animation.cancel());
-    fade.style.pointerEvents = 'none';
-    transitioning = false;
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+    if(!reduced)await fade.animate([{opacity:1},{opacity:0}],{duration:100,fill:'forwards'}).finished;
+  }finally{
+    fade.style.opacity='0';
+    fade.getAnimations().forEach(animation=>animation.cancel());
+    fade.style.pointerEvents='none';
+    transitioning=false;
   }
 }
 function beginRun() {
@@ -1117,8 +1114,8 @@ function end(win:boolean) {
   panel.innerHTML='<section class="game-over-panel" role="dialog" aria-modal="true" aria-labelledby="game-over-title"><div class="game-over-level"></div><h2 id="game-over-title">GAME OVER</h2><div class="game-over-percent">'+runPercent+'%</div><div class="game-over-record">'+(newRecord?'NEW BEST!':'BEST: '+best+'%')+'</div><div class="game-over-stats"><span class="game-over-diamond">◆</span> '+gems.filter(g=>!g.visible).length+' / '+gems.length+'</div><button data-retry>Try Again</button><button data-exit>Exit Level</button></section>';
   panel.querySelector('.game-over-level')!.textContent=levels[selected].name;
   document.body.append(panel);
-  const retry=()=>{panel.remove();keys.clear();drag=false;void enterLevel(selected);};
-  const exit=()=>{panel.remove();keys.clear();drag=false;clearEffects();clearDiamondPopups();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');};
+  const retry=()=>{if(transitioning||!panel.isConnected)return;panel.remove();keys.clear();drag=false;void enterLevel(selected);};
+  const exit=()=>{if(transitioning||!panel.isConnected)return;panel.remove();keys.clear();drag=false;clearEffects();clearDiamondPopups();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');};
   panel.querySelector<HTMLButtonElement>('[data-retry]')!.onclick=retry;
   panel.querySelector<HTMLButtonElement>('[data-exit]')!.onclick=exit;
   panel.querySelector<HTMLButtonElement>('[data-retry]')!.focus();
@@ -1716,6 +1713,7 @@ function renderPreview(now: number) {
   previewRenderer.render(previewScene, previewCamera);
 }
 function switchPage(page: MenuPage) {
+  const changed=currentPage!==page;
   stopLevelMusicPreview();
   if((currentPage==='models'||currentPage==='effects')&&page!==currentPage){stopPreviewSounds();previewPlaying=false;}
   currentPage = page;
@@ -1724,6 +1722,10 @@ function switchPage(page: MenuPage) {
   previewLast = 0;
   document.querySelectorAll<HTMLElement>('[data-page]').forEach(el => { el.hidden = el.dataset.page !== (page==='effects'?'models':page); });
   document.querySelectorAll<HTMLElement>('[data-tab]').forEach(el => el.classList.toggle('active', el.dataset.tab === page));
+  if(changed&&!menu.hidden&&!transitioning&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const visiblePage=document.querySelector<HTMLElement>('[data-page="'+(page==='effects'?'models':page)+'"]');
+    if(visiblePage){visiblePage.getAnimations().forEach(a=>a.cancel());visiblePage.animate([{opacity:.65,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:120,easing:'ease-out'});}
+  }
   if (page === 'levels') renderLevels();
   if (page === 'models'||page==='effects') {
     applyTheme(libraryTheme);
@@ -1884,7 +1886,7 @@ function syncOptions(){musicSlider.value=String(Math.round(forestMusic.volume*10
 musicSlider.oninput=()=>{forestMusic.volume=Number(musicSlider.value)/100;syncOptions();};
 qualityToggle.onchange=()=>{adaptiveQuality=qualityToggle.checked;if(!adaptiveQuality){renderScale=Math.min(devicePixelRatio,2);renderer.setPixelRatio(renderScale);}syncOptions();};
 settingsPage.querySelector<HTMLButtonElement>('#control-reset')!.onclick=()=>{sensitivity=1;forestMusic.volume=.65;adaptiveQuality=true;syncControl();syncOptions();};syncControl();syncOptions();
-document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(button => button.onclick = () => switchPage(button.dataset.tab as MenuPage));
+document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(button => button.onclick = () => {if(!transitioning&&state==='menu'&&currentPage!==button.dataset.tab)switchPage(button.dataset.tab as MenuPage);});
 let dragButton=-1;
 previewCanvas.oncontextmenu=e=>e.preventDefault();
 previewCanvas.onpointerdown=e=>{if(e.button!==0&&e.button!==2)return;dragButton=e.shiftKey?2:e.button;pointerX=e.clientX;pointerY=e.clientY;previewCanvas.setPointerCapture(e.pointerId);};
