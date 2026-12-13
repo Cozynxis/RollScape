@@ -1418,7 +1418,13 @@ function frame(now:number) {
     // correct an independent game timer (which previously caused audio skips).
     if(selected===0){
       if(forestMusic.ended)distance=Math.min(length,distance+levels[selected].speed*dt);
-      else if(!forestMusic.paused)distance=Math.min(length,forestMusic.currentTime*levels[selected].speed);
+      else if(!forestMusic.paused&&forestMusic.readyState>=3&&forestMusic.currentTime>0){
+        const speed=levels[selected].speed;
+        const audioDistance=forestMusic.currentTime*speed;
+        const predicted=distance+speed*dt;
+        const error=audioDistance-predicted;
+        distance=Math.min(length,Math.abs(error)>speed*.25?Math.max(distance,audioDistance):Math.max(distance,predicted+T.MathUtils.clamp(error*dt*5,-speed*dt*.5,speed*dt*.5)));
+      }
       else if(forestAudioFailed)distance=Math.min(length,distance+levels[selected].speed*dt);
       const time=distance/levels[selected].speed;
       const theme=forestChanges.reduce((v,c)=>time>=c.time?c.theme:v,0);
