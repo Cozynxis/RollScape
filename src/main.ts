@@ -1,4 +1,4 @@
-import {mountSuggestions,mountWeeklyRating,verifyAdmin} from './suggestions';
+import {mountSuggestions,mountWeeklyRating,verifyAdmin,mountRankings,recordPerfectRun,perfectCount} from './suggestions';
 import {makeFirework,FIREWORK_DURATION} from './effects/firework';
 import { makeCrusher } from './models/crusher';
 import { makeLightBeam } from './models/lightBeam';
@@ -1177,8 +1177,9 @@ function captureCheckpoint(){
  checkpoint={distance:-mark.position.z,x:safeLane,theme:activeTheme,music:Math.max(0,forestMusic.currentTime-(distance+mark.position.z)/levels[selected].speed),tiles:[...tiles],gems:gems.map(g=>g.visible),special:specialTiles.map(t=>({age:t.age,touched:t.touched,activation:t.root.userData.activationDistance})),pads:jumpPads.map(p=>p.hit),cannons:themeCannons.map(c=>c.fired),heard:[...heardCubes],rotation:ball.rotation.clone(),phrase:lastForestPhrase};
  const el=document.createElement('div');el.className='diamond-pickup checkpoint-popup';el.textContent='CHECKPOINT!';document.body.append(el);diamondPopups.push({el,position:new T.Vector3(x,y,-distance),age:0});
 }
+let usedCheckpoint=false;
 function resumeCheckpoint(){
- const c=checkpoint;if(!c||state!=='ended')return;
+ const c=checkpoint;if(!c||state!=='ended')return;usedCheckpoint=true;
  document.querySelector('#game-over-screen')?.remove();clearEffects();clearDiamondPopups();keys.clear();drag=false;
  for(const f of fragments){scene.remove(f);f.geometry.dispose();}fragments.length=0;
  for(const pool of soundPool.values())for(const audio of pool){audio.pause();audio.currentTime=0;}
@@ -1195,6 +1196,7 @@ function resumeCheckpoint(){
 }
 
 function start() {
+  usedCheckpoint=false;
   debugThemeOverride=null;themeResume=false;debugThemeMenu.hidden=true;debugThemeMenu.style.display='none';
   setSideDebug(false);
   document.querySelector('#game-over-screen')?.remove();
@@ -1271,6 +1273,7 @@ function end(win:boolean) {
     const panel=document.createElement('div');panel.id='complete-screen';
     const count=gems.filter(g=>!g.visible).length;
     const perfect=count===gems.length;
+    if(perfect&&!debugRun&&!usedCheckpoint&&gems.length>0)void recordPerfectRun(levels[selected].name);
     panel.innerHTML='<section class="game-over-panel complete-panel" role="dialog" aria-modal="true" aria-labelledby="complete-title"><div class="game-over-level"></div><div class="complete-medal" aria-hidden="true">✓</div><h2 id="complete-title">LEVEL COMPLETE</h2><div class="game-over-percent">100%</div><div class="game-over-record">'+(debugRun?'DEBUG RUN':newRecord?'NEW BEST!':'LEVEL CLEARED')+'</div><div class="game-over-stats"><span class="game-over-diamond">◆</span> '+count+' / '+gems.length+'<small class="complete-diamond-label">'+(perfect?'ALL DIAMONDS COLLECTED':'DIAMONDS COLLECTED')+'</small></div><button data-replay>Play Again</button><button data-menu>Level Menu</button></section>';
     panel.querySelector('.game-over-level')!.textContent=levels[selected].name;
     document.body.append(panel);
@@ -1724,7 +1727,7 @@ function frame(now:number) {
 }
 requestAnimationFrame(frame);
 
-type MenuPage = 'home' | 'levels' | 'models' | 'effects' | 'settings' | 'suggestions';
+type MenuPage = 'home' | 'levels' | 'models' | 'effects' | 'settings' | 'suggestions' | 'leaderboards';
 let currentPage: MenuPage = 'home';
 const previewScene = new T.Scene();
 previewScene.add(new T.HemisphereLight(0xffffff, 0x64778a, 2.4));
@@ -1955,6 +1958,7 @@ function switchPage(page: MenuPage) {
   }
   if (page === 'levels') renderLevels();
   if(page==='suggestions')void loadSuggestions();
+  if(page==='leaderboards')void loadRankings();
   if (page === 'models'||page==='effects') {
     applyTheme(libraryTheme);
     showLibrary();
@@ -2054,7 +2058,7 @@ function renderLevels() {
       audio.onended=()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();};
       void audio.play().catch(()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();});
     };
-    wrapper.append(card,cd);const rating=mountWeeklyRating(level.name);first.append(wrapper,rating);
+    wrapper.append(card,cd);const rating=mountWeeklyRating(level.name);const star=document.createElement('div');star.style.cssText='color:#ffd66b;font-weight:800;text-align:center;margin:8px';star.textContent='★ — Perfect Runs';first.append(wrapper,star,rating);void perfectCount(level.name).then(n=>{star.textContent='★ '+n+' Perfect Runs';}).catch(()=>{star.textContent='★ Perfect Runs unavailable';});
     updateWeeklyClock();
   });
 }
@@ -2154,6 +2158,8 @@ menu.append(settingsPage);
 const suggestionsTab=document.createElement('button');suggestionsTab.dataset.tab='suggestions';suggestionsTab.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6m-5 3h4M8 15c0-2-3-3-3-7a7 7 0 0 1 14 0c0 4-3 5-3 7l-1 1H9z"/></svg><span>Suggestions</span>';settingsTab.after(suggestionsTab);
 const suggestionsPage=document.createElement('section');suggestionsPage.dataset.page='suggestions';suggestionsPage.className='community-page';suggestionsPage.hidden=true;menu.append(suggestionsPage);
 const loadSuggestions=mountSuggestions(suggestionsPage);suggestionsTab.onclick=()=>switchPage('suggestions');
+const rankTab=document.createElement('button');rankTab.dataset.tab='leaderboards';rankTab.innerHTML='<span aria-hidden="true">★</span><span>Leaderboards</span>';document.querySelector('[data-tab="levels"]')?.after(rankTab);rankTab.onclick=()=>switchPage('leaderboards');
+const rankPage=document.createElement('section');rankPage.dataset.page='leaderboards';rankPage.className='community-page';rankPage.hidden=true;menu.append(rankPage);const loadRankings=mountRankings(rankPage);
 const controlSlider=settingsPage.querySelector<HTMLInputElement>('input')!;
 const controlValue=settingsPage.querySelector('output')!;
 function syncControl(){controlSlider.value=String(sensitivity);controlValue.textContent=sensitivity.toFixed(2)+'×';try{localStorage.setItem('rollscape-sensitivity',String(sensitivity));}catch{}}
