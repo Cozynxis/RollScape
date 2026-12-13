@@ -453,7 +453,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 .weekly-card-wrap{position:relative;width:min(420px,100%);height:100%;max-height:650px;display:flex;justify-content:center;align-items:center}
 #level-list .weekly-card-wrap .level-entry{width:100%}
 #menu .level-music-button{position:absolute;right:clamp(0px,3cqw,20px);bottom:19%;width:48px;height:48px;padding:5px;background:transparent;border:0;box-shadow:none;isolation:isolate}
-.music-disc{display:block;width:100%;height:100%;border-radius:50%;border:1px solid #e6edf2;background:radial-gradient(circle,#18333e 0 8%,#dce7eb 9% 17%,transparent 18%),conic-gradient(#c3d4df,#f0e5c4,#94b8c6,#e2e8ef,#a8c6d9,#c3d4df);box-shadow:0 2px 4px #0005}
+.music-disc{display:block;width:100%;height:100%;background:none;border:0;box-shadow:none}.music-disc svg{display:block}
 .level-music-button:hover .music-disc{filter:brightness(1.15)}
 .level-music-button.is-playing .music-disc{animation:disc-spin 2s linear infinite}
 .music-note{position:absolute;opacity:0;pointer-events:none;color:#e5f6c6;font-size:19px;text-shadow:0 1px 3px #102a3a}
