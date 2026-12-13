@@ -1142,7 +1142,7 @@ function frame(now:number) {
       const on = Math.abs(x-tile.lane)<.5 && Math.abs(distance-tile.row)<.5 && y<=BALL_RADIUS+.05;
       if(tile.age<0) {
         if(on&&tile.kind==='instant')activateTile(tile);
-        if(on&&tile.kind==='move'&&!tile.root.userData.passiveMover&&Math.abs(x-tile.lane)<.30&&Math.abs(distance-tile.row)<.30){tile.touched=true;activateTile(tile);}
+        if(on&&tile.kind==='move'&&!tile.root.userData.passiveMover){tile.touched=true;activateTile(tile);}
         if(tile.kind==='fall') {
           if(Math.min(oldX,x)<=tile.lane+.5 && Math.max(oldX,x)>=tile.lane-.5 && distance>=tile.row-.5 && distance-levels[selected].speed*dt<=tile.row+.5) tile.touched=true;
           if(tile.touched && (distance>=tile.row+.5 || Math.abs(x-tile.lane)>.55) && tiles.has(lane+':'+row) && (lane!==tile.lane||row!==tile.row)) activateTile(tile);
@@ -1171,17 +1171,19 @@ function frame(now:number) {
     // Distance-based jump: immediate launch, short apex and exact landing after the four missing rows.
     const pad=jumpPads.find(p=>Math.abs(p.root.position.x-x)<.48&&previousDistance<=-p.root.position.z+.45&&distance>=-p.root.position.z-.48);
     if(pad&&ground&&y<=BALL_RADIUS+.02&&vy<=0&&jumpStart===null&&pad.hit===-Infinity){
-      jumpStart=-pad.root.position.z-.48;
+      jumpStart=distance;
       pad.hit=distance/levels[selected].speed;
       playSound('jump');
     }
     prevRow=row;
     if(jumpStart!==null){
       const p=T.MathUtils.clamp((distance-jumpStart)/5.48,0,1);
-      const height=1.05*(p<.38?p/.38:(1-p)/.62);
+      // Continuous ballistic arc: immediate upward velocity, no sharp corner at the apex.
+      const height=0.82*4*p*(1-p);
       y=BALL_RADIUS+Math.max(0,height);
-      vy=p<.38?1:-1;
-      if(p>=1){jumpStart=null;vy=0;if(!ground)vy=-2;}
+      vy=(0.82*4/5.48)*(1-2*p)*levels[selected].speed;
+      if(p>=1){jumpStart=null;vy=ground?0:-3;}
+      else if(p>.8&&ground&&height<.12){jumpStart=null;y=BALL_RADIUS;vy=0;}
     }else{
       if(y>BALL_RADIUS||vy!==0||!ground){vy-=38*simDt;y+=vy*simDt;}
       if(ground&&y<=BALL_RADIUS&&y>-.15&&vy<=0){y=BALL_RADIUS;vy=0;}
