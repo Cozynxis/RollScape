@@ -366,7 +366,7 @@ function applyTheme(index: number) {
   renderer.setClearColor(level.sky, [0,1,2,4,5,6,7,8,9,10,11].includes(index) ? 0 : 1);
   canvas.style.background = index>=12?'url("'+new URL(index===12?'./Evening_Christmas2.webp':'./Christmas2.webp',document.baseURI).href+'") center / cover no-repeat':index>=10?'url("'+new URL(index===10?'./Skeleton_Night.webp':'./Hurricane_Night.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#111111,'+(index===10?'#536ee2':'#999999')+')':(index>=8&&index<=9)?'url("'+new URL(index===8?'./AlienPlanet.webp':'./Alien_Territory_BG.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#071522,#00a8ad)':index===6||index===7?'url("'+new URL(index===6?'./Tsunami.webp':'./Purpur_Waters_BG.webp',document.baseURI).href+'") center / cover no-repeat':index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : index===1?`url("${new URL('./20190703_213014_0000.webp',document.baseURI).href}") center / cover no-repeat, linear-gradient(#e87550,#fff0b8)`:index===2?`url("${new URL('./Dark_Universe_And_Nighttime_Tech.webp',document.baseURI).href}") center / cover no-repeat, linear-gradient(#101014,#20202b)`:index===5?'linear-gradient(#a0e8f7, #ffffff 65%)':index===4?'url("'+new URL('./desert-background.svg',document.baseURI).href+'") center / cover no-repeat':'none';
   document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon', 'untextured','desert','desert-intro','seaworld-blue','seaworld-purple','alien-planet','alien-territory','skeleton-night','hurricane-night'][index];
-  scene.fog = new T.Fog(level.sky, 25, 90);
+  scene.fog = new T.Fog(level.sky, selected===0?18:25, selected===0?32:90);
   mats.forEach((mat,i) => mat.color.setHex(level.colors[i]));
   for(const entry of fallingSurfaces) entry.material.color.setHex(level.colors[0]).lerp(new T.Color(index===11?(entry.instant?0xaaaaaa:0x333333):(entry.instant?0x447caa:0x302438)),entry.instant?.35:.72);
   trim.color.setHex((index>=8&&index<=9)?theme.accent:index===0?level.colors[2]:level.colors[0]);
@@ -386,7 +386,6 @@ const weeklyBackgrounds=['forest-background.svg','20190703_213014_0000.webp','Da
   const image=new Image();image.src=new URL(file,document.baseURI).href;return image;
 });
 const weeklyBackgroundReady=Promise.allSettled(weeklyBackgrounds.map(image=>image.decode()));
-const weeklyTransitions:{row:number;root:T.Group;animate:(t:number)=>void}[]=[];
 const forestMusic=new Audio(new URL('music/03. Forest.mp3',document.baseURI).href);
 forestMusic.preload='auto';forestMusic.volume=.65;
 // At 6.25 tiles/second, every 0.48 s musical beat is exactly three tiles.
@@ -424,7 +423,7 @@ function buildCourse() {
     });
   }
   chunks.clear();
-  weeklyTransitions.length=0;
+
   themeCannons.length = 0;
   tiles.clear();
   specialTiles.length = 0;
@@ -642,17 +641,6 @@ if(selected===4){
         tree.rotation.z=Math.sin(time*1.6+row*.14)*.017*reveal;
       }});
     }
-  }
-  if(selected===0)for(const [i,change] of forestChanges.entries()){
-    if(i===2)continue;
-    const row=change.progress*length;
-    const group=new T.Group();group.position.set(i%2?1.8:-1.8,0,-row-3);course.add(group);
-    const model=i===0?makeUfo(group):makeThemeCannon(group);
-    group.visible=false;
-    weeklyTransitions.push({row,root:group,animate:(t:number)=>{
-      silentPreviewDepth++;
-      try{model.animate(i===0?Math.min(1.05,Math.max(0,t+.85)):Math.min(3,Math.max(0,t+1.5)));}finally{silentPreviewDepth--;}
-    }});
   }
   // Low-poly mountain scenery alongside the forest track.
   if(selected<2) for (let i = 0; i < Math.ceil(length / 4) + 4; i++) {
@@ -969,7 +957,7 @@ function frame(now:number) {
       if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;try{const key='rollscape-diamonds-'+selected;localStorage.setItem(key,String(Math.max(Number(localStorage.getItem(key))||0,gems.filter(g=>!g.visible).length)));}catch{}document.querySelector('#diamond-count')!.textContent='◆ '+gems.filter(g=>!g.visible).length+' / 20';playSound('pickup');burst(gem.position,16);}
     }
     for (const laser of lasers) {
-      if (laser.row < distance - 14 || laser.row > distance + 100) continue;
+      if (laser.row < distance - 14 || laser.row > distance + (selected===0?32:100)) continue;
       const angle = laserSwing(distance / levels[selected].speed*modelSpeed(5), laser.row);
       laser.beam.rotation.z = angle;
       // Only the solid mechanical base is collidable; the light beam is decorative.
@@ -1045,11 +1033,6 @@ function frame(now:number) {
   pulseMaterial.emissiveIntensity = 0.35 + Math.sin(animationTime * 5) * 0.2 + (selected===0?forestAccent*.16:0);
   pink.emissiveIntensity = activeTheme === 2 ? 0.65 : 0.12;
   trim.emissiveIntensity = (activeTheme === 2 ? 0.85 + Math.sin(animationTime * 3) * 0.15 : 0) + (selected===0?forestAccent*.14:0);
-  for(const transition of weeklyTransitions){
-    const t=(distance-transition.row)/levels[selected].speed;
-    transition.root.visible=selected===0&&t>=-1.1&&t<1.6;
-    if(transition.root.visible){transition.root.position.y=3*(1-T.MathUtils.smoothstep(t,-1.1,0));transition.animate(t);}
-  }
   for (const [index, chunk] of chunks) {
     if(selected===0)for(const child of chunk.children)if(child.userData.weeklyTheme!==undefined)child.visible=child.userData.weeklyTheme===activeTheme;
     chunk.visible = (index + 1) * 8 >= distance - 14 && index * 8 <= distance + 100;
