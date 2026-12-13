@@ -722,6 +722,25 @@ if(selected===4){
       }});
     }
   }
+  // Fill unused forest edges without blocking mover approaches or the central route.
+  if(selected===0)for(let row=16;row<length-24;row+=2){
+    if(forestThemeAt(row)===2||moverClearRows.has(row)||forestJumps.some(j=>Math.abs(j-row)<8))continue;
+    const lanes=forestRoute(row);
+    if(lanes.length<3)continue;
+    const edges=row%4===0?[lanes[0],lanes[lanes.length-1]]:[lanes[lanes.length-1],lanes[0]];
+    const lane=edges.find(l=>free(l,row)&&free(l,row-1)&&free(l,row+1)&&lanes.filter(other=>other!==l&&free(other,row)).length>=2);
+    if(lane===undefined)continue;
+    const tree=(row%6===0?createMediumTree():createMiniTree()).tree;
+    const base=tree.scale.x*.75;
+    tree.position.set(lane,.024,-row);tree.scale.setScalar(0);course.add(tree);
+    reserve(lane,row);reserve(lane,row-1);reserve(lane,row+1);
+    obstacles.push({mesh:tree,lane,row,moving:false});
+    palms.push({row,animate:(time:number)=>{
+      const reveal=T.MathUtils.smoothstep(time,0,.68);
+      tree.scale.setScalar(base*reveal);
+      tree.rotation.z=Math.sin(time*1.6+row*.14)*.017*reveal;
+    }});
+  }
   // Shared finish for every level: checker line and illuminated portal.
   const finish=new T.Group();finish.position.z=-length;course.add(finish);
   const gold=new T.MeshStandardMaterial({color:0xffb54a,roughness:.45});
