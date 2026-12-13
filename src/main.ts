@@ -107,7 +107,7 @@ const chunks = new Map<number, T.Group>();
 const themeCannons: { row: number; theme: number; animate: (time: number) => boolean; fired: boolean; beam: T.Group }[] = [];
 scene.add(course);
 const tiles=new Set<string>();
-type SpecialTile = { root: T.Group; lane: number; row: number; dx: number; dz: number; kind: 'move'|'auto'|'fall'|'instant'; age: number; touched: boolean };
+type SpecialTile = { root: T.Group; lane: number; row: number; dx: number; dz: number; kind: 'move'|'auto'|'fall'|'instant'; age: number; touched: boolean; link?: number };
 const specialTiles: SpecialTile[] = [];
 const fallingSurfaces: { material:T.MeshStandardMaterial; instant:boolean }[]=[];
 const fragments: T.Mesh[] = [];
@@ -160,6 +160,7 @@ function activateTile(tile: SpecialTile) {
     }
   }
   if (tile.kind === 'move' || tile.kind === 'auto') {
+    if(tile.link!==undefined)for(const neighbor of specialTiles)if(neighbor!==tile&&neighbor.link===tile.link&&neighbor.age<0)activateTile(neighbor);
     if(selected===4&&tile.kind==='move'){for(const neighbor of specialTiles){if(neighbor.kind==='move'&&neighbor.age<0&&neighbor.row===tile.row&&Math.abs(neighbor.lane-tile.lane)===1)activateTile(neighbor);}}
     const nextLane = tile.lane + tile.dx, nextRow = tile.row + tile.dz;
     const next = specialTiles.find(t => t.kind === 'auto' && t.age < 0 && t.lane === nextLane && t.row === nextRow);
@@ -440,7 +441,33 @@ function buildCourse() {
   applyTheme(selected===4?10:selected===3?8:selected===2?6:selected===1?5:0);
   length = level.length;
   const occupied = new Set<string>();
-  const forestMoverRows=[84,156,288,384].filter(r=>r<length-24&&!forestJumps.some(j=>Math.abs(j-r)<12)&&!forestChanges.some(c=>Math.abs(r-c.time*levels[0].speed)<16));
+  const moverPlan=new Map<string,{kind:'move'|'auto';dx:number;dz:number;link?:number;tree?:boolean}>();
+  const moverGaps=new Set<string>();
+  if(selected===0){
+    let sectionIndex=0;
+    for(let r=22;r<length-28;r+=23){
+      if(forestJumps.some(j=>Math.abs(j-r)<10)||forestChanges.some(c=>Math.abs(r-c.time*levels[0].speed)<15))continue;
+      const common=forestRoute(r).filter(l=>[r-1,r+1,r+2,r+3,r+4].every(n=>forestRoute(n).includes(l)));
+      if(common.length<2)continue;
+      const variant=sectionIndex++%4;
+      const lane=common[0];
+      const add=(l:number,n:number,kind:'move'|'auto',dx:number,dz:number,link?:number,tree?:boolean)=>{
+        moverPlan.set(l+':'+n,{kind,dx,dz,link,tree});
+        moverGaps.add((l+dx)+':'+(n+dz));
+      };
+      if(variant===0)add(lane,r,'move',0,1);
+      if(variant===1){add(lane,r,'move',0,1);add(common[1],r,'move',0,1);}
+      if(variant===2){add(lane,r,'move',0,1);add(lane,r+1,'auto',0,1);add(lane,r+2,'auto',0,1);}
+      if(variant===3){
+        const edge=common[common.length-1],dest=edge+1;
+        if(dest<=2&&forestRoute(r+2).includes(dest)){
+          add(lane,r,'move',0,1,r);add(edge,r+2,'auto',1,0,r,true);
+        }else if(common.length>=3){
+          add(lane,r,'move',0,1,r);add(common[1],r+2,'auto',1,0,r,true);
+        }else add(lane,r,'move',0,1);
+      }
+    }
+  }
   const free = (lane: number, row: number) => tiles.has(lane + ':' + row) && !occupied.has(lane + ':' + row);
   const reserve = (lane: number, row: number) => occupied.add(lane + ':' + row);
   for(let row=-8;row<=length+5;row++) {
@@ -476,11 +503,17 @@ function buildCourse() {
     if(selected===1&&(selected===1?[165,237,333,429,525,621,717]:[65,129,193]).some(start=>row>=start&&row<=start+2)&&lane!==0&&lane!==center) {
       makeSpecialTile(lane,row,'instant'); reserve(lane,row); continue;
     }
-    if(selected===0&&!jumpApproach&&row%48===30&&forestRoute(row).length>=3&&lane===forestRoute(row)[0]){makeSpecialTile(lane,row,'fall');reserve(lane,row);continue;}
-    if(selected===0&&forestMoverRows.includes(row)&&forestRoute(row).includes(lane)&&forestRoute(row+2).includes(lane)&&lane===forestRoute(row).find(l=>forestRoute(row+2).includes(l))){
-      makeSpecialTile(lane,row,'move',0,1);reserve(lane,row);reserve(lane,row+1);continue;
+    if(selected===0&&!moverPlan.has(lane+':'+row)&&!moverGaps.has(lane+':'+row)&&!jumpApproach&&row%48===30&&forestRoute(row).length>=3&&lane===forestRoute(row)[0]){makeSpecialTile(lane,row,'fall');reserve(lane,row);continue;}
+    const plannedMover=moverPlan.get(lane+':'+row);
+    if(plannedMover){
+      makeSpecialTile(lane,row,plannedMover.kind,plannedMover.dx,plannedMover.dz);
+      const tile=specialTiles[specialTiles.length-1];tile.link=plannedMover.link;
+      if(plannedMover.tree){
+        const tree=createMiniTree().tree;tree.scale.multiplyScalar(.75);tree.position.set(0,.03,0);tile.root.add(tree);
+      }
+      reserve(lane,row);reserve(lane+plannedMover.dx,row+plannedMover.dz);continue;
     }
-    if(selected===0&&forestMoverRows.includes(row-1)&&lane===forestRoute(row-1).find(l=>forestRoute(row+1).includes(l)))continue;
+    if(moverGaps.has(lane+':'+row))continue;
     tiles.add(lane+':'+row);
     mesh(box, trim, lane, -0.12, -row);
     mesh(new T.BoxGeometry(0.94, 0.035, 0.94), mats[0], lane, 0.006, -row);
@@ -1028,6 +1061,7 @@ function frame(now:number) {
       const on = Math.abs(x-tile.lane)<.5 && Math.abs(distance-tile.row)<.5 && y<=BALL_RADIUS+.05;
       if(tile.age<0) {
         if(on && (tile.kind==='move'||tile.kind==='instant')) {if(tile.kind==='move')tile.touched=true;activateTile(tile);}
+        if(on&&tile.kind==='auto'&&tile.link===undefined){tile.touched=true;activateTile(tile);}
         if(tile.kind==='fall') {
           if(Math.min(oldX,x)<=tile.lane+.5 && Math.max(oldX,x)>=tile.lane-.5 && distance>=tile.row-.5 && distance-levels[selected].speed*dt<=tile.row+.5) tile.touched=true;
           if(tile.touched && (distance>=tile.row+.5 || Math.abs(x-tile.lane)>.55) && tiles.has(lane+':'+row) && (lane!==tile.lane||row!==tile.row)) activateTile(tile);
