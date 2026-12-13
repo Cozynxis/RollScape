@@ -1314,6 +1314,7 @@ function pause() {
     pauseScreen.hidden=false;
     pauseScreen.querySelector<HTMLButtonElement>('[data-resume]')!.focus();
   }else if(state==='paused') {
+    if(document.hidden||!document.hasFocus())return;
     pauseScreen.hidden=true;keys.clear();state='playing';
     if(selected===0){
       applyTheme(forestChanges.reduce((theme,c)=>c.time<=forestMusic.currentTime?c.theme:theme,0));
@@ -1356,9 +1357,20 @@ addEventListener('keydown',e=> {
   if((state==='playing'||state==='ready')&&['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
 });
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-addEventListener('blur',()=> {
-  keys.clear();drag=false;if(state==='playing'&&!debugPromptOpen&&!transitioning)pause();
-});
+function saveRunProgress(){
+ if(debugRun||length<=0||!['playing','paused','dying','celebrating'].includes(state))return;
+ try{const key='rollscape-best-'+selected;const value=Math.max(best,Number(localStorage.getItem(key))||0,Math.min(100,Math.floor(distance/length*100)));localStorage.setItem(key,String(value));}catch{}
+}
+function suspendRun(){
+ keys.clear();drag=false;sideDrag=false;target=x;
+ saveRunProgress();
+ if(state==='playing'&&!debugPromptOpen&&!transitioning)pause();
+ syncMenuAudio();
+}
+addEventListener('blur',suspendRun);
+addEventListener('focus',syncMenuAudio);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendRun();else syncMenuAudio();});
+addEventListener('pagehide',suspendRun);
 canvas.addEventListener('wheel',e=>{if(sideDebug){e.preventDefault();sideZoom=T.MathUtils.clamp(sideZoom*Math.exp(e.deltaY*.0015),3,65);}},{passive:false});
 canvas.addEventListener('contextmenu',e=>{if(sideDebug)e.preventDefault();});
 document.addEventListener('contextmenu',e=>e.preventDefault(),{capture:true});
@@ -1958,7 +1970,7 @@ uiClick.volume=.35;uiHover.volume=.18;uiClick.preload=uiHover.preload='auto';
 let menuAudioUnlocked=false;
 let menuAudioWanted=false;
 function syncMenuAudio(){
- const wanted=menuAudioUnlocked&&state==='menu'&&!menu.hidden&&!levelMusicPreview&&!transitioning;
+ const wanted=menuAudioUnlocked&&!document.hidden&&document.hasFocus()&&state==='menu'&&!menu.hidden&&!levelMusicPreview&&!transitioning;
  menuMusic.volume=forestMusic.volume*.45;
  if(wanted===menuAudioWanted)return;
  menuAudioWanted=wanted;
@@ -2169,6 +2181,8 @@ previewCanvas.addEventListener('wheel',e=>{e.preventDefault();const unit=e.delta
 document.querySelector<HTMLButtonElement>('#reset-view')!.onclick=()=>{targetOrbit=.65;targetElevation=.35;targetZoom=1;targetPan.set(0,0,0);};
 switchPage('home');
 menu.hidden=false;
+const splash=document.querySelector<HTMLElement>('#startup-splash');
+if(splash){const delay=Math.max(0,650-performance.now());window.setTimeout(()=>{splash.classList.add('startup-done');window.setTimeout(()=>splash.remove(),280);},delay);}
 const requestedTool=new URLSearchParams(location.search).get('adminTool');
 if(requestedTool==='models'||requestedTool==='effects')void verifyAdmin().then(ok=>{if(!ok){location.replace(new URL('admin/',document.baseURI).href);return;}adminToolsAllowed=true;const nav=menu.querySelector('.menu-nav');if(modelsTab)nav?.append(modelsTab);if(effectsTab)nav?.append(effectsTab);const back=document.createElement('button');back.textContent='Admin';back.onclick=()=>location.assign(new URL('admin/',document.baseURI).href);nav?.append(back);if(modelsTab)modelsTab.onclick=()=>switchPage('models');if(effectsTab)effectsTab.onclick=()=>switchPage('effects');switchPage(requestedTool);});
 
