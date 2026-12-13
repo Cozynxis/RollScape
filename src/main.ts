@@ -614,16 +614,25 @@ if(selected===4){
     }
     themeCannons.push({ row, theme, animate: cannon.animate, fired: false, beam: cannon.beam });
   }
+  // Reserve the entire footprint, including clearance around animated models.
+  const weeklyFootprint=(lane:number,row:number,radius:number,depth:number)=>{
+    const cells:{lane:number;row:number}[]=[];
+    for(let dz=-depth;dz<=depth;dz++)for(let dx=-radius;dx<=radius;dx++)cells.push({lane:lane+dx,row:row+dz});
+    return cells.every(c=>free(c.lane,c.row))&&
+      [...new Set(cells.map(c=>c.row))].every(r=>forestRoute(r).some(l=>free(l,r)&&Math.abs(l-lane)>radius))
+      ?cells:null;
+  };
+  const reserveFootprint=(cells:{lane:number;row:number}[])=>cells.forEach(c=>reserve(c.lane,c.row));
   // Fixed, grounded theme cannons: their firing frame matches the musical cue.
   if(selected===0)for(const change of forestChanges){
     const cue=change.time*levels[0].speed;
     const row=Math.round(cue)+3;
-    const lane=forestRoute(row).find(l=>l!==0&&free(l,row));
+    const lane=forestRoute(row).find(l=>l!==0&&weeklyFootprint(l,row,0,1));
     if(lane===undefined)continue;
     const model=makeThemeCannon(course);
     model.root.position.set(lane,0,-row);
     model.root.rotation.y=Math.PI/2*(lane<0?-1:1);
-    reserve(lane,row);
+    reserveFootprint(weeklyFootprint(lane,row,0,1)!);
     model.root.userData.weeklyCue=cue;
     model.root.userData.weeklyAnimate=model.animate;
   }
@@ -637,20 +646,24 @@ if(selected===4){
     if(lanes.filter(l=>l!==lane&&free(l,row)).length<2)continue;
     const theme=forestThemeAt(row);
     if(row%21===0){
-      const gate=makeStaticGate(course);gate.root.position.set(lane,0,-row);reserve(lane,row);
-      obstacles.push({mesh:gate.root,lane,row,moving:false});
+      const center=lanes.find(l=>weeklyFootprint(l,row,1,1));
+      if(center===undefined)continue;
+      const footprint=weeklyFootprint(center,row,1,1)!;
+      const gate=makeStaticGate(course);gate.root.position.set(center,0,-row);reserveFootprint(footprint);
+      obstacles.push({mesh:gate.root,lane:center,row,moving:false});
     }else if(theme===2){
-      if(row%12===0){makeRotatingLaser(lane,row);reserve(lane,row);}
+      if(row%12===0){const footprint=weeklyFootprint(lane,row,0,1);if(!footprint)continue;makeRotatingLaser(lane,row);reserveFootprint(footprint);}
       else {
         const group=new T.Group();group.position.set(lane,0,-row);course.add(group);
         addClassicCube(group);reserve(lane,row);
         obstacles.push({mesh:group,lane,row,moving:false});
       }
     }else{
+      const footprint=weeklyFootprint(lane,row,0,1);if(!footprint)continue;
       const tree=(row%18===0?createMediumTree():createMiniTree()).tree;
       const base=tree.scale.x*.75;
       tree.position.set(lane,.024,-row);
-      tree.scale.setScalar(0);course.add(tree);reserve(lane,row);
+      tree.scale.setScalar(0);course.add(tree);reserveFootprint(footprint);
       obstacles.push({mesh:tree,lane,row,moving:false});
       palms.push({row,animate:(time:number)=>{
         const reveal=T.MathUtils.smoothstep(time,0,.68);
