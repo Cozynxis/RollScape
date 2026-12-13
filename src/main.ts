@@ -909,7 +909,7 @@ function updateWeeklyClock(){
   const seconds=Math.max(0,Math.floor((release-now)/1000));
   const pad=(n:number)=>String(n).padStart(2,'0');
   const label=days===0?pad(Math.floor(seconds/3600))+':'+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60):Math.floor(seconds/86400)+'d '+Math.floor(seconds/3600)%24+'h';
-  weeklyClock.textContent='NEXT WEEKLY LEVEL  ·  '+label;
+  weeklyClock.textContent='NEW LEVEL IN  ·  '+label;
   document.querySelectorAll<HTMLElement>('.weekly-card-clock').forEach(el=>{el.textContent=label;});
 }
 updateWeeklyClock();
@@ -1953,10 +1953,33 @@ function stopLevelMusicPreview(){
   if(levelMusicButton){levelMusicButton.classList.remove('is-playing');levelMusicButton.setAttribute('aria-pressed','false');levelMusicButton.setAttribute('aria-label','Play level music');levelMusicButton=null;}
   syncMenuAudio();
 }
+let levelCarouselIndex=0;
 function renderLevels() {
   stopLevelMusicPreview();
   const list = document.querySelector('#level-list')!;
   list.replaceChildren();
+  const viewport=document.createElement('div');viewport.className='level-carousel';
+  const track=document.createElement('div');track.className='level-carousel-track';viewport.append(track);
+  const first=document.createElement('div');first.className='level-carousel-slide';track.append(first);
+  const next=document.createElement('div');next.className='level-carousel-slide upcoming-slide';track.append(next);
+  const counter=document.createElement('div');counter.className='level-carousel-counter';
+  const prev=document.createElement('button');prev.className='level-carousel-arrow previous';prev.textContent='‹';prev.setAttribute('aria-label','Previous level');
+  const forward=document.createElement('button');forward.className='level-carousel-arrow forward';forward.textContent='›';forward.setAttribute('aria-label','Next level');
+  list.append(viewport,prev,forward,counter);
+  next.innerHTML='<div class="weekly-card-wrap"><div class="level-entry upcoming-card"><strong class="weekly-name">COMING SOON</strong><div class="level-art has-cover upcoming-art"><span>?</span></div><div class="upcoming-caption">NEW LEVEL</div><div class="weekly-card-clock"></div></div></div>';
+  const setIndex=(index:number,animate=true)=>{
+    levelCarouselIndex=Math.max(0,Math.min(1,index));
+    track.style.transitionDuration=animate?'360ms':'0ms';
+    track.style.transform='translateX(-'+levelCarouselIndex*50+'%)';
+    counter.textContent=String(levelCarouselIndex+1).padStart(2,'0')+' / 02';
+    prev.disabled=levelCarouselIndex===0;forward.disabled=levelCarouselIndex===1;
+    menu.classList.toggle('upcoming-level-background',levelCarouselIndex===1);
+    if(levelCarouselIndex===1)stopLevelMusicPreview();
+  };
+  prev.onclick=()=>setIndex(levelCarouselIndex-1);forward.onclick=()=>setIndex(levelCarouselIndex+1);
+  let wheelAt=0;viewport.onwheel=e=>{if(Math.abs(e.deltaX)+Math.abs(e.deltaY)<8)return;e.preventDefault();if(performance.now()-wheelAt<450)return;wheelAt=performance.now();setIndex(levelCarouselIndex+Math.sign(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY));};
+  let touchX=0;viewport.addEventListener('touchstart',e=>{touchX=e.touches[0].clientX;},{passive:true});viewport.addEventListener('touchend',e=>{const delta=touchX-e.changedTouches[0].clientX;if(Math.abs(delta)>45)setIndex(levelCarouselIndex+Math.sign(delta));});
+  setIndex(levelCarouselIndex,false);
   [weeklyLevelIndex].forEach(index => {
     const level=levels[index];
     const card = document.createElement('button');
@@ -1972,7 +1995,7 @@ function renderLevels() {
     card.onclick = () => { void enterLevel(index); };
     card.style.position='relative';
     const timer=document.createElement('div');timer.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;margin:10px auto 0;color:#bceee8;font-size:12px;font-weight:700;letter-spacing:.08em';
-    const caption=document.createElement('span');caption.textContent='NEXT LEVEL IN';timer.append(caption);
+    const caption=document.createElement('span');caption.textContent='NEW LEVEL IN';timer.append(caption);
     const clock=document.createElement('span');clock.className='weekly-card-clock';
     clock.style.cssText='color:#ffe49a;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap';
     timer.append(clock);card.append(timer);
@@ -1987,7 +2010,7 @@ function renderLevels() {
       audio.onended=()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();};
       void audio.play().catch(()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();});
     };
-    wrapper.append(card,cd);const rating=mountWeeklyRating(level.name);list.append(wrapper,rating);
+    wrapper.append(card,cd);const rating=mountWeeklyRating(level.name);first.append(wrapper,rating);
     updateWeeklyClock();
   });
 }
