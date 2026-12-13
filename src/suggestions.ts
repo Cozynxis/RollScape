@@ -17,7 +17,7 @@ async function request(path:string,method='GET',body?:unknown,auth=true):Promise
 }
 async function refresh(){if(session)try{save(await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:session.refresh_token},false));}catch{save(null);}}
 export function mountSuggestions(page:HTMLElement,initialAdmin=false){
- let filter='all',mine=false,adminMode=initialAdmin,selected:string|null=null,generation=0;
+ let filter='all',mine=false;const adminMode=initialAdmin;let selected:string|null=null,generation=0;
  const el=(tag:string,value='',cls='')=>{const e=document.createElement(tag);e.textContent=value;e.className=cls;return e;};
  const button=(label:string,action:()=>void|Promise<void>)=>{const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{b.disabled=true;try{await action();}catch(e){notice.textContent=String(e instanceof Error?e.message:e);}finally{b.disabled=false;}};return b;};
  const notice=el('p','','community-notice');
@@ -31,21 +31,21 @@ export function mountSuggestions(page:HTMLElement,initialAdmin=false){
  async function render(){
   const g=++generation;page.replaceChildren();notice.textContent='';const heading=el('div','','community-bar');const title=el('h2',adminMode?'Suggestions · Admin':'Suggestions');title.style.flex='1';const pencil=button('✎ Edit profile',profilePopup);pencil.title='Edit profile';pencil.setAttribute('aria-label','Edit profile');heading.append(title,pencil);page.append(heading,notice);
   const bar=el('div','','community-bar');page.append(bar);
-  if(session){bar.append(button('New suggestion',()=>edit()),button(mine?'All suggestions':'My suggestions',async()=>{mine=!mine;selected=null;await render();}),button('Refresh',render));if(admin())bar.append(button(adminMode?'Community':'Admin panel',async()=>{adminMode=!adminMode;mine=false;selected=null;await render();}));}
+  if(session){bar.append(button('New suggestion',()=>edit()),button(mine?'All suggestions':'My suggestions',async()=>{mine=!mine;selected=null;await render();}));}
   else bar.append(button('New suggestion',async()=>{await anonymous();edit();}));
-  const filters=el('div','','community-bar');for(const status of ['all','open','accepted','in development']){const b=button(status,async()=>{filter=status;selected=null;await render();});b.classList.toggle('active',status===filter);filters.append(b);}page.append(filters);
+  const filters=document.createElement('select');filters.className='community-filter';filters.setAttribute('aria-label','Filter suggestions');for(const status of ['all','open','accepted','in development']){const o=document.createElement('option');o.value=status;o.textContent=status==='all'?'All statuses':status==='in development'?'In development':status[0].toUpperCase()+status.slice(1);filters.append(o);}filters.value=filter;filters.onchange=()=>{filter=filters.value;selected=null;void render();};bar.append(filters);
   const list=el('div','','community-list');page.append(list);list.textContent='Loading…';
   try{
    const profiles: {id:string;username:string;avatar:string;verified:boolean}[]=await request('/rest/v1/community_profiles?select=*');
    const identity=(id:string)=>{const p=profiles.find(p=>p.id===id);const row=el('div','','community-identity');if(p?.avatar&&/^data:image\/(webp|png|jpeg);base64,/.test(p.avatar)){const img=document.createElement('img');img.src=p.avatar;row.append(img);}else row.append(el('span','●','community-avatar'));row.append(el('strong',p?.username||'Player'));if(p?.verified){const tick=el('span','✓','community-verified');tick.title='Verified developer';row.append(tick,el('small','Developer','community-developer'));}return row;};
    const rows:Suggestion[]=await request('/rest/v1/suggestions?select=*&order=created_at.desc&limit=100'+(filter==='all'?'':'&status=eq.'+encodeURIComponent(filter))+(mine&&session?'&author=eq.'+session.user.id:''));
    if(g!==generation)return;list.replaceChildren();if(!rows.length)list.append(el('p','No suggestions yet.'));
-   for(const s of rows){const card=el('article','','community-card');const head=el('div','','community-bar');head.append(el('h3',s.title),el('span',s.status,'community-status'));card.append(identity(s.author),head,el('p',s.description),el('small',new Date(s.created_at).toLocaleDateString()+(s.author===session?.user.id?' · You':'')));
+   for(const s of rows){const card=el('article','','community-card');card.dataset.status=s.status;const head=el('div','','community-bar');head.append(el('h3',s.title),el('span',s.status[0].toUpperCase()+s.status.slice(1),'community-status'));card.append(identity(s.author),head,el('p',s.description),el('small',new Date(s.created_at).toLocaleDateString()+(s.author===session?.user.id?' · You':'')));
     const actions=el('div','','community-bar');actions.append(button(selected===s.id?'Hide replies':'View replies',async()=>{selected=selected===s.id?null:s.id;await render();}));
-    if(s.author===session?.user.id)actions.append(button('Edit',()=>edit(s)));
-    if(s.author===session?.user.id||admin())actions.append(button('Delete',async()=>{if(confirm('Delete this suggestion and its replies?')){await request('/rest/v1/suggestions?id=eq.'+s.id,'DELETE');await render();}}));
+    const more=document.createElement('details');more.className='community-more';more.append(el('summary','⋯'));if(s.author===session?.user.id)more.append(button('Edit',()=>edit(s)));
+    if(s.author===session?.user.id||admin())more.append(button('Delete',async()=>{if(confirm('Delete this suggestion and its replies?')){await request('/rest/v1/suggestions?id=eq.'+s.id,'DELETE');await render();}}));
     if(adminMode&&admin()){const select=document.createElement('select');for(const status of ['open','accepted','in development']){const option=document.createElement('option');option.value=option.textContent=status;select.append(option);}select.value=s.status;select.onchange=async()=>{try{await request('/rest/v1/suggestions?id=eq.'+s.id,'PATCH',{status:select.value});await render();}catch(e){notice.textContent=String(e);}};actions.append(select);}
-    card.append(actions);list.append(card);
+    if(more.children.length>1)actions.append(more);card.append(actions);list.append(card);
     if(selected===s.id){const replies=el('div','','community-replies');card.append(replies);const comments:Comment[]=await request('/rest/v1/suggestion_comments?suggestion_id=eq.'+s.id+'&order=created_at.asc&limit=100');if(g!==generation)return;for(const c of comments){const row=el('div','','community-reply');row.append(identity(c.author),el('p',c.body));if(c.author===session?.user.id||admin())row.append(button('Delete reply',async()=>{if(confirm('Delete reply?')){await request('/rest/v1/suggestion_comments?id=eq.'+c.id,'DELETE');await render();}}));replies.append(row);}if(session)replies.append(form([{label:'Reply',max:1000,multiline:true}],'Post reply',async([body])=>{await request('/rest/v1/suggestion_comments','POST',{suggestion_id:s.id,body});await render();}));}
    }
   }catch(e){if(g===generation)list.textContent=String(e instanceof Error?e.message:e);}
