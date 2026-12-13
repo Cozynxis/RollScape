@@ -1086,6 +1086,49 @@ function openDebugTheme(){
  add('Normal (level theme)',null);themeLevels.forEach((theme,index)=>add(theme.name,index));
  const close=document.createElement('button');close.textContent='Close · F10';close.style.cssText='margin-top:12px;padding:10px;width:100%;cursor:pointer';close.onclick=closeDebugTheme;debugThemePanel.append(close);
 }
+
+type CheckpointSnapshot={distance:number;x:number;theme:number;music:number;tiles:string[];gems:boolean[];special:{age:number;touched:boolean;activation:number|undefined}[];pads:number[];cannons:boolean[];heard:T.Object3D[];rotation:T.Euler;phrase:number};
+let checkpoint:CheckpointSnapshot|null=null;
+let checkpointNext=20;
+const checkpointMarks:T.Mesh[]=[];
+const checkpointMaterial=new T.MeshBasicMaterial({color:0x79ffad,transparent:true,opacity:.65,depthWrite:false});
+function prepareCheckpoints(){
+ for(const mark of checkpointMarks){mark.removeFromParent();mark.geometry.dispose();}
+ checkpointMarks.length=0;checkpoint=null;checkpointNext=20;
+ for(const pct of [20,40,60,80]){
+  const wanted=Math.round(length*pct/100);
+  for(let row=wanted;row<wanted+20&&row<length-5;row++){
+   const lanes=[-2,-1,0,1,2].filter(l=>[0,1,2,3].every(n=>tiles.has(l+':'+(row+n)))&&!specialTiles.some(t=>Math.abs(t.row-row)<4&&Math.abs(t.lane-l)<1)&&!obstacles.some(o=>Math.abs(o.row-row)<4&&Math.abs(o.lane-l)<1.5)&&!hammers.some(h=>Math.abs(h.row-row)<5)&&!laserHazards.some(h=>Math.abs(h.root.position.z+row)<8)&&!jumpPads.some(p=>Math.abs(p.root.position.z+row)<5));
+   if(!lanes.length)continue;
+   for(const lane of lanes){const mark=new T.Mesh(new T.BoxGeometry(.91,.025,.91),checkpointMaterial);mark.position.set(lane,.045,-row);mark.userData.checkpointPct=pct;course.add(mark);checkpointMarks.push(mark);}
+   break;
+  }
+ }
+}
+function captureCheckpoint(){
+ if(debugRun||sideDebug||checkpointNext>80||jumpStart!==null||Math.abs(y-BALL_RADIUS)>.03)return;
+ const mark=checkpointMarks.find(m=>m.userData.checkpointPct>=checkpointNext&&Math.abs(m.position.z+distance)<.55&&Math.abs(m.position.x-x)<.49);
+ if(!mark)return;
+ checkpointNext=mark.userData.checkpointPct+20;
+ checkpoint={distance,x,theme:activeTheme,music:forestMusic.currentTime,tiles:[...tiles],gems:gems.map(g=>g.visible),special:specialTiles.map(t=>({age:t.age,touched:t.touched,activation:t.root.userData.activationDistance})),pads:jumpPads.map(p=>p.hit),cannons:themeCannons.map(c=>c.fired),heard:[...heardCubes],rotation:ball.rotation.clone(),phrase:lastForestPhrase};
+ const el=document.createElement('div');el.className='diamond-pickup checkpoint-popup';el.textContent='CHECKPOINT!';document.body.append(el);diamondPopups.push({el,position:new T.Vector3(x,y,-distance),age:0});
+}
+function resumeCheckpoint(){
+ const c=checkpoint;if(!c||state!=='ended')return;
+ document.querySelector('#game-over-screen')?.remove();clearEffects();clearDiamondPopups();keys.clear();drag=false;
+ for(const f of fragments){scene.remove(f);f.geometry.dispose();}fragments.length=0;
+ for(const pool of soundPool.values())for(const audio of pool){audio.pause();audio.currentTime=0;}
+ distance=c.distance;x=target=c.x;y=BALL_RADIUS;vy=0;jumpStart=null;prevRow=Math.round(distance);cameraTrack=distance;deathCamera=distance;deathAmbient=0;shake=finishTime=0;portalLaunch=false;
+ tiles.clear();for(const key of c.tiles)tiles.add(key);
+ gems.forEach((g,i)=>g.visible=c.gems[i]);
+ specialTiles.forEach((t,i)=>{const a=c.special[i];t.age=a.age;t.touched=a.touched;t.root.userData.activationDistance=a.activation;t.root.position.set(t.lane,0,-t.row);t.root.rotation.set(0,0,0);t.root.visible=true;if(a.age>=0){if(t.kind==='move'||t.kind==='auto'){const p=T.MathUtils.clamp(a.age/.13,0,1);t.root.position.set(t.lane+t.dx*p,0,-t.row-t.dz*p);}else{t.root.position.y=-.12*a.age-5.2*a.age*a.age;t.root.rotation.x=a.age*.48;t.root.visible=a.age<=1.5;}}});
+ jumpPads.forEach((p,i)=>p.hit=c.pads[i]);themeCannons.forEach((v,i)=>{v.fired=c.cannons[i];v.animate(0);});heardCubes.clear();for(const o of c.heard)heardCubes.add(o);soundLast.clear();
+ for(const chunk of chunks.values())for(const child of chunk.children)child.userData.weeklySoundPlayed=child.userData.weeklyCue<=distance;
+ applyTheme(c.theme);lastForestPhrase=c.phrase;ball.visible=true;ball.scale.setScalar(1);ball.rotation.copy(c.rotation);ball.position.set(x,y,-distance);
+ progress.textContent=Math.floor(distance/length*100)+'%';state='playing';ready.hidden=true;menu.hidden=true;pauseScreen.hidden=true;document.body.classList.remove('ready');document.body.classList.add('playing');
+ if(selected===0){forestMusic.currentTime=c.music;forestAudioFailed=false;void forestMusic.play().catch(()=>{forestAudioFailed=true;});}
+}
+
 function start() {
   debugThemeOverride=null;themeResume=false;debugThemeMenu.hidden=true;debugThemeMenu.style.display='none';
   setSideDebug(false);
@@ -1123,6 +1166,7 @@ function start() {
   document.body.classList.add('ready');
   ready.hidden = false;
   progress.textContent = '0%'; 
+  prepareCheckpoints();
   for (const chunk of chunks.values()) chunk.visible = true;
   for (const cannon of themeCannons) { cannon.fired = false; cannon.animate(0); }
   for (const hammer of hammers) hammer.pivot.rotation.z = hammerSwing(0, hammer.row);
@@ -1180,7 +1224,7 @@ function end(win:boolean) {
   const exit=()=>{if(transitioning||!panel.isConnected)return;panel.remove();keys.clear();drag=false;clearEffects();clearDiamondPopups();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');};
   panel.querySelector<HTMLButtonElement>('[data-retry]')!.onclick=retry;
   panel.querySelector<HTMLButtonElement>('[data-exit]')!.onclick=exit;
-  panel.querySelector<HTMLButtonElement>('[data-retry]')!.focus();
+  if(checkpoint){const b=document.createElement('button');b.className='checkpoint-continue';b.textContent='Continue from checkpoint · '+Math.floor(checkpoint.distance/length*100)+'%';b.onclick=resumeCheckpoint;panel.querySelector('[data-retry]')!.before(b);b.focus();}else panel.querySelector<HTMLButtonElement>('[data-retry]')!.focus();
 
 
 }
@@ -1465,6 +1509,7 @@ function frame(now:number) {
     if(state==='playing') {
       if(y< BALL_RADIUS-.22)end(false);
       else if(distance>=length)end(true);
+      else captureCheckpoint();
     }
     const percent=Math.min(100,Math.floor(distance/length*100))+'%';
     if(progress.textContent!==percent){progress.textContent=percent;}
