@@ -1358,7 +1358,9 @@ addEventListener('blur',()=> {
 });
 canvas.addEventListener('wheel',e=>{if(sideDebug){e.preventDefault();sideZoom=T.MathUtils.clamp(sideZoom*Math.exp(e.deltaY*.0015),3,65);}},{passive:false});
 canvas.addEventListener('contextmenu',e=>{if(sideDebug)e.preventDefault();});
+document.addEventListener('contextmenu',e=>e.preventDefault(),{capture:true});
 canvas.onpointerdown=e=> {
+  if(e.button===2&&!sideDebug)return;
   if(sideDebug){if(e.button===0||e.button===2){sideDrag=true;canvas.setPointerCapture(e.pointerId);e.preventDefault();}return;}
   drag=true;
   px=e.clientX;
