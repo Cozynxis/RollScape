@@ -1104,26 +1104,33 @@ function end(win:boolean) {
   const result=document.querySelector<HTMLElement>('#record')!;
   result.textContent='Best: '+best+'% · Diamonds: '+gems.filter(g=>!g.visible).length+'/'+gems.length;
 }
+const pauseScreen=document.createElement('div');
+pauseScreen.id='pause-screen';pauseScreen.hidden=true;
+pauseScreen.innerHTML='<section class="pause-panel" role="dialog" aria-modal="true" aria-labelledby="pause-title"><div class="pause-level"></div><h2 id="pause-title">PAUSED</h2><div class="pause-stats"><span>Progress <strong data-pause-progress></strong></span><span>Diamonds <strong data-pause-gems></strong></span></div><button data-resume>Resume <small>ESC</small></button><button data-restart>Restart Level</button><button data-exit>Exit Level</button></section>';
+document.body.append(pauseScreen);
+pauseScreen.querySelector<HTMLButtonElement>('[data-resume]')!.onclick=()=>pause();
+pauseScreen.querySelector<HTMLButtonElement>('[data-restart]')!.onclick=()=>{pauseScreen.hidden=true;start();};
+pauseScreen.querySelector<HTMLButtonElement>('[data-exit]')!.onclick=()=>{
+ pauseScreen.hidden=true;forestMusic.pause();forestMusic.currentTime=0;keys.clear();drag=false;clearDiamondPopups();clearEffects();
+ state='menu';ready.hidden=true;document.body.classList.remove('playing','ready');menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');
+};
 function pause() {
   if(state==='playing') {
-    forestMusic.pause();
-    state='paused';
+    forestMusic.pause();state='paused';keys.clear();drag=false;
     document.body.classList.remove('playing');
-    menu.classList.remove('run-ended');
-    message.textContent='Paused';
-    play.textContent='Resume';
-    menu.hidden=false;
-    switchPage('home');
-    menu.classList.add('run-summary');
+    pauseScreen.querySelector('.pause-level')!.textContent=levels[selected].name;
+    pauseScreen.querySelector('[data-pause-progress]')!.textContent=Math.min(100,Math.floor(distance/length*100))+'%';
+    pauseScreen.querySelector('[data-pause-gems]')!.textContent=gems.filter(g=>!g.visible).length+'/'+gems.length;
+    pauseScreen.hidden=false;
+    pauseScreen.querySelector<HTMLButtonElement>('[data-resume]')!.focus();
   }else if(state==='paused') {
-    state='playing';
+    pauseScreen.hidden=true;keys.clear();state='playing';
     if(selected===0){
       applyTheme(forestChanges.reduce((theme,c)=>c.time<=forestMusic.currentTime?c.theme:theme,0));
       forestAudioFailed=false;
       void forestMusic.play().catch(()=>{forestAudioFailed=true;});
     }
-    menu.hidden=true;
-    document.body.classList.add('playing');
+    menu.hidden=true;document.body.classList.add('playing');
   }
 }
 play.onclick=()=> {
@@ -1132,7 +1139,7 @@ play.onclick=()=> {
 };
 document.querySelector<HTMLButtonElement>('#pause')!.onclick=pause;
 addEventListener('keydown',e=> {
-  keys.add(e.key.toLowerCase());if(e.code==='Space' && !e.repeat) beginRun();if(e.key==='Escape') { if (state === 'ready' && !transitioning) { ready.hidden = true; document.body.classList.remove('ready'); state = 'menu'; menu.hidden = false; switchPage('levels'); } else pause(); }if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
+  keys.add(e.key.toLowerCase());if(e.code==='Space' && !e.repeat) beginRun();if(e.key==='Escape'&&!e.repeat) { if (state === 'ready' && !transitioning) { ready.hidden = true; document.body.classList.remove('ready'); state = 'menu'; menu.hidden = false; switchPage('levels'); } else pause(); }if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();
 });
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 addEventListener('blur',()=> {
