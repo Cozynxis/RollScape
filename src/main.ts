@@ -1171,7 +1171,7 @@ function renderLevels() {
     try { saved = Number(localStorage.getItem('rollscape-best-' + index)) || 0; } catch {}
     const color = '#' + level.colors[0].toString(16).padStart(6,'0');
     const sky = '#' + level.sky.toString(16).padStart(6,'0');
-    card.innerHTML = '<div class="level-art forest-art" style="--sky:'+sky+';--tile:'+color+'"><i></i><b></b></div><div class="level-info"><strong>'+level.name+'</strong><span class="rating">'+ '★'.repeat(level.stars) + '☆'.repeat(3-level.stars)+'</span><span class="percent">'+saved+'%</span><small>'+'WEEKLY LEVEL'+'</small></div>';
+    card.innerHTML = '<div class="level-art forest-art" style="--sky:'+sky+';--tile:'+color+'"><i></i><b></b><span class="weekly-tag">WEEKLY CHALLENGE</span></div><div class="level-info"><div class="weekly-heading"><strong>'+level.name+'</strong><span class="rating">'+ '★'.repeat(level.stars) + '☆'.repeat(3-level.stars)+'</span></div><div class="weekly-progress-label"><span>Best progress</span><strong>'+saved+'%</strong></div><div class="weekly-progress"><span style="width:'+Math.max(0,Math.min(100,saved))+'%"></span></div><span class="weekly-play">▶ &nbsp; PLAY LEVEL</span></div>';
     card.onclick = () => { void enterLevel(index); };
     list.append(card);
   });
