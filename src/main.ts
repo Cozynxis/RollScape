@@ -382,6 +382,11 @@ function applyTheme(index: number) {
   laserRing.emissive.setHex(theme.accent);
   laserCore.color.setHex(theme.accent).lerp(new T.Color(0xffffff), 0.75);
 }
+const weeklyBackgrounds=['forest-background.svg','20190703_213014_0000.webp','Dark_Universe_And_Nighttime_Tech.webp'].map(file=>{
+  const image=new Image();image.src=new URL(file,document.baseURI).href;return image;
+});
+const weeklyBackgroundReady=Promise.allSettled(weeklyBackgrounds.map(image=>image.decode()));
+const weeklyTransitions:{row:number;root:T.Group;animate:(t:number)=>void}[]=[];
 const forestMusic=new Audio(new URL('music/03. Forest.mp3',document.baseURI).href);
 forestMusic.preload='auto';forestMusic.volume=.65;
 // At 6.25 tiles/second, every 0.48 s musical beat is exactly three tiles.
@@ -419,6 +424,7 @@ function buildCourse() {
     });
   }
   chunks.clear();
+  weeklyTransitions.length=0;
   themeCannons.length = 0;
   tiles.clear();
   specialTiles.length = 0;
@@ -637,12 +643,24 @@ if(selected===4){
       }});
     }
   }
+  if(selected===0)for(const [i,change] of forestChanges.entries()){
+    if(i===2)continue;
+    const row=change.progress*length;
+    const group=new T.Group();group.position.set(i%2?1.8:-1.8,0,-row-3);course.add(group);
+    const model=i===0?makeUfo(group):makeThemeCannon(group);
+    group.visible=false;
+    weeklyTransitions.push({row,root:group,animate:(t:number)=>{
+      silentPreviewDepth++;
+      try{model.animate(i===0?Math.min(1.05,Math.max(0,t+.85)):Math.min(3,Math.max(0,t+1.5)));}finally{silentPreviewDepth--;}
+    }});
+  }
   // Low-poly mountain scenery alongside the forest track.
   if(selected<2) for (let i = 0; i < Math.ceil(length / 4) + 4; i++) {
     if(selected===0&&forestThemeAt(i*4)===2)continue;
     const side = i % 2 ? 1 : -1;
     const height = 4 + (i * 13 % 9);
-    mesh(new T.ConeGeometry(2 + i % 4, height, 4), rockMat, side * (8 + i % 5), -5, -i * 4);
+    const mountain=mesh(new T.ConeGeometry(2 + i % 4, height, 4), rockMat, side * (8 + i % 5), -5, -i * 4);
+    if(selected===0)mountain.userData.weeklyTheme=forestThemeAt(i*4);
   }
   for (const child of [...course.children]) {
     const index = Math.floor(-child.position.z / 8);
@@ -699,6 +717,7 @@ async function enterLevel(index: number) {
     fade.style.opacity = '1';
     fade.getAnimations().forEach(animation => animation.cancel());
     await paint();
+    if(index===0)await weeklyBackgroundReady;
     selectLevel(index);
     start();
     await paint();
@@ -877,7 +896,7 @@ function frame(now:number) {
         applyTheme(theme);
         forestAccent=1;
         shake=Math.max(shake,.19);
-        if(previousDistance>0){playSound('portal');burst(new T.Vector3(x,.55,-distance-2.5),12);}
+        if(previousDistance>0){burst(new T.Vector3(x,.55,-distance-2.5),12);}
       }
       const beat=Math.floor(time/forestBeatSeconds+1e-4);
       const phrase=Math.floor(beat/8);
@@ -1026,7 +1045,13 @@ function frame(now:number) {
   pulseMaterial.emissiveIntensity = 0.35 + Math.sin(animationTime * 5) * 0.2 + (selected===0?forestAccent*.16:0);
   pink.emissiveIntensity = activeTheme === 2 ? 0.65 : 0.12;
   trim.emissiveIntensity = (activeTheme === 2 ? 0.85 + Math.sin(animationTime * 3) * 0.15 : 0) + (selected===0?forestAccent*.14:0);
+  for(const transition of weeklyTransitions){
+    const t=(distance-transition.row)/levels[selected].speed;
+    transition.root.visible=selected===0&&t>=-1.1&&t<1.6;
+    if(transition.root.visible){transition.root.position.y=3*(1-T.MathUtils.smoothstep(t,-1.1,0));transition.animate(t);}
+  }
   for (const [index, chunk] of chunks) {
+    if(selected===0)for(const child of chunk.children)if(child.userData.weeklyTheme!==undefined)child.visible=child.userData.weeklyTheme===activeTheme;
     chunk.visible = (index + 1) * 8 >= distance - 14 && index * 8 <= distance + 100;
   }
   ball.position.set(x, y, -distance);
