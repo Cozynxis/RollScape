@@ -362,9 +362,9 @@ function applyTheme(index: number) {
   gemMaterial.color.setHex(theme.gem);
   pulseMaterial.color.setHex(theme.jump);
   pulseMaterial.emissive.setHex(theme.jump);
-  scene.background = [0,4,5,6,7,8,9,10,11].includes(index) ? null : new T.Color(level.sky);
-  renderer.setClearColor(level.sky, [0,4,5,6,7,8,9,10,11].includes(index) ? 0 : 1);
-  canvas.style.background = index>=12?'url("'+new URL(index===12?'./Evening_Christmas2.webp':'./Christmas2.webp',document.baseURI).href+'") center / cover no-repeat':index>=10?'url("'+new URL(index===10?'./Skeleton_Night.webp':'./Hurricane_Night.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#111111,'+(index===10?'#536ee2':'#999999')+')':(index>=8&&index<=9)?'url("'+new URL(index===8?'./AlienPlanet.webp':'./Alien_Territory_BG.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#071522,#00a8ad)':index===6||index===7?'url("'+new URL(index===6?'./Tsunami.webp':'./Purpur_Waters_BG.webp',document.baseURI).href+'") center / cover no-repeat':index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : index===5?'linear-gradient(#a0e8f7, #ffffff 65%)':index===4?'url("'+new URL('./desert-background.svg',document.baseURI).href+'") center / cover no-repeat':'none';
+  scene.background = [0,1,4,5,6,7,8,9,10,11].includes(index) ? null : new T.Color(level.sky);
+  renderer.setClearColor(level.sky, [0,1,4,5,6,7,8,9,10,11].includes(index) ? 0 : 1);
+  canvas.style.background = index>=12?'url("'+new URL(index===12?'./Evening_Christmas2.webp':'./Christmas2.webp',document.baseURI).href+'") center / cover no-repeat':index>=10?'url("'+new URL(index===10?'./Skeleton_Night.webp':'./Hurricane_Night.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#111111,'+(index===10?'#536ee2':'#999999')+')':(index>=8&&index<=9)?'url("'+new URL(index===8?'./AlienPlanet.webp':'./Alien_Territory_BG.webp',document.baseURI).href+'") center / cover no-repeat, linear-gradient(#071522,#00a8ad)':index===6||index===7?'url("'+new URL(index===6?'./Tsunami.webp':'./Purpur_Waters_BG.webp',document.baseURI).href+'") center / cover no-repeat':index === 0 ? `url("${forestBackgroundUrl}") center / cover no-repeat` : index===1?`url("${new URL('./20190703_213014_0000.webp',document.baseURI).href}") center / cover no-repeat, linear-gradient(#e87550,#fff0b8)`:index===5?'linear-gradient(#a0e8f7, #ffffff 65%)':index===4?'url("'+new URL('./desert-background.svg',document.baseURI).href+'") center / cover no-repeat':'none';
   document.documentElement.dataset.gameTheme = ['forest', 'sunset', 'neon', 'untextured','desert','desert-intro','seaworld-blue','seaworld-purple','alien-planet','alien-territory','skeleton-night','hurricane-night'][index];
   scene.fog = new T.Fog(level.sky, 25, 90);
   mats.forEach((mat,i) => mat.color.setHex(level.colors[i]));
@@ -387,7 +387,8 @@ forestMusic.preload='auto';forestMusic.volume=.65;
 // At 6.25 tiles/second, every 0.48 s musical beat is exactly three tiles.
 const forestBeatSeconds = .48;
 const forestTilesPerBeat = 3;
-const forestChanges=[{time:15.36,theme:1},{time:46.08,theme:2},{time:80.64,theme:0}];
+const forestChanges=[{progress:.15,theme:1},{progress:.43,theme:2},{progress:.57,theme:0},{progress:.71,theme:2}].map(c=>({...c,time:c.progress*levels[0].length/levels[0].speed}));
+const forestThemeAt=(row:number)=>forestChanges.reduce((v,c)=>row>=c.progress*levels[0].length?c.theme:v,0);
 let forestAudioFailed = false;
 let lastForestPhrase = -1;
 let forestAccent = 0;
@@ -397,7 +398,8 @@ function forestRoute(row:number){
  const n=Math.floor(Math.max(0,row-12)/24),p=Math.max(0,row-12)%24;
  const center=centers[n%centers.length],next=centers[(n+1)%centers.length];
  const lanes=[-2,-1,0,1,2];
- if(row<12||row>680)return lanes;
+ if(row<12||row>length-18)return lanes;
+ if(row>=Math.floor(length*.85))return lanes.filter(l=>Math.abs(l)<=1);
  if(forestJumps.some(j=>row>=j-7&&row<=j+9))return row===forestJumps.find(j=>j===row)?[0]:lanes.filter(l=>Math.abs(l)<=1);
  if(p>=18)return lanes.filter(l=>Math.abs(l-center)<=1||Math.abs(l-next)<=1);
  if(p<5)return lanes.filter(l=>Math.abs(l-center)<=1||Math.abs(l-centers[(n+centers.length-1)%centers.length])<=1);
@@ -481,7 +483,7 @@ function buildCourse() {
     const forestObstacleLane=primaryForestObstacle
       ?forestLanes[Math.floor(row/9)%2?0:forestLanes.length-1]
       :forestCounterBeat?forestLanes[Math.floor(row/12)%2?forestLanes.length-1:0]:null;
-    if(selected===0&&row>15&&row<length-12&&!jumpApproach&&forestObstacleLane===lane) {
+    if(selected===0&&row>15&&row<length-24&&!jumpApproach&&forestObstacleLane===lane) {
       reserve(lane,row);
       const o = makeObstacle(lane, row);
       obstacles.push({mesh:o,lane,row,moving:false});
@@ -606,25 +608,38 @@ if(selected===4){
     }
     themeCannons.push({ row, theme, animate: cannon.animate, fired: false, beam: cannon.beam });
   }
-  // Actual forest-tree models populate both banks without occupying a lane.
-  // Trees grow in as they enter the camera, with a subtle wind animation.
-  if(selected===0) for(let row=18;row<length-18;row+=12){
-    const side=Math.floor(row/12)%2?1:-1;
-    const choice=Math.floor(row/12)%3;
-    const tree=(choice===0?createLargeTree():choice===1?createMediumTree():createMiniTree()).tree;
-    const base=tree.scale.x;
-    tree.position.set(side*(4.5+(row%5)*.4),-.10,-row);
-    tree.rotation.y=(row%11)*.27;
-    tree.scale.setScalar(0);
-    course.add(tree);
-    palms.push({row,animate:(time:number)=>{
-      const reveal=T.MathUtils.smoothstep(time,0,.68);
-      tree.scale.setScalar(base*reveal);
-      tree.rotation.z=Math.sin(time*1.6+row*.14)*.017*reveal;
-    }});
+  // Theme-specific scenery sits on supported outer track tiles.
+  if(selected===0) for(let row=18;row<length-18;row+=6){
+    if(forestJumps.some(j=>Math.abs(j-row)<10))continue;
+    const lanes=forestRoute(row);
+    if(lanes.length<3)continue;
+    const lane= Math.floor(row/6)%2?lanes[0]:lanes[lanes.length-1];
+    if(!free(lane,row)||!free(lane,row-1)||!free(lane,row+1))continue;
+    if(lanes.filter(l=>l!==lane&&free(l,row)).length<2)continue;
+    const theme=forestThemeAt(row);
+    if(theme===2){
+      if(row%12===0){makeRotatingLaser(lane,row);reserve(lane,row);}
+      else {
+        const group=new T.Group();group.position.set(lane,0,-row);course.add(group);
+        addClassicCube(group);reserve(lane,row);
+        obstacles.push({mesh:group,lane,row,moving:false});
+      }
+    }else{
+      const tree=(row%18===0?createMediumTree():createMiniTree()).tree;
+      const base=tree.scale.x*.75;
+      tree.position.set(lane,.024,-row);
+      tree.scale.setScalar(0);course.add(tree);reserve(lane,row);
+      obstacles.push({mesh:tree,lane,row,moving:false});
+      palms.push({row,animate:(time:number)=>{
+        const reveal=T.MathUtils.smoothstep(time,0,.68);
+        tree.scale.setScalar(base*reveal);
+        tree.rotation.z=Math.sin(time*1.6+row*.14)*.017*reveal;
+      }});
+    }
   }
   // Low-poly mountain scenery alongside the forest track.
   if(selected<2) for (let i = 0; i < Math.ceil(length / 4) + 4; i++) {
+    if(selected===0&&forestThemeAt(i*4)===2)continue;
     const side = i % 2 ? 1 : -1;
     const height = 4 + (i * 13 % 9);
     mesh(new T.ConeGeometry(2 + i % 4, height, 4), rockMat, side * (8 + i % 5), -5, -i * 4);
@@ -853,7 +868,7 @@ function frame(now:number) {
     // The soundtrack is the master clock: never repeatedly seek the MP3 to
     // correct an independent game timer (which previously caused audio skips).
     if(selected===0){
-      if(forestMusic.ended)distance=length;
+      if(forestMusic.ended)distance=Math.min(length,distance+levels[selected].speed*dt);
       else if(!forestMusic.paused)distance=Math.min(length,forestMusic.currentTime*levels[selected].speed);
       else if(forestAudioFailed)distance=Math.min(length,distance+levels[selected].speed*dt);
       const time=distance/levels[selected].speed;
@@ -871,7 +886,7 @@ function frame(now:number) {
         if(phrase>0){forestAccent=Math.max(forestAccent,.65);if(phrase%4===0)shake=Math.max(shake,.075);}
       }
     }else distance+=levels[selected].speed*dt;
-    const simDt=selected===0&&!forestAudioFailed
+    const simDt=selected===0&&!forestAudioFailed&&!forestMusic.ended
       ?Math.min(.04,Math.max(0,(distance-previousDistance)/levels[selected].speed)):dt;
     if(selected===2&&activeTheme===6&&distance>=210)applyTheme(7);
     if(selected===3&&activeTheme===8&&distance>=240)applyTheme(9);
