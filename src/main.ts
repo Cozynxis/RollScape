@@ -949,6 +949,7 @@ function beginRun() {
   if (state !== 'ready' || transitioning) return;
   state = 'playing';
   portalLaunch=true;
+  checkpointAudio.load();
   if(selected===0){
     forestAudioFailed=false;
     void forestMusic.play().catch(()=>{forestAudioFailed=true;});
@@ -1092,19 +1093,19 @@ let checkpoint:CheckpointSnapshot|null=null;
 let checkpointNext=20;
 const checkpointMarks:T.Group[]=[];
 function makeCheckpointGate(lanes:number[],row:number,pct:number,parent:T.Object3D=course){
- const root=new T.Group();root.position.set((Math.min(...lanes)+Math.max(...lanes))/2,0,-row);root.userData.checkpointPct=pct;root.userData.lanes=lanes;root.userData.fade=-1;
- const width=Math.max(...lanes)-Math.min(...lanes)+.94;
+ const root=new T.Group();root.position.set(0,0,-row);root.userData.checkpointPct=pct;root.userData.lanes=lanes;root.userData.fade=-1;
+ const width=5;
  const gold=new T.MeshBasicMaterial({color:0xffcf65,transparent:true,opacity:.68,depthWrite:false});
  const glass=new T.MeshBasicMaterial({color:0xffcb55,transparent:true,opacity:.075,depthWrite:false,side:T.DoubleSide});
  const add=(g:T.BufferGeometry,m:T.MeshBasicMaterial,x:number,y:number,z=0)=>{const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.userData.baseOpacity=m.opacity;root.add(mesh);return mesh;};
- add(new T.PlaneGeometry(width,1.8),glass,0,.95);
- for(const side of [-1,1]){add(new T.BoxGeometry(.045,1.8,.07),gold,side*width/2,.95);add(new T.BoxGeometry(.15,.06,.24),gold,side*width/2,.05);}
- add(new T.BoxGeometry(width,.045,.07),gold,0,1.85);
- add(new T.BoxGeometry(width,.025,.12),gold,0,.045);
+ add(new T.PlaneGeometry(width,1.35),glass,0,.72);
+ for(let i=0;i<5;i++){add(new T.BoxGeometry(.92,.025,.55),gold,i-2,.035);}
+ for(const side of [-1,1]){for(let i=0;i<3;i++)add(new T.BoxGeometry(.42,.035,.025),gold,side*2.15,.22+i*.18);}
+ add(new T.BoxGeometry(width,.025,.025),gold,0,1.35);
  const c=document.createElement('canvas');c.width=1024;c.height=256;const ctx=c.getContext('2d')!;ctx.font='bold 110px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#ffb52e';ctx.shadowBlur=18;ctx.fillStyle='#ffe5a0';ctx.fillText('CHECKPOINT',512,128,970);
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
  const label=new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.95,depthWrite:false,side:T.DoubleSide});
- add(new T.PlaneGeometry(Math.min(width,2.7),.55),label,0,1.55,.025);
+ add(new T.PlaneGeometry(3.4,.65),label,0,1.55,.025);
  parent.add(root);if(parent===course)checkpointMarks.push(root);return root;
 }
 function updateCheckpointGates(dt:number){
@@ -1124,13 +1125,16 @@ function prepareCheckpoints(){
   }
  }
 }
+const checkpointAudio=new Audio(import.meta.env.BASE_URL+'sounds/Checkpoint.mp3');
+checkpointAudio.preload='auto';checkpointAudio.volume=.20;
+function playCheckpointSound(){checkpointAudio.pause();checkpointAudio.currentTime=0;void checkpointAudio.play().catch(e=>console.warn('Checkpoint audio:',e));}
 function captureCheckpoint(){
  if(debugRun||sideDebug||checkpointNext>80||jumpStart!==null||Math.abs(y-BALL_RADIUS)>.03)return;
- const mark=checkpointMarks.find(m=>m.userData.checkpointPct>=checkpointNext&&Math.abs(m.position.z+distance)<.55&&(m.userData.lanes as number[]).some(l=>Math.abs(l-x)<.49));
+ const mark=checkpointMarks.find(m=>m.userData.checkpointPct>=checkpointNext&&Math.abs(m.position.z+distance)<.65&&Math.abs(x)<=2.5&&tiles.has(Math.round(x)+':'+Math.round(distance)));
  if(!mark)return;
  checkpointNext=mark.userData.checkpointPct+20;
  for(const gate of checkpointMarks)if(gate.userData.checkpointPct<checkpointNext&&gate.userData.fade<0)gate.userData.fade=0;
- playSound('checkpoint');
+ playCheckpointSound();
  checkpoint={distance,x,theme:activeTheme,music:forestMusic.currentTime,tiles:[...tiles],gems:gems.map(g=>g.visible),special:specialTiles.map(t=>({age:t.age,touched:t.touched,activation:t.root.userData.activationDistance})),pads:jumpPads.map(p=>p.hit),cannons:themeCannons.map(c=>c.fired),heard:[...heardCubes],rotation:ball.rotation.clone(),phrase:lastForestPhrase};
  const el=document.createElement('div');el.className='diamond-pickup checkpoint-popup';el.textContent='CHECKPOINT!';document.body.append(el);diamondPopups.push({el,position:new T.Vector3(x,y,-distance),age:0});
 }
