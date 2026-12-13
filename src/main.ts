@@ -138,8 +138,9 @@ function syncWoosh(index:number,time:number){
  if(wooshLoop.paused)void wooshLoop.play().catch(()=>{});
 }
 function stopPreviewSounds(){stopWoosh();for(const pool of soundPool.values())for(const audio of pool){audio.pause();audio.currentTime=0;}}
+let deathAmbient=0;
 function playSound(name:SoundName){
-  if(silentPreviewDepth>0||(!menu.hidden&&!((currentPage==='models'||currentPage==='effects')&&viewerOpen&&previewPlaying)))return;
+  if(silentPreviewDepth>0||(!(state==='dying'||state==='ended'&&finishTime===0)&&!menu.hidden&&!((currentPage==='models'||currentPage==='effects')&&viewerOpen&&previewPlaying)))return;
   const now=performance.now();
   if(now-(soundLast.get(name)??-Infinity)<85)return;
   soundLast.set(name,now);
@@ -1064,7 +1065,7 @@ function end(win:boolean) {
   forestMusic.pause();
   if(win&&state==='playing'){state='celebrating';finishTime=0;distance=length;deathCamera=distance;burst(new T.Vector3(x,y,-distance),96,true);return;}
   if(!win && state==='playing') {
-    state='dying'; deathTime=0; deathCamera=distance; deathFall=y< BALL_RADIUS-.08;
+    state='dying'; deathAmbient=0; deathTime=0; deathCamera=distance; deathFall=y< BALL_RADIUS-.08;
     if(!deathFall) {
       playSound('crash');
       ball.visible=false;
@@ -1365,7 +1366,7 @@ function frame(now:number) {
   if(state!=='paused')for(let i=effects.length-1;i>=0;i--){const p=effects[i];p.age+=dt;p.velocity.y-=dt*4;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.rotation.x+=dt*5;p.mesh.scale.setScalar(Math.max(.01,1-p.age/p.life));if(p.age>=p.life){scene.remove(p.mesh);effects.splice(i,1);}}
   if(state==='dying') {
     deathTime+=dt;
-    deathCamera+=levels[selected].speed*dt*Math.max(0,1-deathTime/.22);
+    deathCamera+=levels[selected].speed*dt*Math.max(0,1-deathTime/.48);
     if(deathFall) { vy-=18*dt; y+=vy*dt; }
     fragments.forEach((f,i)=>{
       const a=i*2.399;
@@ -1377,8 +1378,37 @@ function frame(now:number) {
     });
     if(deathTime>.55) { for(const f of fragments) f.visible=false; end(false); }
   }
-  for(const palm of palms) palm.animate(Math.max(0,(distance-palm.row+12)/levels[selected].speed));
-  const animationTime = state === 'menu' ? now / 1000 : distance / levels[selected].speed;
+  const deadBackground=state==='dying'||state==='ended'&&finishTime===0;
+  if(deadBackground)deathAmbient+=dt;
+  const visualDistance=distance+(deadBackground?deathAmbient*levels[selected].speed:0);
+  const animationTime=state==='menu'?now/1000:visualDistance/levels[selected].speed;
+  if(deadBackground){
+    for(const laser of lasers)if(Math.abs(laser.row-distance)<48)laser.beam.rotation.z=laserSwing(animationTime*modelSpeed(5),laser.row);
+    for(const hammer of hammers)if(Math.abs(hammer.row-distance)<48){
+      const angle=hammerSwing(animationTime*modelSpeed(4),hammer.row),prev=hammerSwing((animationTime-dt)*modelSpeed(4),hammer.row);
+      hammer.pivot.rotation.z=angle;
+      if(Math.abs(hammer.row-distance)<12&&((prev>.18&&angle<=.18)||(prev<Math.PI-.18&&angle>=Math.PI-.18))){atModelSpeed(4,()=>playSound('boom'));shake=Math.max(shake,.23);}
+    }
+    for(const cannon of themeCannons){
+      const initial=(distance-cannon.row)/levels[selected].speed+(selected===1?1.55:2.65);
+      const speed=modelSpeed(selected===1?14:11),duration=selected===1?3.2:4.5;
+      if(initial<0||initial*speed>=duration)continue;
+      const firing=cannon.animate(Math.min(duration-.001,(initial+deathAmbient)*speed));
+      if(firing&&!cannon.fired){cannon.fired=true;playSound('explosion');}
+    }
+    for(const o of obstacles)if(Math.abs(o.row-distance)<48){
+      if(o.mesh.userData.roller)o.mesh.userData.roller(Math.max(0,(visualDistance-o.row+4)/levels[selected].speed));
+      if(o.moving){o.mesh.position.x=o.lane+Math.sin(visualDistance*.7+o.row)*.65;o.mesh.rotation.y=Math.sin(visualDistance*.7+o.row)*.12;}
+    }
+    for(const gem of gems)if(gem.visible&&Math.abs(gem.position.z+distance)<48){gem.rotation.y=animationTime*3.5;gem.position.y=.55+Math.sin(visualDistance*1.4+gem.position.z)*.12;}
+    for(const tile of specialTiles)if(tile.age>=0&&Math.abs(tile.row-distance)<48){
+      const age=Math.max(0,(visualDistance-(tile.root.userData.activationDistance??distance))/levels[selected].speed);
+      const p=T.MathUtils.smoothstep(age,0,.13);
+      if(tile.kind==='move'||tile.kind==='auto')tile.root.position.set(tile.lane+tile.dx*p,0,-tile.row-tile.dz*p);
+      else{tile.root.position.y=-.12*age-5.2*age*age;tile.root.rotation.x=age*.48;if(age>1.5)tile.root.visible=false;}
+    }
+  }
+  for(const palm of palms)if(!deadBackground||Math.abs(palm.row-distance)<48)palm.animate(Math.max(0,(visualDistance-palm.row+12)/levels[selected].speed));
   for (const pad of jumpPads) {
     if (pad.root.position.z + distance > 14 || pad.root.position.z + distance < -100) continue;
     atModelSpeed(7,()=>pad.animate((animationTime-pad.hit)*modelSpeed(7)));
@@ -1397,12 +1427,13 @@ function frame(now:number) {
         child.userData.weeklyGate(t);
       }
       if(child.userData.weeklyAnimate){
-        const t=child.userData.weeklyActivation+(distance-child.userData.weeklyCue)/levels[0].speed;
+        const t=child.userData.weeklyActivation+(visualDistance-child.userData.weeklyCue)/levels[0].speed;
+        if(deadBackground&&child.userData.weeklySound==='boom'&&Math.abs(child.userData.weeklyCue-distance)<18){const duration=child.userData.weeklyDuration;const cycle=Math.max(0,t)%duration;child.userData.weeklyAnimate(cycle);if(cycle>=1.42&&cycle-dt<1.42)playSound('boom');continue;}
         child.userData.weeklyAnimate(Math.max(0,Math.min(child.userData.weeklyDuration,t)));
-        if(distance<child.userData.weeklyCue)child.userData.weeklySoundPlayed=false;
+        if(visualDistance<child.userData.weeklyCue)child.userData.weeklySoundPlayed=false;
         else if(!child.userData.weeklySoundPlayed){
           child.userData.weeklySoundPlayed=true;
-          if(state==='playing'&&distance-child.userData.weeklyCue<1)playSound(child.userData.weeklySound as SoundName);
+          if((state==='playing'||deadBackground)&&visualDistance-child.userData.weeklyCue<1&&Math.abs(distance-child.userData.weeklyCue)<18)playSound(child.userData.weeklySound as SoundName);
         }
       }
     }
