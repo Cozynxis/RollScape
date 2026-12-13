@@ -543,3 +543,21 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 .community-page button:hover{filter:brightness(1.15)}
 .community-page button:active{transform:translateY(1px)}
 @media(max-width:600px){#menu[data-current="suggestions"] .community-page{padding:12px 0 20px}.community-page h2{font-size:24px}}
+
+.community-identity{display:flex;align-items:center;gap:8px;margin:0 0 12px;color:#e3eff7;font-size:14px}
+.community-identity img,.community-avatar{width:34px;height:34px;border-radius:50%;object-fit:cover;background:#38576a;display:grid;place-items:center}
+.community-verified{background:#269cf4;color:white;border-radius:50%;width:17px;height:17px;display:inline-grid;place-items:center;font-size:12px;font-weight:900}
+.community-developer{color:#8ed0ff;background:#214e70;padding:3px 7px;border-radius:4px}
+.community-dialog{box-sizing:border-box;padding:28px;border:1px solid #ffffff30;border-radius:16px;box-shadow:0 20px 70px #0007;animation:community-in .2s ease-out}
+.community-dialog h2{margin:0 0 22px;font-size:25px}
+.community-dialog>img{display:block;margin:0 auto 20px;border:3px solid #8ccf8b}
+.community-dialog>label{margin:14px 0 6px;font-size:13px;color:#c0d3df}
+.community-dialog>button{margin:20px 8px 0 0;padding:12px 24px}
+.community-dialog>button:first-of-type{background:#a9df76;color:#17351e;font-weight:800}
+.community-dialog input:focus,.community-dialog textarea:focus{outline:2px solid #a9df76;outline-offset:2px}
+.community-card{animation:community-in .18s ease-out}
+.community-bar button{transition:background .15s,transform .15s,box-shadow .15s}
+.community-bar button:hover{box-shadow:0 3px 12px #0003;transform:translateY(-1px)}
+.community-bar button:disabled{opacity:.55;cursor:wait}
+@keyframes community-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.community-card,.community-dialog{animation:none}.community-bar button{transition:none}}
