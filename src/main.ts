@@ -811,6 +811,7 @@ const ball=mesh(new T.SphereGeometry(BALL_RADIUS, 48, 32),ballMaterial, 0, BALL_
 
 scene.add(ball);
 let state:'menu'|'ready'|'playing'|'paused'|'dying'|'celebrating'|'ended'='menu',x=0,target=0,distance=0,y=BALL_RADIUS,vy=0,last=0,drag=false,px=0,prevRow=-1;
+let jumpStart:number|null=null;
 const keys=new Set<string>();
 let sensitivity=1;try{sensitivity=T.MathUtils.clamp(Number(localStorage.getItem('rollscape-sensitivity')||1)||1,.4,2.5);}catch{}
 window.addEventListener('blur',()=>keys.clear());
@@ -924,6 +925,7 @@ document.addEventListener('keydown',e=>{
     }
   }
   if(!found){distance=0;x=target=0;}
+  jumpStart=null;y=BALL_RADIUS;vy=0;for(const pad of jumpPads)pad.hit=-Infinity;
   if(selected===0){
     applyTheme(forestThemeAt(distance));
     forestMusic.currentTime=distance/levels[0].speed;
@@ -963,6 +965,8 @@ function start() {
   y=BALL_RADIUS;
   vy=0;
   prevRow=-1;
+  jumpStart=null;
+  for(const pad of jumpPads)pad.hit=-Infinity;
   heardCubes.clear();soundLast.clear();
   gems.forEach(gem => { gem.visible = true; });
   ball.rotation.set(0,0,0);
@@ -1164,15 +1168,23 @@ function frame(now:number) {
     }
     row=Math.round(distance);lane=Math.round(x);
     const ground=riding || tiles.has(lane+':'+row) || specialTiles.some(t=>t.kind==='fall'&&t.touched&&t.age<0&&Math.abs(t.lane-x)<.5&&distance>=t.row-.5&&distance<=t.row+.5+BALL_RADIUS) || specialTiles.some(t=>t.age>=0&&t.age<.13&&(t.kind==='move'||t.kind==='auto')&&Math.abs(t.root.position.x-x)<.55&&Math.abs(t.root.position.z+distance)<.55);
-    if(jumps.has(lane+':'+row)&&y <= BALL_RADIUS + 0.02&&vy<=0){vy=23*5.65/(2*levels[selected].speed);for(const pad of jumpPads)if(pad.root.position.x===lane&&pad.root.position.z===-row)pad.hit=distance/levels[selected].speed;playSound('jump');}
-    prevRow=row;
-    if(y > BALL_RADIUS||vy>0||!ground) {
-      vy-=23*simDt;
-      y+=vy*simDt;
+    // Distance-based jump: immediate launch, short apex and exact landing after the four missing rows.
+    const pad=jumpPads.find(p=>Math.abs(p.root.position.x-x)<.48&&previousDistance<=-p.root.position.z+.45&&distance>=-p.root.position.z-.48);
+    if(pad&&ground&&y<=BALL_RADIUS+.02&&vy<=0&&jumpStart===null&&pad.hit===-Infinity){
+      jumpStart=-pad.root.position.z-.48;
+      pad.hit=distance/levels[selected].speed;
+      playSound('jump');
     }
-    if(ground&&y <= BALL_RADIUS&&y>-.15&&vy<=0) {
-      y=BALL_RADIUS;
-      vy=0;
+    prevRow=row;
+    if(jumpStart!==null){
+      const p=T.MathUtils.clamp((distance-jumpStart)/5.48,0,1);
+      const height=1.05*(p<.38?p/.38:(1-p)/.62);
+      y=BALL_RADIUS+Math.max(0,height);
+      vy=p<.38?1:-1;
+      if(p>=1){jumpStart=null;vy=0;if(!ground)vy=-2;}
+    }else{
+      if(y>BALL_RADIUS||vy!==0||!ground){vy-=38*simDt;y+=vy*simDt;}
+      if(ground&&y<=BALL_RADIUS&&y>-.15&&vy<=0){y=BALL_RADIUS;vy=0;}
     }
     ball.rotation.x -= (distance-previousDistance) / BALL_RADIUS;
     ball.rotation.z -= (x - oldX) / BALL_RADIUS;
