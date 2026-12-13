@@ -1206,7 +1206,7 @@ function start() {
 function end(win:boolean) {
   if(!win&&sideDebug&&state==='playing')return;
   if(win)setSideDebug(false);
-  forestMusic.pause();
+  if(!win||selected!==0)forestMusic.pause();
   if(win&&state==='playing'){state='celebrating';finishTime=0;distance=length;deathCamera=distance;burst(new T.Vector3(x,y,-distance),96,true);return;}
   if(!win && state==='playing') {
     state='dying'; deathAmbient=0; deathTime=0; deathCamera=distance; deathFall=y< BALL_RADIUS-.08;
@@ -1240,8 +1240,8 @@ function end(win:boolean) {
     panel.innerHTML='<section class="game-over-panel complete-panel" role="dialog" aria-modal="true" aria-labelledby="complete-title"><div class="game-over-level"></div><div class="complete-medal" aria-hidden="true">✓</div><h2 id="complete-title">LEVEL COMPLETE</h2><div class="game-over-percent">100%</div><div class="game-over-record">'+(debugRun?'DEBUG RUN':newRecord?'NEW BEST!':'LEVEL CLEARED')+'</div><div class="game-over-stats"><span class="game-over-diamond">◆</span> '+count+' / '+gems.length+'<small class="complete-diamond-label">'+(perfect?'ALL DIAMONDS COLLECTED':'DIAMONDS COLLECTED')+'</small></div><button data-replay>Play Again</button><button data-menu>Level Menu</button></section>';
     panel.querySelector('.game-over-level')!.textContent=levels[selected].name;
     document.body.append(panel);
-    panel.querySelector<HTMLButtonElement>('[data-menu]')!.onclick=()=>{panel.remove();clearEffects();clearDiamondPopups();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');};
-    panel.querySelector<HTMLButtonElement>('[data-replay]')!.onclick=()=>{panel.remove();void enterLevel(selected);};
+    panel.querySelector<HTMLButtonElement>('[data-menu]')!.onclick=()=>{forestMusic.pause();forestMusic.currentTime=0;panel.remove();clearEffects();clearDiamondPopups();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');};
+    panel.querySelector<HTMLButtonElement>('[data-replay]')!.onclick=()=>{forestMusic.pause();forestMusic.currentTime=0;panel.remove();void enterLevel(selected);};
     panel.querySelector<HTMLButtonElement>('[data-menu]')!.focus();
     return;
   }
