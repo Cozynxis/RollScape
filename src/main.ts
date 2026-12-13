@@ -69,6 +69,7 @@ const renderer=new T.WebGLRenderer( {
   canvas,antialias:true,alpha:true
 });
  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+let renderScale=Math.min(devicePixelRatio,2),frameSamples=0,frameTotal=0,slowWindows=0,fastWindows=0;
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFSoftShadowMap;
 scene.add(new T.HemisphereLight(0xffffff,0x557c82,2));
@@ -1099,7 +1100,18 @@ resize();
 function frame(now:number) {
   requestAnimationFrame(frame);
   const dt=Math.min(.04,(now-last)/1000||0);
+  const rawFrame=now-last;
   last=now;
+  if(state==='playing'&&rawFrame>0&&rawFrame<250){
+    frameTotal+=rawFrame;frameSamples++;
+    if(frameSamples>=120){
+      const average=frameTotal/frameSamples;frameSamples=0;frameTotal=0;
+      slowWindows=average>22?slowWindows+1:0;fastWindows=average<17.5?fastWindows+1:0;
+      const ceiling=Math.min(devicePixelRatio,2),floor=Math.min(ceiling,.75);
+      const next=slowWindows>=2?Math.max(floor,renderScale-.15):fastWindows>=4?Math.min(ceiling,renderScale+.1):renderScale;
+      if(next!==renderScale){renderScale=next;renderer.setPixelRatio(renderScale);slowWindows=0;fastWindows=0;}
+    }
+  }else{frameSamples=0;frameTotal=0;slowWindows=0;fastWindows=0;}
   if(state==='playing') {
     const dx=(Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')))*7.5*dt;
     target=T.MathUtils.clamp(target+dx,-2.15,2.15);
@@ -1257,7 +1269,8 @@ function frame(now:number) {
       if(y< BALL_RADIUS-.22)end(false);
       else if(distance>=length)end(true);
     }
-    progress.textContent=Math.min(100,Math.floor(distance/length*100))+'%';document.querySelector<HTMLElement>('#hud')!.style.setProperty('--progress',progress.textContent);
+    const percent=Math.min(100,Math.floor(distance/length*100))+'%';
+    if(progress.textContent!==percent){progress.textContent=percent;document.querySelector<HTMLElement>('#hud')!.style.setProperty('--progress',percent);}
   }
   if(state==='celebrating'){
     finishTime+=dt;
@@ -1297,6 +1310,8 @@ function frame(now:number) {
   pink.emissiveIntensity = activeTheme === 2 ? 0.65 : 0.12;
   trim.emissiveIntensity = (activeTheme === 2 ? 0.85 + Math.sin(animationTime * 3) * 0.15 : 0) + (selected===0?forestAccent*.14:0);
   for (const [index, chunk] of chunks) {
+    chunk.visible=(index+1)*8>=distance-14&&index*8<=distance+(selected===0?48:100);
+    if(!chunk.visible)continue;
     if(selected===0)for(const child of chunk.children)if(child.userData.weeklyTheme!==undefined)child.visible=child.userData.weeklyTheme===activeTheme;
     if(selected===0)for(const child of chunk.children){
       if(child.userData.weeklyGate){
@@ -1317,7 +1332,6 @@ function frame(now:number) {
       const p=(animationTime*1.5+ring.userData.finishRing*.25)%1;
       ring.scale.setScalar(.7+p*.3);
     }
-    chunk.visible = (index + 1) * 8 >= distance - 14 && index * 8 <= distance + 100;
   }
   ball.position.set(x, y, -distance);
   const cameraDistance=state==='dying'||state==='ended'?deathCamera:distance;
