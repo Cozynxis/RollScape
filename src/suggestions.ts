@@ -16,8 +16,8 @@ async function request(path:string,method='GET',body?:unknown,auth=true):Promise
  return data;
 }
 async function refresh(){if(session)try{save(await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:session.refresh_token},false));}catch{save(null);}}
-export function mountSuggestions(page:HTMLElement){
- let filter='all',mine=false,adminMode=false,selected:string|null=null,generation=0;
+export function mountSuggestions(page:HTMLElement,initialAdmin=false){
+ let filter='all',mine=false,adminMode=initialAdmin,selected:string|null=null,generation=0;
  const el=(tag:string,value='',cls='')=>{const e=document.createElement(tag);e.textContent=value;e.className=cls;return e;};
  const button=(label:string,action:()=>void|Promise<void>)=>{const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{b.disabled=true;try{await action();}catch(e){notice.textContent=String(e instanceof Error?e.message:e);}finally{b.disabled=false;}};return b;};
  const notice=el('p','','community-notice');
@@ -49,4 +49,13 @@ export function mountSuggestions(page:HTMLElement){
   }catch(e){if(g===generation)list.textContent=String(e instanceof Error?e.message:e);}
  }
  return async()=>{await refresh();try{await anonymous();}catch{}await render();};
+}
+
+export async function mountAdmin(page:HTMLElement){
+ await refresh();
+ if(session?.user.app_metadata?.rollscape_admin===true){await mountSuggestions(page,true)();return;}
+ const form=document.createElement('form');const h=document.createElement('h2');h.textContent='RollScape Admin';
+ const password=document.createElement('input');password.type='password';password.required=true;password.placeholder='Admin password';password.autocomplete='current-password';
+ const b=document.createElement('button');b.textContent='Sign in';const msg=document.createElement('p');form.append(password,b,msg);page.replaceChildren(h,form);
+ form.onsubmit=async e=>{e.preventDefault();b.disabled=true;try{const result=await request('/auth/v1/token?grant_type=password','POST',{email:'admin@rollscape.invalid',password:password.value},false);if(result.user?.app_metadata?.rollscape_admin!==true)throw Error('Access denied');save(result);password.value='';await mountSuggestions(page,true)();}catch{msg.textContent='Access denied';}finally{b.disabled=false;}};
 }
