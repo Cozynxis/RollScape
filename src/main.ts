@@ -253,7 +253,19 @@ function part(parent: T.Object3D, geometry: T.BufferGeometry, material: T.Materi
   return item;
 }
 
-const ballMaterial = new T.MeshStandardMaterial({ color: 0xe51624, roughness: 0.32 });
+const ballMaterial = new T.MeshStandardMaterial({color:0xe51624,roughness:.72,metalness:0});
+const ballSurface=new T.MeshBasicMaterial({color:0xe51624});
+ballSurface.onBeforeCompile=shader=>{
+ shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vBallNormal;').replace('#include <begin_vertex>','#include <begin_vertex>\nvBallNormal=normalize(normalMatrix*normal);');
+ shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vBallNormal;').replace('#include <color_fragment>',`#include <color_fragment>
+ vec3 n=normalize(vBallNormal);
+ float light=dot(n,normalize(vec3(-.32,.48,.82)));
+ float soft=smoothstep(-.85,1.0,light);
+ float highlight=pow(max(0.0,dot(n,normalize(vec3(-.27,.42,.86)))),5.0);
+ diffuseColor.rgb=diffuseColor.rgb*(.43+.64*soft)+vec3(.20,.15,.11)*highlight;
+ `);
+};
+ballSurface.customProgramCacheKey=()=> 'rollscape-soft-ball-v1';
 const themes = [
   { tree: ['#61462d','#235a39','#3b8050','#76ad65'], ball: 0xd7e9a1, base: 0x927342, housing: 0x344c39, rock: 0x245d42, body: 0x3e5940, top: 0xa2c58a, accent: 0x9de56c, wood: 0x795335, green: 0x4b9158, gem: 0xffd66b, jump: 0xd8e96b },
   { tree: ['#684535','#a75b28','#d98b42','#ffbd70'], ball: 0xff6a24, base: 0xb87936, housing: 0x633e32, rock: 0xb96c4b, body: 0x704638, top: 0xe9b77d, accent: 0xffb13b, wood: 0xa66c42, green: 0xd98b42, gem: 0xffe18a, jump: 0xffce68 },
@@ -387,7 +399,7 @@ function applyTheme(index: number) {
   const theme = themes[index];
   const level = themeLevels[index];
   setTreeTheme(theme.tree);
-  ballMaterial.color.setHex(theme.ball);
+  ballMaterial.color.setHex(theme.ball);ballSurface.color.setHex(theme.ball);
   dark.color.setHex(theme.body);
   cubeTop.color.setHex(theme.top);
   pink.color.setHex(theme.accent);
@@ -859,7 +871,7 @@ if(selected===4){
 }
   // Group static and animated objects by their original track position.
 buildCourse();
-const ball=mesh(new T.SphereGeometry(BALL_RADIUS, 48, 32),ballMaterial, 0, BALL_RADIUS, 0);
+const ball=mesh(new T.SphereGeometry(BALL_RADIUS, 96, 64),ballSurface, 0, BALL_RADIUS, 0);
 
 scene.add(ball);
 let state:'menu'|'ready'|'playing'|'paused'|'dying'|'celebrating'|'ended'='menu',x=0,target=0,distance=0,y=BALL_RADIUS,vy=0,last=0,drag=false,px=0,prevRow=-1;
