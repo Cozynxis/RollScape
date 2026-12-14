@@ -995,8 +995,13 @@ function beginRun() {
   document.body.classList.add('playing');
 }
 ready.onclick = beginRun;
-// Development shortcuts are disabled in public releases.
-const DEBUG_TOOLS_ENABLED:boolean=false;
+// Debug shortcuts are available only to verified RollScape admins.
+let DEBUG_TOOLS_ENABLED = false;
+void verifyAdmin().then(isAdmin => {
+  DEBUG_TOOLS_ENABLED = isAdmin;
+}).catch(() => {
+  DEBUG_TOOLS_ENABLED = false;
+});
 let debugPromptOpen=false;
 document.addEventListener('keydown',e=>{
   if(!DEBUG_TOOLS_ENABLED||e.code!=='F8'||e.repeat||transitioning)return;
