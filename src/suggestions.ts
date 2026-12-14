@@ -1,6 +1,6 @@
 const base='https://mtfnthuorwcznhbcsrgg.supabase.co';
 const key='sb_publishable_WJDJWk_pZ5uMV3EwFTQriQ_z1N3W2H0';
-type User={id:string;app_metadata?:Record<string,any>;user_metadata?:Record<string,any>};
+type User={id:string;app_metadata?:{rollscape_admin?:boolean}};
 type Session={access_token:string;refresh_token:string;user:User};
 type Suggestion={id:string;author:string;title:string;description:string;status:string;created_at:string};
 type Comment={id:string;author:string;body:string;created_at:string};
@@ -16,17 +16,13 @@ async function request(path:string,method='GET',body?:unknown,auth=true):Promise
  return data;
 }
 async function refresh(){if(session)try{save(await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:session.refresh_token},false));}catch{save(null);}}
-function hasPanelPermission(permission:string) {
-  const meta=session?.user.app_metadata;
-  return meta?.rollscape_admin===true || (meta?.panel_access===true && meta?.rollscape_permissions?.[permission]===true);
-}
 export function mountSuggestions(page:HTMLElement,initialAdmin=false){
  let filter='all',mine=false;const adminMode=initialAdmin;let selected:string|null=null,generation=0;
  const el=(tag:string,value='',cls='')=>{const e=document.createElement(tag);e.textContent=value;e.className=cls;return e;};
  const button=(label:string,action:()=>void|Promise<void>)=>{const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{b.disabled=true;try{await action();}catch(e){notice.textContent=String(e instanceof Error?e.message:e);}finally{b.disabled=false;}};return b;};
  const notice=el('p','','community-notice');
  const profilePopup=()=>{const d=document.createElement('dialog');d.className='community-dialog';const name=document.createElement('input');name.value=profile.name;name.maxLength=32;name.placeholder='Username';const file=document.createElement('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';const preview=document.createElement('img');preview.style.cssText='width:72px;height:72px;border-radius:50%;object-fit:cover';if(profile.avatar)preview.src=profile.avatar;else preview.hidden=true;let avatar=profile.avatar;file.onchange=()=>{const f=file.files?.[0];if(!f)return;if(f.size>2000000){notice.textContent='Choose an image under 2 MB';return;}const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d')!;const size=Math.min(img.width,img.height);ctx.drawImage(img,(img.width-size)/2,(img.height-size)/2,size,size,0,0,128,128);avatar=c.toDataURL('image/webp',.8);preview.src=avatar;preview.hidden=false;};img.src=String(reader.result);};reader.readAsDataURL(f);};d.append(el('h2','Edit profile'),preview,el('label','Username'),name,el('label','Profile picture'),file,button('Save',async()=>{profile={name:name.value.trim()||'Player',avatar};localStorage.setItem('rollscape-profile',JSON.stringify(profile));await anonymous();const existing=await request('/rest/v1/community_profiles?id=eq.'+session!.user.id);await request('/rest/v1/community_profiles'+(existing.length?'?id=eq.'+session!.user.id:''),existing.length?'PATCH':'POST',{username:profile.name,avatar:profile.avatar});d.close();await render();}),button('Cancel',()=>d.close()));d.onclose=()=>d.remove();page.append(d);d.showModal();};
- const admin=()=>hasPanelPermission('suggestions');
+ const admin=()=>session?.user.app_metadata?.rollscape_admin===true;
  const form=(fields:{label:string;value?:string;max:number;multiline?:boolean;type?:string}[],submit:string,action:(values:string[])=>Promise<void>)=>{
   const f=document.createElement('form');const inputs=fields.map(field=>{const l=el('label',field.label);const input=field.multiline?document.createElement('textarea'):document.createElement('input');if(input instanceof HTMLInputElement)input.type=field.type||'text';input.required=true;input.maxLength=field.max;input.value=field.value||'';l.append(input);f.append(l);return input;});
   const b=document.createElement('button');b.textContent=submit;b.type='submit';f.append(b);f.onsubmit=async e=>{e.preventDefault();b.disabled=true;try{await action(inputs.map(i=>i.value.trim()));}catch(err){notice.textContent=String(err instanceof Error?err.message:err);}finally{b.disabled=false;}};return f;
@@ -58,210 +54,18 @@ export function mountSuggestions(page:HTMLElement,initialAdmin=false){
 }
 
 export async function verifyAdmin(){await refresh();if(!session)return false;try{const user=await request('/auth/v1/user');return user.app_metadata?.rollscape_admin===true;}catch{return false;}}
-const panelKeys = ["can_login","model_browser","effect_browser","model_engine","animator","stats","suggestions","update_manager"] as const;
-type PanelPermission = typeof panelKeys[number];
-type PanelRequest = {user_id:string;username:string;email:string;status:string;permissions:Record<string,boolean>;created_at:string};
-
-
-
-async function panelAccessRequest(action:string, values:Record<string,unknown> = {}) {
-  const response = await fetch(base + "/functions/v1/rollscape-panel-access", {
-    method:"POST",
-    headers:{apikey:key,"Content-Type":"application/json",...(session?.access_token ? {Authorization:"Bearer " + session.access_token} : {})},
-    body:JSON.stringify({action,...values})
-  });
-  const result = await response.json().catch(() => null);
-  if (!response.ok) throw Error(result?.error || "Panel Access request failed");
-  return result;
+async function showAdmin(page:HTMLElement){
+ page.classList.add('admin-shell');const nav=document.createElement('nav');nav.className='admin-sidebar';const brand=document.createElement('h2');brand.textContent='ROLLSCAPE';const sub=document.createElement('small');sub.textContent='Administration';nav.append(brand,sub);const content=document.createElement('section');content.className='admin-workspace';page.replaceChildren(nav,content);
+ const tab=(label:string,action:()=>Promise<void>)=>{const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>{nav.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===btn));content.replaceChildren();void action().catch(e=>{content.textContent=String(e);});};nav.append(btn);return btn;};
+ const suggestions=tab('Suggestions',async()=>{await mountSuggestions(content,true)();});tab('Stats',()=>mountStats(content));tab('Update Manager',()=>manageUpdates(content));for(const [label,tool] of [['Model Browser','models'],['Effects Browser','effects']]){const a=document.createElement('a');a.textContent=label;a.href='../?adminTool='+tool;nav.append(a);}const back=document.createElement('a');back.textContent='← Back to game';back.href='../';back.style.marginTop='auto';nav.append(back);suggestions.click();
 }
-
-async function showPanelPermissions(page:HTMLElement) {
-  page.replaceChildren();
-  const heading=document.createElement("h1"); heading.textContent="Panel Access";
-  const intro=document.createElement("p"); intro.textContent="Review accounts, assign permissions and approve access.";
-  const list=document.createElement("div"); list.className="panel-access-list";
-  const refreshButton=document.createElement("button"); refreshButton.textContent="Refresh";
-  page.append(heading,intro,refreshButton,list);
-
-  const load=async()=>{
-    refreshButton.disabled=true; list.textContent="Loading…";
-    try {
-      const result=await panelAccessRequest("list_requests");
-      list.replaceChildren();
-      for (const item of result.requests as PanelRequest[]) {
-        const card=document.createElement("article"); card.className="panel-access-card";
-        const name=document.createElement("strong"); name.textContent=item.username;
-        const email=document.createElement("p"); email.textContent=item.email;
-        const status=document.createElement("small"); status.textContent=item.status.toUpperCase();
-        const edit=document.createElement("button"); edit.textContent="Manage permissions";
-        edit.onclick=()=>openEditor(item,load);
-        card.append(name,email,status,edit); list.append(card);
-      }
-      if (!list.children.length) list.textContent="No access requests yet.";
-    } catch(error) { list.textContent=String(error); }
-    finally { refreshButton.disabled=false; }
-  };
-  refreshButton.onclick=()=>void load();
-  await load();
-}
-
-function openEditor(item:PanelRequest, reload:()=>Promise<void>) {
-  const dialog=document.createElement("dialog"); dialog.className="community-dialog panel-permission-dialog";
-  const title=document.createElement("h2"); title.textContent=item.username;
-  const email=document.createElement("p"); email.textContent=item.email;
-  const list=document.createElement("div"); list.className="panel-permission-list";
-  const names:[PanelPermission,string][]=[
-    ["can_login","Can login"],["model_browser","Can use model browser"],
-    ["effect_browser","Can use effect browser"],["model_engine","Can use model engine"],
-    ["animator","Can use animator"],["stats","Can see stats"],
-    ["suggestions","Can manage suggestions"],["update_manager","Can use update manager"]
-  ];
-  const checks=new Map<string,HTMLInputElement>();
-  for (const [keyName,label] of names) {
-    const row=document.createElement("label"); row.className="panel-permission-row";
-    const text=document.createElement("span"); text.textContent=label;
-    const input=document.createElement("input"); input.type="checkbox";
-    input.checked=item.permissions?.[keyName]===true || (keyName==="can_login" && item.status==="pending");
-    checks.set(keyName,input); row.append(text,input); list.append(row);
-  }
-  const message=document.createElement("p");
-  const actions=document.createElement("div"); actions.className="panel-permission-actions";
-  const saveButton=document.createElement("button");
-  saveButton.textContent=item.status==="pending"?"Approve & save":"Save permissions";
-  saveButton.onclick=async()=>{
-    saveButton.disabled=true;
-    try {
-      const values=Object.fromEntries([...checks].map(([keyName,input])=>[keyName,input.checked]));
-      await panelAccessRequest(item.status==="pending"?"approve":"update_permissions",{user_id:item.user_id,permissions:values});
-      dialog.close(); await reload();
-    } catch(error) { message.textContent=String(error); }
-    finally { saveButton.disabled=false; }
-  };
-  const cancel=document.createElement("button"); cancel.textContent="Cancel"; cancel.onclick=()=>dialog.close();
-  actions.append(cancel,saveButton);
-  if(item.status==="pending"){
-    const reject=document.createElement("button"); reject.textContent="Reject";
-    reject.onclick=async()=>{try{await panelAccessRequest("reject",{user_id:item.user_id});dialog.close();await reload();}catch(error){message.textContent=String(error);}};
-    actions.prepend(reject);
-  }
-  dialog.append(title,email,list,message,actions);
-  dialog.onclose=()=>dialog.remove(); document.body.append(dialog); dialog.showModal();
-}
-
-function mountPanelSignup(page:HTMLElement) {
-  const card=document.createElement("section"); card.className="panel-auth-card";
-  const title=document.createElement("h1"); title.textContent="Request Panel Access";
-  const description=document.createElement("p"); description.textContent="Create an account request. An admin must approve it before you can sign in.";
-  const form=document.createElement("form"); form.className="panel-auth-form";
-  const makeField=(label:string,type:string,min=1,max=120)=>{
-    const wrap=document.createElement("label"); wrap.textContent=label;
-    const input=document.createElement("input"); input.type=type; input.required=true; input.minLength=min; input.maxLength=max;
-    wrap.append(input); form.append(wrap); return input;
-  };
-  const username=makeField("Username","text",2,32);
-  const email=makeField("Email address","email");
-  const password=makeField("Password","password",8,72);
-  const submit=document.createElement("button"); submit.type="submit"; submit.textContent="Send request";
-  const message=document.createElement("p"); form.append(submit,message);
-  form.onsubmit=async event=>{
-    event.preventDefault(); submit.disabled=true; message.textContent="Sending…";
-    try {
-      await panelAccessRequest("signup",{username:username.value.trim(),email:email.value.trim(),password:password.value});
-      form.replaceChildren(); message.textContent="Request sent. Wait for an admin to approve your access.";
-    } catch(error) { message.textContent=String(error); }
-    finally { submit.disabled=false; }
-  };
-  const login=document.createElement("a"); login.href="../"; login.textContent="Already have an account? Sign in";
-  card.append(title,description,form,login); page.replaceChildren(card);
-}
-
-async function showAdmin(page:HTMLElement) {
-  const isAdmin=session?.user.app_metadata?.rollscape_admin===true;
-  page.classList.add("admin-shell");
-  const nav=document.createElement("nav"); nav.className="admin-sidebar";
-  const brand=document.createElement("h2"); brand.textContent="ROLLSCAPE";
-  const sub=document.createElement("small"); sub.textContent=isAdmin?"Administration":"Panel Access";
-  nav.append(brand,sub);
-  const content=document.createElement("section"); content.className="admin-workspace";
-  page.replaceChildren(nav,content);
-  const addTab=(label:string,action:()=>Promise<void>)=>{
-    const button=document.createElement("button"); button.textContent=label;
-    button.onclick=()=>{nav.querySelectorAll("button[data-panel-tab]").forEach(el=>el.classList.toggle("active",el===button));content.replaceChildren();void action().catch(error=>content.textContent=String(error));};
-    button.dataset.panelTab="true"; nav.append(button); return button;
-  };
-  let first:HTMLButtonElement|null=null;
-  if(isAdmin) first=addTab("Panel Access",()=>showPanelPermissions(content));
-  if(hasPanelPermission("suggestions")) first ||= addTab("Suggestions",async()=>{await mountSuggestions(content,true)();});
-  if(hasPanelPermission("stats")) first ||= addTab("Stats",()=>mountStats(content));
-  if(hasPanelPermission("update_manager")) first ||= addTab("Update Manager",()=>manageUpdates(content));
-  if(hasPanelPermission("model_browser")) {const link=document.createElement("a");link.textContent="Model Browser";link.href="../?adminTool=models";nav.append(link);}
-  if(hasPanelPermission("effect_browser")) {const link=document.createElement("a");link.textContent="Effects Browser";link.href="../?adminTool=effects";nav.append(link);}
-  const spacer=document.createElement("div");spacer.style.flex="1";nav.append(spacer);
-  const account=document.createElement("div");account.className="admin-account";
-  const trigger=document.createElement("button");trigger.className="admin-account-trigger";
-  const avatar=document.createElement("span");avatar.className="admin-account-avatar";avatar.textContent=(profile.name||"R").slice(0,1).toUpperCase();
-  const copy=document.createElement("span");copy.className="admin-account-copy";
-  const name=document.createElement("strong");name.textContent=isAdmin?(profile.name||"Admin"):(session?.user.user_metadata?.display_name||"Panel user");
-  const role=document.createElement("small");role.textContent=isAdmin?"Admin":"Panel Access";copy.append(name,role);
-  const arrow=document.createElement("span");arrow.textContent="⌃";trigger.append(avatar,copy,arrow);
-  const menu=document.createElement("div");menu.className="admin-account-menu";menu.hidden=true;
-  const permissions=document.createElement("button");permissions.textContent=isAdmin?"Manage permissions":"My permissions";
-  permissions.onclick=()=>{
-    menu.hidden=true;content.replaceChildren();
-    const heading=document.createElement("h1");heading.textContent=isAdmin?"Panel Access":"My permissions";content.append(heading);
-    if(isAdmin) void showPanelPermissions(content);
-    else {
-      const list=document.createElement("div");list.className="panel-permission-list";
-      for(const [keyName,label] of [["can_login","Can login"],["model_browser","Can use model browser"],["effect_browser","Can use effect browser"],["model_engine","Can use model engine"],["animator","Can use animator"],["stats","Can see stats"],["suggestions","Can manage suggestions"],["update_manager","Can use update manager"]] as [string,string][]) {
-        const row=document.createElement("div");row.className="panel-permission-row";
-        const text=document.createElement("span");text.textContent=label;
-        const value=document.createElement("strong");value.textContent=hasPanelPermission(keyName)?"✓":"✕";value.className=hasPanelPermission(keyName)?"permission-enabled":"permission-disabled";
-        const lock=document.createElement("span");lock.className="permission-lock";lock.textContent="🔒";lock.title="Only an admin can change this permission";
-        row.append(text,value,lock);list.append(row);
-      }
-      content.append(list);
-    }
-  };
-  const logout=document.createElement("button");logout.textContent="Sign out";logout.onclick=()=>{save(null);location.assign("/admin/");};
-  menu.append(permissions,logout);trigger.onclick=()=>{menu.hidden=!menu.hidden;arrow.textContent=menu.hidden?"⌃":"⌄";};
-  account.append(trigger,menu);nav.append(account);
-  const back=document.createElement("a");back.textContent="← Back to game";back.href="../";nav.insertBefore(back,spacer);
-  if(first) first.click(); else content.textContent="No panel permissions have been assigned to this account.";
-}
-
-export async function verifyPanelPermission(permission:string) {
-  await refresh();
-  return hasPanelPermission(permission);
-}
-
-
-
-export async function mountAdmin(page:HTMLElement) {
-  await refresh();
-  if(location.pathname.endsWith("/admin/signup") || location.pathname.endsWith("/admin/signup/")) {mountPanelSignup(page);return;}
-  const meta=session?.user.app_metadata;
-  if(meta?.rollscape_admin===true || (meta?.panel_access===true && meta?.rollscape_permissions?.can_login===true)) {await showAdmin(page);return;}
-  const card=document.createElement("section");card.className="panel-auth-card";
-  const title=document.createElement("h1");title.textContent="Admin Panel";
-  const form=document.createElement("form");form.className="panel-auth-form";
-  const emailLabel=document.createElement("label");emailLabel.textContent="Email address";
-  const email=document.createElement("input");email.type="email";email.required=true;email.autocomplete="username";email.value="admin@rollscape.invalid";emailLabel.append(email);
-  const passwordLabel=document.createElement("label");passwordLabel.textContent="Password";
-  const password=document.createElement("input");password.type="password";password.required=true;password.autocomplete="current-password";passwordLabel.append(password);
-  const submit=document.createElement("button");submit.type="submit";submit.textContent="Sign in";
-  const message=document.createElement("p");form.append(emailLabel,passwordLabel,submit,message);
-  form.onsubmit=async event=>{
-    event.preventDefault();submit.disabled=true;
-    try {
-      const result=await request("/auth/v1/token?grant_type=password","POST",{email:email.value.trim(),password:password.value},false);
-      save(result);const data=result.user?.app_metadata;
-      if(data?.rollscape_admin===true || (data?.panel_access===true && data?.rollscape_permissions?.can_login===true)) await showAdmin(page);
-      else {save(null);message.textContent="Your account is waiting for admin approval or login access is disabled.";}
-    } catch {message.textContent="Sign in failed. Check your email and password.";}
-    finally {submit.disabled=false;}
-  };
-  const signup=document.createElement("a");signup.href="signup/";signup.textContent="Request Panel Access";
-  card.append(title,form,signup);page.replaceChildren(card);
+export async function mountAdmin(page:HTMLElement){
+ await refresh();
+ if(session?.user.app_metadata?.rollscape_admin===true){await showAdmin(page);return;}
+ const form=document.createElement('form');const h=document.createElement('h2');h.textContent='RollScape Admin';
+ const password=document.createElement('input');password.type='password';password.required=true;password.placeholder='Admin password';password.autocomplete='current-password';
+ const b=document.createElement('button');b.textContent='Sign in';const msg=document.createElement('p');form.append(password,b,msg);page.replaceChildren(h,form);
+ form.onsubmit=async e=>{e.preventDefault();b.disabled=true;try{const result=await request('/auth/v1/token?grant_type=password','POST',{email:'admin@rollscape.invalid',password:password.value},false);if(result.user?.app_metadata?.rollscape_admin!==true)throw Error('Access denied');save(result);password.value='';await showAdmin(page);}catch{msg.textContent='Access denied';}finally{b.disabled=false;}};
 }
 
 export function mountWeeklyRating(level:string){
@@ -298,7 +102,7 @@ export async function trackLevelEnd(level:string,runId:string,durationMs:number,
 type AdminStats={totals:{opens:number;unique_sessions:number;runs_started:number;runs_completed:number;runs_failed:number;average_play_seconds:number|null;average_completion_seconds:number|null};levels:{level:string;starts:number;completed:number;failed:number;completion_rate:number;average_play_seconds:number|null;average_completion_seconds:number|null;average_progress:number|null}[];updated_at:string};
 async function mountStats(page:HTMLElement){
  await refresh();
- if(!hasPanelPermission('stats'))throw Error('Stats permission required');
+ if(session?.user.app_metadata?.rollscape_admin!==true)throw Error('Admin access required');
  const header=document.createElement('div');header.className='admin-stats-header';
  const heading=document.createElement('div');const title=document.createElement('h1');title.textContent='Game Stats';const subtitle=document.createElement('p');subtitle.textContent='Live overzicht van gamebezoeken en levelprestaties. Adminbezoeken zijn uitgesloten.';heading.append(title,subtitle);
  const refreshButton=document.createElement('button');refreshButton.textContent='↻ Vernieuwen';header.append(heading,refreshButton);page.append(header);
@@ -308,7 +112,7 @@ async function mountStats(page:HTMLElement){
  async function load(){
   refreshButton.disabled=true;refreshButton.textContent='Laden…';
   try{
-   await refresh();if(!hasPanelPermission('stats'))throw Error('Stats permission required');
+   await refresh();if(session?.user.app_metadata?.rollscape_admin!==true)throw Error('Admin access required');
    const data:AdminStats=await request('/rest/v1/rpc/rollscape_admin_stats','POST',{});
    const items:[string,string,string][]=[
     ['Game geopend',value(data.totals.opens),'Aantal geregistreerde gamebezoeken'],
@@ -348,4 +152,4 @@ function updateCard(c:UpdateCard){const e=updateEl('article');const color=/^#[0-
 function updateContent(u:GameUpdate){const e=updateEl('section');e.append(updateEl('h2','Version '+u.version+' — '+u.title));for(const category of ['New','Fixed','Other']){const cards=u.cards.filter(c=>c.category===category);if(cards.length)e.append(updateEl('h3',category),...cards.map(updateCard));}return e;}
 async function publicUpdates():Promise<GameUpdate[]>{return request('/rest/v1/game_updates?published=eq.true&order=published_at.desc.nullslast,created_at.desc','GET',undefined,false);}
 export async function openChangelog(auto=false){const rows=await publicUpdates();const latest=rows[0];if(!latest)return;document.querySelectorAll('[data-game-version]').forEach(e=>e.textContent='VERSION '+latest.version);if(auto&&localStorage.getItem('rollscape-update-seen-'+latest.version))return;if(document.querySelector('#rollscape-changelog'))return;const d=document.createElement('dialog');d.id='rollscape-changelog';d.className='community-dialog';d.style.cssText='width:min(720px,92vw);max-height:80vh;overflow:auto;background:#102b26;color:white;border:1px solid #47796a;border-radius:16px;padding:24px';const heading=updateEl('h2',"What's New");const select=document.createElement('select');for(const u of rows){const o=document.createElement('option');o.value=u.id;o.textContent='Version '+u.version;select.append(o);}const content=updateEl('div');const render=()=>content.replaceChildren(updateContent(rows.find(u=>u.id===select.value)||latest));select.onchange=render;render();const footer=updateEl('div');footer.className='changelog-footer';footer.append(updateButton('Close',()=>d.close()));d.append(heading,select,content,footer);d.onclose=()=>d.remove();document.body.append(d);d.showModal();localStorage.setItem('rollscape-update-seen-'+latest.version,'1');}
-async function manageUpdates(page:HTMLElement){await refresh();if(!hasPanelPermission('update_manager'))throw Error('Update Manager permission required');const rows:GameUpdate[]=await request('/rest/v1/game_updates?order=created_at.desc');page.replaceChildren(updateEl('h2','Update Manager'));const edit=(existing?:GameUpdate)=>{const d=document.createElement('dialog');d.className='community-dialog update-editor';d.style.cssText='width:min(1200px,94vw);max-height:85vh;overflow:auto;background:#102b26;color:white;padding:20px';const version=document.createElement('input');version.placeholder='Version (e.g. 1.1.0)';version.maxLength=32;version.value=existing?.version||'';const title=document.createElement('input');title.placeholder='Update title';title.maxLength=120;title.value=existing?.title||'';let cards:UpdateCard[]=structuredClone(existing?.cards||[]);const list=updateEl('div');const preview=updateEl('div');const refreshPreview=()=>preview.replaceChildren(updateContent({id:'',version:version.value,title:title.value,cards,published:false,published_at:null}));const render=()=>{list.replaceChildren();cards.forEach((c,i)=>{const row=updateEl('section');row.style.cssText='display:grid;gap:6px;padding:12px;border:1px solid #46665e;margin:8px 0';const category=document.createElement('select');for(const v of ['New','Fixed','Other'])category.add(new Option(v,v));category.value=c.category;const name=document.createElement('input');name.placeholder='Card title';name.value=c.title;const body=document.createElement('textarea');body.placeholder='Description';body.value=c.body;const effect=document.createElement('select');for(const v of ['Default','Gold','Neon','Glow','Gradient','Animated Border','Custom'])effect.add(new Option(v,v));effect.value=c.effect;const color=document.createElement('input');color.type='color';color.value=c.color;const sync=()=>{Object.assign(c,{category:category.value,title:name.value,body:body.value,effect:effect.value,color:color.value});refreshPreview();};for(const input of [category,name,body,effect,color])input.oninput=sync;row.append(updateEl('strong','Card '+(i+1)),updateEl('label','Category'),category,updateEl('label','Title'),name,updateEl('label','Description'),body,updateEl('label','Frame effect'),effect,updateEl('label','Accent color'),color,updateButton('Remove card',()=>{cards.splice(i,1);render();}));list.append(row);});refreshPreview();};version.oninput=title.oninput=refreshPreview;const persist=async(published:boolean)=>{if(!version.value.trim()||!title.value.trim())throw Error('Version and title required');if(cards.some(c=>!c.title.trim()||!c.body.trim()))throw Error('Complete every card');const data={version:version.value.trim(),title:title.value.trim(),cards,published,published_at:published?(existing?.published_at||new Date().toISOString()):null};await request('/rest/v1/game_updates'+(existing?'?id=eq.'+existing.id:''),existing?'PATCH':'POST',data);d.close();await manageUpdates(page);};const grid=updateEl('div');grid.className='update-editor-grid';const fields=updateEl('div');fields.className='update-editor-fields';fields.append(updateEl('h3','Release details'),updateEl('label','Version'),version,updateEl('label','Title'),title,updateEl('h3','Update cards'),list,updateButton('+ Add card',()=>{cards.push({category:'New',title:'',body:'',effect:'Default',color:'#57b98a'});render();}));const previewPanel=updateEl('aside');previewPanel.className='update-preview';previewPanel.append(updateEl('h3','Live preview'),preview);grid.append(fields,previewPanel);const actions=updateEl('div');actions.className='update-actions';actions.append(updateButton('Cancel',()=>d.close()),updateButton('Save draft',()=>persist(false)),updateButton('Publish',()=>persist(true)));d.append(updateEl('h2',existing?'Edit update':'New update'),grid,actions);d.onclose=()=>d.remove();document.body.append(d);render();d.showModal();};page.append(updateButton('Create update',()=>edit()));for(const u of rows){const row=updateEl('section');row.className='update-list-row';row.style.cssText='padding:12px;margin:10px 0;border:1px solid #46665e;border-radius:10px';row.append(updateEl('h3',u.version+' — '+u.title+(u.published?' · Published':' · Draft')),updateButton('Edit',()=>edit(u)),updateButton('Delete',async()=>{if(confirm('Delete version '+u.version+'?')){await request('/rest/v1/game_updates?id=eq.'+u.id,'DELETE');await manageUpdates(page);}}));page.append(row);}}
+async function manageUpdates(page:HTMLElement){await refresh();if(session?.user.app_metadata?.rollscape_admin!==true)throw Error('Access denied');const rows:GameUpdate[]=await request('/rest/v1/game_updates?order=created_at.desc');page.replaceChildren(updateEl('h2','Update Manager'));const edit=(existing?:GameUpdate)=>{const d=document.createElement('dialog');d.className='community-dialog update-editor';d.style.cssText='width:min(1200px,94vw);max-height:85vh;overflow:auto;background:#102b26;color:white;padding:20px';const version=document.createElement('input');version.placeholder='Version (e.g. 1.1.0)';version.maxLength=32;version.value=existing?.version||'';const title=document.createElement('input');title.placeholder='Update title';title.maxLength=120;title.value=existing?.title||'';let cards:UpdateCard[]=structuredClone(existing?.cards||[]);const list=updateEl('div');const preview=updateEl('div');const refreshPreview=()=>preview.replaceChildren(updateContent({id:'',version:version.value,title:title.value,cards,published:false,published_at:null}));const render=()=>{list.replaceChildren();cards.forEach((c,i)=>{const row=updateEl('section');row.style.cssText='display:grid;gap:6px;padding:12px;border:1px solid #46665e;margin:8px 0';const category=document.createElement('select');for(const v of ['New','Fixed','Other'])category.add(new Option(v,v));category.value=c.category;const name=document.createElement('input');name.placeholder='Card title';name.value=c.title;const body=document.createElement('textarea');body.placeholder='Description';body.value=c.body;const effect=document.createElement('select');for(const v of ['Default','Gold','Neon','Glow','Gradient','Animated Border','Custom'])effect.add(new Option(v,v));effect.value=c.effect;const color=document.createElement('input');color.type='color';color.value=c.color;const sync=()=>{Object.assign(c,{category:category.value,title:name.value,body:body.value,effect:effect.value,color:color.value});refreshPreview();};for(const input of [category,name,body,effect,color])input.oninput=sync;row.append(updateEl('strong','Card '+(i+1)),updateEl('label','Category'),category,updateEl('label','Title'),name,updateEl('label','Description'),body,updateEl('label','Frame effect'),effect,updateEl('label','Accent color'),color,updateButton('Remove card',()=>{cards.splice(i,1);render();}));list.append(row);});refreshPreview();};version.oninput=title.oninput=refreshPreview;const persist=async(published:boolean)=>{if(!version.value.trim()||!title.value.trim())throw Error('Version and title required');if(cards.some(c=>!c.title.trim()||!c.body.trim()))throw Error('Complete every card');const data={version:version.value.trim(),title:title.value.trim(),cards,published,published_at:published?(existing?.published_at||new Date().toISOString()):null};await request('/rest/v1/game_updates'+(existing?'?id=eq.'+existing.id:''),existing?'PATCH':'POST',data);d.close();await manageUpdates(page);};const grid=updateEl('div');grid.className='update-editor-grid';const fields=updateEl('div');fields.className='update-editor-fields';fields.append(updateEl('h3','Release details'),updateEl('label','Version'),version,updateEl('label','Title'),title,updateEl('h3','Update cards'),list,updateButton('+ Add card',()=>{cards.push({category:'New',title:'',body:'',effect:'Default',color:'#57b98a'});render();}));const previewPanel=updateEl('aside');previewPanel.className='update-preview';previewPanel.append(updateEl('h3','Live preview'),preview);grid.append(fields,previewPanel);const actions=updateEl('div');actions.className='update-actions';actions.append(updateButton('Cancel',()=>d.close()),updateButton('Save draft',()=>persist(false)),updateButton('Publish',()=>persist(true)));d.append(updateEl('h2',existing?'Edit update':'New update'),grid,actions);d.onclose=()=>d.remove();document.body.append(d);render();d.showModal();};page.append(updateButton('Create update',()=>edit()));for(const u of rows){const row=updateEl('section');row.className='update-list-row';row.style.cssText='padding:12px;margin:10px 0;border:1px solid #46665e;border-radius:10px';row.append(updateEl('h3',u.version+' — '+u.title+(u.published?' · Published':' · Draft')),updateButton('Edit',()=>edit(u)),updateButton('Delete',async()=>{if(confirm('Delete version '+u.version+'?')){await request('/rest/v1/game_updates?id=eq.'+u.id,'DELETE');await manageUpdates(page);}}));page.append(row);}}
