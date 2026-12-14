@@ -2187,7 +2187,7 @@ previewCanvas.addEventListener('wheel',e=>{e.preventDefault();const unit=e.delta
 document.querySelector<HTMLButtonElement>('#reset-view')!.onclick=()=>{targetOrbit=.65;targetElevation=.35;targetZoom=1;targetPan.set(0,0,0);};
 switchPage('home');
 menu.hidden=false;
-const changelogButton=document.createElement('button');changelogButton.id='open-changelog';changelogButton.textContent='Open Changelog';changelogButton.onclick=()=>void openChangelog().catch(console.warn);settingsPage.append(changelogButton);
+const changelogButton=document.createElement('button');changelogButton.id='open-changelog';changelogButton.textContent='Bekijk wijzigingen';changelogButton.onclick=()=>void openChangelog().catch(console.warn);settingsPage.querySelector('.somtoday-note')?.append(changelogButton);
 const splash=document.querySelector<HTMLElement>('#startup-splash');
 if(splash){const delay=Math.max(0,2720-performance.now());window.setTimeout(()=>{splash.classList.add('startup-done');window.setTimeout(()=>{splash.remove();void openChangelog(true).catch(console.warn);},280);},delay);}
 const requestedTool=new URLSearchParams(location.search).get('adminTool');
