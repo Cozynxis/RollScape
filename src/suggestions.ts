@@ -308,7 +308,7 @@ async function mountStats(page:HTMLElement){
  async function load(){
   refreshButton.disabled=true;refreshButton.textContent='Laden…';
   try{
-   await refresh();if(session?.user.app_metadata?.rollscape_admin!==true)throw Error('Admin access required');
+   await refresh();if(!hasPanelPermission('stats'))throw Error('Stats permission required');
    const data:AdminStats=await request('/rest/v1/rpc/rollscape_admin_stats','POST',{});
    const items:[string,string,string][]=[
     ['Game geopend',value(data.totals.opens),'Aantal geregistreerde gamebezoeken'],
