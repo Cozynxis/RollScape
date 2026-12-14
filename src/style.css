@@ -622,3 +622,10 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 #menu[data-current="levels"] .level-rating-corner[hidden]{display:none!important}
 #menu[data-current="levels"] #level-list .level-art.has-cover{height:clamp(90px,calc(100cqh - 185px),440px)}
 @media(max-width:850px){#menu[data-current="levels"] .level-rating-corner{position:static;width:min(240px,100%);order:3}#menu[data-current="levels"] #level-list .level-art.has-cover{height:clamp(80px,calc(100cqh - 275px),300px)}#menu[data-current="levels"] .level-carousel{flex-shrink:0}}
+
+
+/* Somtoday Mod CE information in settings */
+#menu .somtoday-note{margin:22px 0 4px;padding:17px 19px;background:linear-gradient(135deg,#183c42,#172f40);border:1px solid #65b98a55;border-left:3px solid #75c995;border-radius:7px;text-align:left}
+#menu .somtoday-note-title{display:flex;align-items:center;gap:8px;color:#a9df76;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+#menu .somtoday-note p{margin:8px 0 0;color:#c3d2d9;font-size:13px;line-height:1.6}
+#menu .somtoday-note strong{color:#e4f3df;font-weight:700}
