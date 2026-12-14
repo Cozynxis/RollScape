@@ -1,6 +1,6 @@
 const base='https://mtfnthuorwcznhbcsrgg.supabase.co';
 const key='sb_publishable_WJDJWk_pZ5uMV3EwFTQriQ_z1N3W2H0';
-type User={id:string;app_metadata?:{rollscape_admin?:boolean}};
+type User={id:string;app_metadata?:Record<string,any>;user_metadata?:Record<string,any>};
 type Session={access_token:string;refresh_token:string;user:User};
 type Suggestion={id:string;author:string;title:string;description:string;status:string;created_at:string};
 type Comment={id:string;author:string;body:string;created_at:string};
@@ -17,7 +17,7 @@ async function request(path:string,method='GET',body?:unknown,auth=true):Promise
 }
 async function refresh(){if(session)try{save(await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:session.refresh_token},false));}catch{save(null);}}
 function hasPanelPermission(permission:string) {
-  const meta=session?.user.app_metadata as Record<string,any>|undefined;
+  const meta=session?.user.app_metadata;
   return meta?.rollscape_admin===true || (meta?.panel_access===true && meta?.rollscape_permissions?.[permission]===true);
 }
 export function mountSuggestions(page:HTMLElement,initialAdmin=false){
@@ -62,10 +62,7 @@ const panelKeys = ["can_login","model_browser","effect_browser","model_engine","
 type PanelPermission = typeof panelKeys[number];
 type PanelRequest = {user_id:string;username:string;email:string;status:string;permissions:Record<string,boolean>;created_at:string};
 
-function hasPanelPermission(permission:string) {
-  const meta = session?.user.app_metadata as Record<string,any> | undefined;
-  return meta?.rollscape_admin === true || (meta?.panel_access === true && meta?.rollscape_permissions?.[permission] === true);
-}
+
 
 async function panelAccessRequest(action:string, values:Record<string,unknown> = {}) {
   const response = await fetch(base + "/functions/v1/rollscape-panel-access", {
@@ -174,7 +171,7 @@ function mountPanelSignup(page:HTMLElement) {
     } catch(error) { message.textContent=String(error); }
     finally { submit.disabled=false; }
   };
-  const login=document.createElement("a"); login.href="/admin/"; login.textContent="Already have an account? Sign in";
+  const login=document.createElement("a"); login.href="../"; login.textContent="Already have an account? Sign in";
   card.append(title,description,form,login); page.replaceChildren(card);
 }
 
@@ -218,8 +215,9 @@ async function showAdmin(page:HTMLElement) {
       for(const [keyName,label] of [["can_login","Can login"],["model_browser","Can use model browser"],["effect_browser","Can use effect browser"],["model_engine","Can use model engine"],["animator","Can use animator"],["stats","Can see stats"],["suggestions","Can manage suggestions"],["update_manager","Can use update manager"]] as [string,string][]) {
         const row=document.createElement("div");row.className="panel-permission-row";
         const text=document.createElement("span");text.textContent=label;
-        const value=document.createElement("strong");value.textContent=hasPanelPermission(keyName)?"✓ Enabled":"— Disabled";
-        row.append(text,value);list.append(row);
+        const value=document.createElement("strong");value.textContent=hasPanelPermission(keyName)?"✓":"✕";value.className=hasPanelPermission(keyName)?"permission-enabled":"permission-disabled";
+        const lock=document.createElement("span");lock.className="permission-lock";lock.textContent="🔒";lock.title="Only an admin can change this permission";
+        row.append(text,value,lock);list.append(row);
       }
       content.append(list);
     }
@@ -236,11 +234,7 @@ export async function verifyPanelPermission(permission:string) {
   return hasPanelPermission(permission);
 }
 
-export async function verifyAdmin() {
-  await refresh();
-  if(!session)return false;
-  try {const user=await request("/auth/v1/user");return user.app_metadata?.rollscape_admin===true;} catch {return false;}
-}
+
 
 export async function mountAdmin(page:HTMLElement) {
   await refresh();
@@ -266,7 +260,7 @@ export async function mountAdmin(page:HTMLElement) {
     } catch {message.textContent="Sign in failed. Check your email and password.";}
     finally {submit.disabled=false;}
   };
-  const signup=document.createElement("a");signup.href="/admin/signup/";signup.textContent="Request Panel Access";
+  const signup=document.createElement("a");signup.href="signup/";signup.textContent="Request Panel Access";
   card.append(title,form,signup);page.replaceChildren(card);
 }
 
