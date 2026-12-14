@@ -2022,7 +2022,7 @@ function renderLevels() {
     counter.textContent=String(levelCarouselIndex+1).padStart(2,'0')+' / 02';
     prev.disabled=levelCarouselIndex===0;forward.disabled=levelCarouselIndex===1;
     menu.classList.toggle('upcoming-level-background',levelCarouselIndex===1);
-    if(levelCarouselIndex===1)stopLevelMusicPreview();
+    const ratingPanel=list.querySelector<HTMLElement>('.level-rating-corner');if(ratingPanel)ratingPanel.hidden=levelCarouselIndex!==0;if(levelCarouselIndex===1)stopLevelMusicPreview();
   };
   prev.onclick=()=>setIndex(levelCarouselIndex-1);forward.onclick=()=>setIndex(levelCarouselIndex+1);
   let wheelAt=0;viewport.onwheel=e=>{if(Math.abs(e.deltaX)+Math.abs(e.deltaY)<8)return;e.preventDefault();if(performance.now()-wheelAt<450)return;wheelAt=performance.now();setIndex(levelCarouselIndex+Math.sign(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY));};
@@ -2058,7 +2058,7 @@ function renderLevels() {
       audio.onended=()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();};
       void audio.play().catch(()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();});
     };
-    wrapper.append(card,cd);const rating=mountWeeklyRating(level.name);const star=document.createElement('div');star.style.cssText='color:#ffd66b;font-weight:800;text-align:center;margin:8px';star.textContent='★ — Perfect Runs';first.append(wrapper,star,rating);void perfectCount(level.name).then(n=>{star.textContent='★ '+n+' Perfect Runs';}).catch(()=>{star.textContent='★ Perfect Runs unavailable';});
+    wrapper.append(card,cd);const rating=mountWeeklyRating(level.name);const star=document.createElement('div');star.style.cssText='color:#ffd66b;font-weight:800;text-align:center;margin:8px';star.textContent='★ — Perfect Runs';first.append(wrapper,star);rating.classList.add('level-rating-corner');list.append(rating);rating.hidden=levelCarouselIndex!==0;void perfectCount(level.name).then(n=>{star.textContent='★ '+n+' Perfect Runs';}).catch(()=>{star.textContent='★ Perfect Runs unavailable';});
     updateWeeklyClock();
   });
 }
