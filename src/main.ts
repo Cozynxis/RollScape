@@ -1,4 +1,4 @@
-import {mountSuggestions,mountWeeklyRating,verifyAdmin,mountRankings,recordPerfectRun,perfectCount,openChangelog} from './suggestions';
+import {mountSuggestions,mountWeeklyRating,verifyAdmin,mountRankings,recordPerfectRun,perfectCount,openChangelog,trackGameOpen,trackLevelStart,trackLevelEnd} from './suggestions';
 import {makeFirework,FIREWORK_DURATION} from './effects/firework';
 import { makeCrusher } from './models/crusher';
 import { makeLightBeam } from './models/lightBeam';
@@ -977,8 +977,12 @@ async function enterLevel(index: number, entryCard?:HTMLElement) {
     syncMenuAudio();
   }
 }
+let analyticsRun:{id:string;startedAt:number}|null=null;
 function beginRun() {
   if (state !== 'ready' || transitioning) return;
+  const analyticsRunId=crypto.randomUUID();
+  analyticsRun={id:analyticsRunId,startedAt:performance.now()};
+  if(!debugRun)void trackLevelStart(levels[selected].name,analyticsRunId);
   state = 'playing';
   portalLaunch=true;
   keys.clear();drag=false;target=x=0;
@@ -1260,6 +1264,7 @@ function end(win:boolean) {
   state='ended';
   document.body.classList.remove('playing');
   const runPercent=Math.min(100,Math.floor(distance/length*100));
+  if(analyticsRun){const run=analyticsRun;analyticsRun=null;if(!debugRun)void trackLevelEnd(levels[selected].name,run.id,Math.round(performance.now()-run.startedAt),win?'completed':'failed',runPercent);}
   const newRecord=!debugRun&&runPercent>best;
   if(!debugRun)best=Math.max(best,runPercent);
   try {
@@ -2187,6 +2192,7 @@ previewCanvas.addEventListener('wheel',e=>{e.preventDefault();const unit=e.delta
 document.querySelector<HTMLButtonElement>('#reset-view')!.onclick=()=>{targetOrbit=.65;targetElevation=.35;targetZoom=1;targetPan.set(0,0,0);};
 switchPage('home');
 menu.hidden=false;
+void trackGameOpen();
 const changelogButton=document.createElement('button');changelogButton.id='open-changelog';changelogButton.textContent='Bekijk wijzigingen';changelogButton.onclick=()=>void openChangelog().catch(console.warn);settingsPage.querySelector('.somtoday-note')?.append(changelogButton);
 const splash=document.querySelector<HTMLElement>('#startup-splash');
 if(splash){const delay=Math.max(0,2720-performance.now());window.setTimeout(()=>{splash.classList.add('startup-done');window.setTimeout(()=>{splash.remove();void openChangelog(true).catch(console.warn);},280);},delay);}
