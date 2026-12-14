@@ -2024,7 +2024,22 @@ function renderLevels() {
   const prev=document.createElement('button');prev.className='level-carousel-arrow previous';prev.textContent='‹';prev.setAttribute('aria-label','Previous level');
   const forward=document.createElement('button');forward.className='level-carousel-arrow forward';forward.textContent='›';forward.setAttribute('aria-label','Next level');
   list.append(viewport,prev,forward,counter);
-  next.innerHTML='<div class="weekly-card-wrap"><div class="level-entry upcoming-card"><strong class="weekly-name">COMING SOON</strong><div class="level-art has-cover upcoming-art"><span>?</span></div><div class="upcoming-caption">NEW LEVEL</div><div class="weekly-card-clock"></div></div></div>';
+  next.innerHTML='<div class="weekly-card-wrap"><div class="level-entry upcoming-card"><strong class="weekly-name">COMING SOON</strong><div class="level-art has-cover upcoming-art"><span>?</span></div><div class="upcoming-caption">NEW LEVEL</div><div class="weekly-card-clock"></div><div class="upcoming-reveal"><span class="upcoming-reveal-label">LEVELKAART REVEALED IN</span><strong class="upcoming-reveal-timer">3D 00:00:00</strong></div></div></div>';
+  const revealTimer=next.querySelector<HTMLElement>('.upcoming-reveal-timer')!;
+  const revealAt=Date.now()+3*24*60*60*1000;
+  const updateRevealTimer=()=>{
+    const remaining=Math.max(0,revealAt-Date.now());
+    const days=Math.floor(remaining/86400000);
+    const hours=Math.floor(remaining%86400000/3600000);
+    const minutes=Math.floor(remaining%3600000/60000);
+    const seconds=Math.floor(remaining%60000/1000);
+    revealTimer.textContent=remaining<=0?'BINNENKORT BESCHIKBAAR':days+'D '+String(hours).padStart(2,'0')+':'+String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0');
+  };
+  updateRevealTimer();
+  const revealInterval=window.setInterval(()=>{
+    if(!revealTimer.isConnected){window.clearInterval(revealInterval);return;}
+    updateRevealTimer();
+  },1000);
   const setIndex=(index:number,animate=true)=>{
     levelCarouselIndex=Math.max(0,Math.min(1,index));
     track.style.transitionDuration=animate?'360ms':'0ms';
