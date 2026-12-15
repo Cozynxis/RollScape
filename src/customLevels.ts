@@ -23,7 +23,7 @@ export type CustomBuild={level_id:string;level_key:string;name:string;definition
 export type TestPayload={name:string;definition:LevelDocument;row:number;lane:number};
 export const cellKey=(row:number,lane:number)=>row+':'+lane;
 export function isCustomKey(key:unknown):key is string{return typeof key==='string'&&/^custom:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(key);}
-export function createDocument(length=120):LevelDocument{
+export function createDocument(length=600):LevelDocument{
  const cells:Record<string,Cell>={};
  return {version:1,length,speed:6.25,stars:2,theme:0,checkpoints:true,cells,events:[]};
 }
