@@ -33,22 +33,22 @@ async function prepareCover(file:File):Promise<string>{
  }finally{URL.revokeObjectURL(url);}
 }
 
-export async function mountReleasePlanner(page:HTMLElement,request:ApiRequest,verify:()=>Promise<boolean>){
+export async function mountReleasePlanner(page:HTMLElement,request:ApiRequest,verify:()=>Promise<boolean>,initialKey?:string){
  const root=node('div','','rp-root');page.replaceChildren(root);
  const header=node('header','','rp-header');const heading=node('div');heading.append(node('h1','Release Planner'),node('p','Plan level teasers, artwork reveals and playable releases. All dates use Europe/Amsterdam.'));header.append(heading);root.append(header);
  const notice=node('p','Loading releases…','rp-notice');notice.setAttribute('role','status');
  const list=node('div','','rp-list');root.append(notice,list);
- let plans:Plan[]=[];let loading=false;
+ let plans:Plan[]=[];let loading=false;let builds:{level_key:string;name:string}[]=[];const available=()=>[...releaseKeys.map(k=>({key:k,name:k})),...builds.map(b=>({key:b.level_key,name:b.name}))];
  const create=button('+ New release',()=>edit(), 'rp-primary');create.disabled=true;
  const reload=button('Refresh',()=>load());header.append(reload,create);
  async function load(message=''){
   if(loading)return;loading=true;reload.disabled=create.disabled=true;notice.textContent='Loading releases…';
   try{
    if(!await verify())throw Error('Admin access required. Sign in again.');
-   plans=await request('/rest/v1/level_release_schedule?select=*,level_release_cards(*)&order=release_at.asc');
+   [plans,builds]=await Promise.all([request('/rest/v1/level_release_schedule?select=*,level_release_cards(*)&order=release_at.asc'),request('/rest/v1/custom_level_builds?select=level_key,name&order=name.asc')]);
    // PostgREST returns a to-one relation as an object; normalize older API configurations too.
    for(const p of plans){if(Array.isArray(p.level_release_cards))p.level_release_cards=p.level_release_cards[0]||null;}
-   render();notice.textContent=message||plans.length+' planned release'+(plans.length===1?'':'s');create.disabled=plans.length>=releaseKeys.length;
+   render();notice.textContent=message||plans.length+' planned release'+(plans.length===1?'':'s');create.disabled=available().every(k=>plans.some(p=>p.level_release_cards?.level_key===k.key));if(initialKey){const key=initialKey;initialKey=undefined;const existing=plans.find(p=>p.level_release_cards?.level_key===key);edit(existing,key);}
   }catch(e){notice.textContent=errorMessage(e);create.disabled=true;}finally{loading=false;reload.disabled=false;}
  }
  function render(){
@@ -56,7 +56,7 @@ export async function mountReleasePlanner(page:HTMLElement,request:ApiRequest,ve
   if(!plans.length){list.append(node('div','No releases yet. Create a release to get started.','rp-empty'));return;}
   for(const p of plans){
    const c=p.level_release_cards;const item=node('article','','rp-plan');const art=node('div','','rp-plan-art');if(c)art.append(coverImage(c));else art.textContent='?';
-   const details=node('div','','rp-plan-details');const top=node('div','','rp-plan-title');top.append(node('h2',c?.title||'Untitled release'),node('span',labels[status(p)],'rp-badge '+status(p)));details.append(top,node('p',(c?.level_key||'No gameplay linked')+' · '+(p.published?'Public schedule':'Private draft')+' · '+(p.launch_enabled?'Auto-unlock enabled':'Gameplay locked')));
+   const details=node('div','','rp-plan-details');const top=node('div','','rp-plan-title');top.append(node('h2',c?.title||'Untitled release'),node('span',labels[status(p)],'rp-badge '+status(p)));details.append(top,node('p',(available().find(k=>k.key===c?.level_key)?.name||c?.level_key||'No gameplay linked')+' · '+(p.published?'Public schedule':'Private draft')+' · '+(p.launch_enabled?'Auto-unlock enabled':'Gameplay locked')));
    const timeline=node('div','','rp-timeline');
    for(const {key,label} of phases){const event=node('div','','rp-event');if(Date.parse(p[key])<=Date.now())event.classList.add('done');event.append(node('small',label),node('strong',shortDate(p[key])));timeline.append(event);}
    details.append(timeline);
@@ -66,13 +66,13 @@ export async function mountReleasePlanner(page:HTMLElement,request:ApiRequest,ve
    },'rp-danger'));item.append(art,details,actions);list.append(item);
   }
  }
- function edit(existing?:Plan){
+ function edit(existing?:Plan,preferred?:string){
   const old=existing?.level_release_cards;const modal=node('dialog','','rp-modal');const form=node('form','','rp-form');modal.append(form);
   const head=node('header','','rp-editor-head');head.append(node('div',existing?'Edit release':'Create release','rp-editor-title'),button('✕',()=>close()));form.append(head);
   const grid=node('div','','rp-editor-grid');const fields=node('div','','rp-fields');const preview=node('aside','','rp-preview');grid.append(fields,preview);form.append(grid);
-  const level=node('select');for(const k of releaseKeys){if(k===old?.level_key||!plans.some(p=>p.level_release_cards?.level_key===k))level.add(new Option(k,k));}
-  level.value=old?.level_key||level.options[0]?.value||'';level.required=true;
-  const title=node('input');title.required=true;title.maxLength=80;title.value=old?.title||level.value;
+  const level=node('select');for(const k of available()){if(k.key===old?.level_key||!plans.some(p=>p.level_release_cards?.level_key===k.key))level.add(new Option(k.name,k.key));}
+  level.value=old?.level_key||preferred||level.options[0]?.value||'';level.required=true;
+  const title=node('input');title.required=true;title.maxLength=80;title.value=old?.title||level.selectedOptions[0]?.text||'';
   const description=node('textarea');description.maxLength=500;description.rows=3;description.value=old?.description||'';description.placeholder='Optional description shown after the reveal';
   fields.append(node('h3','Level details'),field('Linked gameplay',level,'Select an existing RollScape level.'),field('Level title',title),field('Description',description));
   const file=node('input');file.type='file';file.accept='image/png,image/jpeg,image/webp';let cover=old?.cover||null;let reading=false;
@@ -102,7 +102,7 @@ export async function mountReleasePlanner(page:HTMLElement,request:ApiRequest,ve
   }
   file.onchange=async()=>{if(!file.files?.[0])return;reading=true;syncButtons();uploadMessage.textContent='Processing cover…';try{cover=await prepareCover(file.files[0]);dirty=true;uploadMessage.textContent='Cover ready · '+Math.round(cover.length*.75/1024)+' KB. Save to publish.';}catch(e){uploadMessage.textContent=errorMessage(e);file.value='';}finally{reading=false;updatePreview();}};
   for(const input of [title,description,launch,...Object.values(inputs)])input.addEventListener('input',()=>{dirty=true;updatePreview();});
-  level.onchange=()=>{title.value=level.value;dirty=true;updatePreview();};previewStage.onchange=updatePreview;remove.addEventListener('click',()=>{dirty=true;});
+  level.onchange=()=>{title.value=level.selectedOptions[0]?.text||'';dirty=true;updatePreview();};previewStage.onchange=updatePreview;remove.addEventListener('click',()=>{dirty=true;});
   async function persist(published:boolean){
    if(busy||reading)return;msg.textContent='';
    try{

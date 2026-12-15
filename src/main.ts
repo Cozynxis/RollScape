@@ -1,3 +1,4 @@
+import {CUSTOM_TEST_KEY,isCustomKey,fetchCustomBuild,validateDocument,themeAt as customThemeAt,stats as customStats,LevelDocument,CustomBuild,TestPayload} from './customLevels';
 import {currentReleases,refreshReleases,releaseNow,releaseCover,coverFallback,formatCountdown,stageAt,PublicRelease} from './releases';
 import {mountSuggestions,mountWeeklyRating,verifyAdmin,mountRankings,recordPerfectRun,perfectCount,openChangelog,trackGameOpen,trackLevelStart,trackLevelEnd,request} from './suggestions';
 import {makeFirework,FIREWORK_DURATION} from './effects/firework';
@@ -106,6 +107,13 @@ themeLevels.push({...levels[3],name:'Alien Planet'},{...levels[3],name:'Alien Te
 levels.push({name:'Halloween',length:480,speed:7,sky:0x536ee2,colors:[0x423b79,0x665ba3,0x29233f],stars:3});
 themeLevels.push({...levels[4],name:'Skeleton Night'},{...levels[4],name:'Hurricane Night',sky:0x999999,colors:[0x555555,0x999999,0x292929]});
 themeLevels.push({...levels[4],name:'Evening Christmas',sky:0x350d43,colors:[0xe6bf67,0xffe6a1,0x9b6246]},{...levels[4],name:'Christmas Night',sky:0x171b53,colors:[0x9ba9e8,0xe7edff,0x5b62a4]});
+const customDocs=new Map<number,{key:string;definition:LevelDocument}>();
+let createTest:TestPayload|null=null;
+const createTestToken=new URLSearchParams(location.search).get('createTest');
+function levelIdentity(index:number){return customDocs.get(index)?.key||levels[index].name;}
+function levelStorage(index:number){return customDocs.get(index)?.key||String(index);}
+function initialLevelTheme(index:number){return customDocs.get(index)?.definition.theme??(index===4?10:index===3?8:index===2?6:index===1?5:0);}
+function registerCustomLevel(build:CustomBuild){const existing=[...customDocs.entries()].find(([,v])=>v.key===build.level_key);const d=validateDocument(build.definition,true);const index=existing?.[0]??levels.length;const level={...themeLevels[d.theme],name:build.name,length:d.length,speed:d.speed,stars:d.stars};if(existing)levels[index]=level;else levels.push(level);customDocs.set(index,{key:build.level_key,definition:d});return index;}
 const forestBackgroundUrl = new URL('./forest-background.svg', document.baseURI).href;
 const course = new T.Group();
 const chunks = new Map<number, T.Group>();
@@ -499,6 +507,44 @@ function makeLevelPortal(parent:T.Object3D,kind:'start'|'finish',themeIndex:numb
  };
  return root;
 }
+// Hand-authored levels use the same meshes, animation callbacks and collisions as regular levels.
+function groupCourseChunks(){
+ for(const child of [...course.children]){
+  const index=Math.floor(-child.position.z/8);let chunk=chunks.get(index);
+  if(!chunk){chunk=new T.Group();chunks.set(index,chunk);course.add(chunk);}chunk.add(child);
+ }
+}
+function buildCustomCourse(d:LevelDocument){
+ const solid=(lane:number,row:number)=>{tiles.add(lane+':'+row);mesh(box,trim,lane,-.12,-row);mesh(new T.BoxGeometry(.94,.035,.94),mats[0],lane,.006,-row);};
+ for(let row=-8;row<0;row++)for(let lane=-2;lane<=2;lane++)solid(lane,row);
+ for(let row=d.length+1;row<=d.length+5;row++)for(let lane=-2;lane<=2;lane++)solid(lane,row);
+ const makers:Record<string,(parent:T.Group)=>{root:T.Group;animate:(t:number)=>unknown}>={
+  ufo:makeUfo,sideUfo:makeSideUfo,communicationTower:makeCommunicationTower,miniCommunicationTower:makeMiniCommunicationTower,spaceTower:makeSpaceTower,satelliteDish:makeSatelliteDish,
+  palm:makePalm,cactus:makeCactus,scorpion:makeScorpion,camel:p=>makeCamel(p,1),pumpkin:makePumpkin,ghost:makeGhost,dancingSkeleton:makeDancingSkeleton,skullSword:makeSkullSword,spookyTree:makeSpookyTree,gravestone:makeGravestone,witchCauldron:makeWitchCauldron,ironGate:makeIronGate,
+  laserTower:makeLaserTower,themeCannon:makeThemeCannon,crusher:p=>makeCrusher(p,'drop'),roller:makeRoller,star:makeStar,sweeper:makeSweeper,overheadGate:makeOverheadGate,staticGate:makeStaticGate,trollGate:makeTrollGate,miniSpotlight:makeMiniSpotlight,lightBeam:makeLightBeam,pumpkinLaserTower:makePumpkinLaserTower,
+  snowman:makeSnowman,santaClaus:makeSantaClaus,christmasTree:makeChristmasTree,balloonGift:makeBalloonGift,christmasPresent:makeChristmasPresent,christmasBellArchway:makeChristmasBellArchway,christmasPopupGate:makeChristmasPopupGate,christmasPopupSanta:makeChristmasPopupSanta,gingerbreadMan:makeGingerbreadMan
+ };
+ for(const [key,c] of Object.entries(d.cells)){
+  const [row,lane]=key.split(':').map(Number);
+  if(c.tile==='solid'||c.tile==='jump'){
+   solid(lane,row);if(c.tile==='jump'){jumps.add(lane+':'+row);const pad=makeJumpPad(course);pad.root.position.set(lane,0,-row);jumpPads.push({...pad,hit:-Infinity});}
+  }else if(c.tile){const dx=c.direction==='left'?-1:c.direction==='right'?1:0;makeSpecialTile(lane,row,c.tile,dx,dx===0?1:0);}
+  if(!c.object)continue;
+  if(c.object==='gem'){gems.push(mesh(new T.OctahedronGeometry(.23),gemMaterial,lane,.55,-row));continue;}
+  if(c.object==='hammer'){makeHammer(lane,row);continue;}
+  if(c.object==='rotatingLaser'){makeRotatingLaser(lane,row);continue;}
+  const group=new T.Group();group.position.set(lane,0,-row);group.rotation.y=(c.rotation||0)*Math.PI/2;course.add(group);
+  if(c.object==='cube')addClassicCube(group);
+  else if(c.object==='miniTree'||c.object==='mediumTree'||c.object==='largeTree'){const tree=(c.object==='miniTree'?createMiniTree():c.object==='mediumTree'?createMediumTree():createLargeTree()).tree;group.add(tree);}
+  else if(c.object==='mountain')makeMountain(group);
+  else {const maker=makers[c.object];if(maker){const model=maker(group);palms.push({row,animate:t=>{if(Math.abs(row-distance)<110)model.animate(t);}});}}
+  if(!c.decor){group.userData.customObject=true;obstacles.push({mesh:group,lane,row,moving:false});}
+ }
+ makeLevelPortal(course,'start',d.theme).position.z=0;
+ makeLevelPortal(course,'finish',customThemeAt(d,d.length)).position.z=-d.length;
+ groupCourseChunks();
+}
+function customObstacleHit(root:T.Object3D){let hit=false;root.updateWorldMatrix(true,true);const ballPoint=new T.Vector3(x,y,-distance),bounds=new T.Box3();root.traverseVisible(o=>{if(hit||!(o instanceof T.Mesh))return;const m=o.material;if(!Array.isArray(m)&&m.transparent&&m.opacity<.2)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();if(o.geometry.boundingBox){bounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);if(bounds.distanceToPoint(ballPoint)<BALL_RADIUS*.8)hit=true;}});return hit;}
 function buildCourse() {
   for (const child of [...course.children]) {
     course.remove(child);
@@ -521,8 +567,9 @@ function buildCourse() {
   lasers.length = 0;
   laserHazards.length=0;
   const level = levels[selected];
-  applyTheme(selected===4?10:selected===3?8:selected===2?6:selected===1?5:0);
+  applyTheme(initialLevelTheme(selected));
   length = level.length;
+  const custom=customDocs.get(selected);if(custom){buildCustomCourse(custom.definition);return;}
   const occupied = new Set<string>();
   const moverPlan=new Map<string,{kind:'move'|'auto';dx:number;dz:number;link?:number;tree?:boolean}>();
   const moverGaps=new Set<string>();
@@ -863,12 +910,7 @@ if(selected===4){
     const mountain=mesh(new T.ConeGeometry(2 + i % 4, height, 4), rockMat, side * (8 + i % 5), -5, -i * 4);
     if(selected===0)mountain.userData.weeklyTheme=forestThemeAt(i*4);
   }
-  for (const child of [...course.children]) {
-    const index = Math.floor(-child.position.z / 8);
-    let chunk = chunks.get(index);
-    if (!chunk) { chunk = new T.Group(); chunks.set(index, chunk); course.add(chunk); }
-    chunk.add(child);
-  }
+  groupCourseChunks();
 }
   // Group static and animated objects by their original track position.
 buildCourse();
@@ -883,7 +925,7 @@ let sensitivity=1;try{sensitivity=T.MathUtils.clamp(Number(localStorage.getItem(
 window.addEventListener('blur',()=>keys.clear());
 let best=0;
 try {
-  best=Number(localStorage.getItem('rollscape-best-' + selected)||0)||0;
+  best=Number(localStorage.getItem('rollscape-best-' + levelStorage(selected))||0)||0;
 }catch {
 }
 function showRecord() {
@@ -922,7 +964,7 @@ function selectLevel(index: number) {
   message.textContent = levels[selected].name;
   document.querySelector('#stars')!.textContent = '★'.repeat(levels[selected].stars) + '☆'.repeat(3 - levels[selected].stars);
   document.querySelector('#level-number')!.textContent = 'LEVEL';
-  try { best = Number(localStorage.getItem('rollscape-best-' + selected) || 0) || 0; } catch { best = 0; }
+  try { best = Number(localStorage.getItem('rollscape-best-' + levelStorage(selected)) || 0) || 0; } catch { best = 0; }
   showRecord();
   play.textContent = 'Play';
   progress.textContent = '0%'; 
@@ -934,7 +976,7 @@ const fade = document.querySelector<HTMLElement>('#level-fade')!;
 const ready = document.querySelector<HTMLElement>('#ready-overlay')!;
 async function enterLevel(index: number, entryCard?:HTMLElement) {
   if(transitioning)return;
-  if(entryCard&&index!==weeklyLevelIndex&&!currentReleases().some(r=>r.stage==='released'&&r.launch_enabled&&r.card?.level_key===levels[index].name))return;
+  if(entryCard&&index!==weeklyLevelIndex&&!currentReleases().some(r=>r.stage==='released'&&r.launch_enabled&&r.card?.level_key===levelIdentity(index)))return;
   transitioning=true;
   syncMenuAudio();
   stopLevelMusicPreview();
@@ -980,10 +1022,10 @@ function beginRun() {
   if (state !== 'ready' || transitioning) return;
   const analyticsRunId=crypto.randomUUID();
   analyticsRun={id:analyticsRunId,startedAt:performance.now()};
-  if(!debugRun)void trackLevelStart(levels[selected].name,analyticsRunId);
+  if(!debugRun)void trackLevelStart(levelIdentity(selected),analyticsRunId);
   state = 'playing';
-  portalLaunch=true;
-  keys.clear();drag=false;target=x=0;
+  portalLaunch=distance===0;
+  keys.clear();drag=false;target=x=createTest?.lane??0;
   if(selected===0){
     forestAudioFailed=false;
     void forestMusic.play().catch(()=>{forestAudioFailed=true;});
@@ -995,10 +1037,10 @@ function beginRun() {
 ready.onclick = beginRun;
 // Debug shortcuts are available only to verified RollScape admins.
 let DEBUG_TOOLS_ENABLED = false;
-void verifyAdmin().then(isAdmin => {
-  DEBUG_TOOLS_ENABLED = isAdmin;
+const adminVerification=verifyAdmin().then(isAdmin => {
+  DEBUG_TOOLS_ENABLED = isAdmin;return isAdmin;
 }).catch(() => {
-  DEBUG_TOOLS_ENABLED = false;
+  DEBUG_TOOLS_ENABLED = false;return false;
 });
 let debugPromptOpen=false;
 document.addEventListener('keydown',e=>{
@@ -1105,7 +1147,7 @@ const debugThemePanel=document.createElement('section');
 debugThemePanel.style.cssText='width:min(440px,90vw);max-height:85vh;overflow:auto;background:#172e40;color:white;padding:22px;border-radius:12px;box-shadow:0 12px 40px #0006;cursor:default';
 debugThemeMenu.append(debugThemePanel);document.body.append(debugThemeMenu);
 let themeResume=false;
-function normalRunTheme(){return selected===0?forestThemeAt(distance):selected===2?(distance>=210?7:6):selected===3?(distance>=240?9:8):selected===4?(distance>=237?11:10):activeTheme;}
+function normalRunTheme(){const custom=customDocs.get(selected);if(custom)return customThemeAt(custom.definition,distance);return selected===0?forestThemeAt(distance):selected===2?(distance>=210?7:6):selected===3?(distance>=240?9:8):selected===4?(distance>=237?11:10):activeTheme;}
 function closeDebugTheme(){
  debugThemeMenu.hidden=true;debugThemeMenu.style.display='none';
  if(themeResume&&state==='paused')pause();
@@ -1160,6 +1202,7 @@ function updateCheckpointGates(dt:number){
 function prepareCheckpoints(){
  for(const mark of checkpointMarks){mark.removeFromParent();const materials=new Set<T.MeshBasicMaterial>();mark.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();if(o.material instanceof T.MeshBasicMaterial)materials.add(o.material);}});for(const m of materials){m.map?.dispose();m.dispose();}}
  checkpointMarks.length=0;checkpoint=null;checkpointNext=20;
+ if(customDocs.get(selected)?.definition.checkpoints===false)return;
  for(const pct of [20,40,60,80]){
   const wanted=Math.round(length*pct/100);
   for(let row=wanted;row<wanted+20&&row<length-5;row++){
@@ -1213,13 +1256,14 @@ function start() {
   for(const pool of soundPool.values())for(const audio of pool){audio.pause();audio.currentTime=0;}
   for(const chunk of chunks.values())for(const child of chunk.children)child.userData.weeklySoundPlayed=false;
   clearDiamondPopups();
-  debugRun=false;
+  debugRun=!!createTest;
   portalLaunch=false;
   forestMusic.pause();forestMusic.currentTime=0;
   forestAudioFailed=false;lastForestPhrase=-1;forestAccent=0;
   switchPage('home');
-  applyTheme(selected===4?10:selected===3?8:selected===2?6:selected===1?5:0);
-  x=target=distance=0;
+  applyTheme(initialLevelTheme(selected));
+  distance=createTest?.row??0;x=target=createTest?.lane??0;
+  if(createTest)applyTheme(normalRunTheme());
   shake=finishTime=0;clearEffects();ball.scale.setScalar(1);
   y=BALL_RADIUS;
   vy=0;
@@ -1239,8 +1283,9 @@ function start() {
   document.body.classList.remove('playing');
   document.body.classList.add('ready');
   ready.hidden = false;
-  progress.textContent = '0%'; 
+  progress.textContent = Math.floor(distance/length*100)+'%'; 
   prepareCheckpoints();
+  if(createTest&&distance>0){for(const mark of checkpointMarks)if(-mark.position.z<distance){mark.visible=false;mark.userData.fade=.5;checkpointNext=Math.max(checkpointNext,mark.userData.checkpointPct+20);}}
   for (const chunk of chunks.values()) chunk.visible = true;
   for (const cannon of themeCannons) { cannon.fired = false; cannon.animate(0); }
   for (const hammer of hammers) hammer.pivot.rotation.z = hammerSwing(0, hammer.row);
@@ -1267,11 +1312,11 @@ function end(win:boolean) {
   state='ended';
   document.body.classList.remove('playing');
   const runPercent=Math.min(100,Math.floor(distance/length*100));
-  if(analyticsRun){const run=analyticsRun;analyticsRun=null;if(!debugRun)void trackLevelEnd(levels[selected].name,run.id,Math.round(performance.now()-run.startedAt),win?'completed':'failed',runPercent);}
+  if(analyticsRun){const run=analyticsRun;analyticsRun=null;if(!debugRun)void trackLevelEnd(levelIdentity(selected),run.id,Math.round(performance.now()-run.startedAt),win?'completed':'failed',runPercent);}
   const newRecord=!debugRun&&runPercent>best;
   if(!debugRun)best=Math.max(best,runPercent);
   try {
-    localStorage.setItem('rollscape-best-' + selected,String(best));
+    if(!debugRun)localStorage.setItem('rollscape-best-' + levelStorage(selected),String(best));
   }catch {
   }
   showRecord();
@@ -1281,11 +1326,11 @@ function end(win:boolean) {
     const panel=document.createElement('div');panel.id='complete-screen';
     const count=gems.filter(g=>!g.visible).length;
     const perfect=count===gems.length;
-    if(perfect&&!debugRun&&!usedCheckpoint&&gems.length>0)void recordPerfectRun(levels[selected].name);
+    if(perfect&&!debugRun&&!usedCheckpoint&&gems.length>0)void recordPerfectRun(levelIdentity(selected));
     panel.innerHTML='<section class="game-over-panel complete-panel" role="dialog" aria-modal="true" aria-labelledby="complete-title"><div class="game-over-level"></div><div class="complete-medal" aria-hidden="true">✓</div><h2 id="complete-title">LEVEL COMPLETE</h2><div class="game-over-percent">100%</div><div class="game-over-record">'+(debugRun?'DEBUG RUN':newRecord?'NEW BEST!':'LEVEL CLEARED')+'</div><div class="game-over-stats"><span class="game-over-diamond">◆</span> '+count+' / '+gems.length+'<small class="complete-diamond-label">'+(perfect?'ALL DIAMONDS COLLECTED':'DIAMONDS COLLECTED')+'</small></div><button data-replay>Play Again</button><button data-menu>Level Menu</button></section>';
     panel.querySelector('.game-over-level')!.textContent=levels[selected].name;
     document.body.append(panel);
-    panel.querySelector<HTMLButtonElement>('[data-menu]')!.onclick=()=>{forestMusic.pause();forestMusic.currentTime=0;panel.remove();clearEffects();clearDiamondPopups();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');};
+    panel.querySelector<HTMLButtonElement>('[data-menu]')!.onclick=()=>{if(createTest){exitCreateTest();return;}forestMusic.pause();forestMusic.currentTime=0;panel.remove();clearEffects();clearDiamondPopups();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');};
     panel.querySelector<HTMLButtonElement>('[data-replay]')!.onclick=()=>{forestMusic.pause();forestMusic.currentTime=0;panel.remove();void enterLevel(selected);};
     panel.querySelector<HTMLButtonElement>('[data-menu]')!.focus();
     return;
@@ -1297,7 +1342,7 @@ function end(win:boolean) {
   panel.querySelector('.game-over-level')!.textContent=levels[selected].name;
   document.body.append(panel);
   const retry=()=>{if(transitioning||!panel.isConnected)return;panel.remove();keys.clear();drag=false;void enterLevel(selected);};
-  const exit=()=>{if(transitioning||!panel.isConnected)return;panel.remove();keys.clear();drag=false;clearEffects();clearDiamondPopups();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');};
+  const exit=()=>{if(createTest){exitCreateTest();return;}if(transitioning||!panel.isConnected)return;panel.remove();keys.clear();drag=false;clearEffects();clearDiamondPopups();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');};
   panel.querySelector<HTMLButtonElement>('[data-retry]')!.onclick=retry;
   panel.querySelector<HTMLButtonElement>('[data-exit]')!.onclick=exit;
   if(checkpoint){const b=document.createElement('button');b.className='checkpoint-continue';b.textContent='Continue from checkpoint · '+Math.floor(checkpoint.distance/length*100)+'%';b.onclick=resumeCheckpoint;panel.querySelector('[data-retry]')!.before(b);b.focus();}else panel.querySelector<HTMLButtonElement>('[data-retry]')!.focus();
@@ -1311,7 +1356,7 @@ document.body.append(pauseScreen);
 pauseScreen.querySelector<HTMLButtonElement>('[data-resume]')!.onclick=()=>pause();
 pauseScreen.querySelector<HTMLButtonElement>('[data-restart]')!.onclick=()=>{pauseScreen.hidden=true;start();};
 pauseScreen.querySelector<HTMLButtonElement>('[data-exit]')!.onclick=()=>{
- pauseScreen.hidden=true;forestMusic.pause();forestMusic.currentTime=0;keys.clear();drag=false;clearDiamondPopups();clearEffects();
+ if(createTest){exitCreateTest();return;}pauseScreen.hidden=true;forestMusic.pause();forestMusic.currentTime=0;keys.clear();drag=false;clearDiamondPopups();clearEffects();
  setSideDebug(false);state='menu';ready.hidden=true;document.body.classList.remove('playing','ready');menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');
 };
 function pause() {
@@ -1370,7 +1415,7 @@ addEventListener('keydown',e=> {
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
 function saveRunProgress(){
  if(debugRun||length<=0||!['playing','paused','dying','celebrating'].includes(state))return;
- try{const key='rollscape-best-'+selected;const value=Math.max(best,Number(localStorage.getItem(key))||0,Math.min(100,Math.floor(distance/length*100)));localStorage.setItem(key,String(value));}catch{}
+ try{const key='rollscape-best-'+levelStorage(selected);const value=Math.max(best,Number(localStorage.getItem(key))||0,Math.min(100,Math.floor(distance/length*100)));localStorage.setItem(key,String(value));}catch{}
 }
 function suspendRun(){
  keys.clear();drag=false;sideDrag=false;target=x;
@@ -1464,6 +1509,7 @@ function frame(now:number) {
         if(phrase>0){forestAccent=Math.max(forestAccent,.65);if(phrase%4===0)shake=Math.max(shake,.075);}
       }
     }else distance+=levels[selected].speed*dt;
+    const custom=customDocs.get(selected);if(custom&&debugThemeOverride===null){const next=customThemeAt(custom.definition,distance);if(activeTheme!==next)applyTheme(next);}
     captureCheckpoint();
     const simDt=selected===0&&!forestAudioFailed&&!forestMusic.ended
       ?Math.min(.04,Math.max(0,(distance-previousDistance)/levels[selected].speed)):dt;
@@ -1545,7 +1591,7 @@ function frame(now:number) {
       gem.rotation.y = distance / levels[selected].speed * 3.5;
       gem.rotation.z = Math.sin(distance * 0.9 + gem.position.z) * 0.18;
       gem.position.y = 0.55 + Math.sin(distance * 1.4 + gem.position.z) * 0.12;
-      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;try{if(!debugRun){const key='rollscape-diamonds-'+selected;localStorage.setItem(key,String(Math.max(Number(localStorage.getItem(key))||0,gems.filter(g=>!g.visible).length)));}}catch{}showDiamondPickup(gem.position,gems.filter(g=>!g.visible).length);playSound('pickup');burst(gem.position,16);}
+      if (gem.visible && Math.abs(gem.position.z + distance) < 0.65 && Math.abs(gem.position.x - x) < 0.62 && Math.abs(gem.position.y-y)<0.65){gem.visible=false;try{if(!debugRun){const key='rollscape-diamonds-'+levelStorage(selected);localStorage.setItem(key,String(Math.max(Number(localStorage.getItem(key))||0,gems.filter(g=>!g.visible).length)));}}catch{}showDiamondPickup(gem.position,gems.filter(g=>!g.visible).length);playSound('pickup');burst(gem.position,16);}
     }
     for (const laser of lasers) {
       if (laser.row < distance - 14 || laser.row > distance + (selected===0?32:100)) continue;
@@ -1601,7 +1647,7 @@ function frame(now:number) {
         o.mesh.position.x = o.lane + Math.sin(distance * 0.7 + o.row) * 0.65;
         o.mesh.rotation.y = Math.sin(distance * 0.7 + o.row) * 0.12;
       }
-      if(state === 'playing' && sphereBox(o.mesh.position.x,o.mesh.userData.roller?.43:.48,-o.row,o.mesh.userData.roller?.43:selected===0?.27:.40,o.mesh.userData.roller?.43:.48,o.mesh.userData.roller?.22:selected===0?.29:.40)) {
+      if(state === 'playing' && (o.mesh.userData.customObject?(Math.abs(o.row-distance)<9&&customObstacleHit(o.mesh)):sphereBox(o.mesh.position.x,o.mesh.userData.roller?.43:.48,-o.row,o.mesh.userData.roller?.43:selected===0?.27:.40,o.mesh.userData.roller?.43:.48,o.mesh.userData.roller?.22:selected===0?.29:.40))) {
         end(false);
         break;
       }
@@ -1970,7 +2016,7 @@ function switchPage(page: MenuPage) {
   if (page === 'models'||page==='effects') {
     applyTheme(libraryTheme);
     showLibrary();
-  } else applyTheme(selected===4?10:selected===3?8:selected===2?6:selected===1?5:0);
+  } else applyTheme(initialLevelTheme(selected));
 }
 let levelMusicPreview:HTMLAudioElement|null=null;
 let levelMusicButton:HTMLButtonElement|null=null;
@@ -2016,7 +2062,7 @@ function renderLevels() {
   renderedReleaseSignature=releaseSignature();
   const list = document.querySelector<HTMLElement>('#level-list')!;
   list.replaceChildren();
-  const entries:{id:string;index:number;release?:PublicRelease}[]=[{id:'forest',index:weeklyLevelIndex},...currentReleases().map(r=>({id:r.id,index:levels.findIndex(l=>l.name===r.card?.level_key),release:r}))];
+  const entries:{id:string;index:number;release?:PublicRelease}[]=[{id:'forest',index:weeklyLevelIndex},...currentReleases().map(r=>({id:r.id,index:levels.findIndex((_,i)=>levelIdentity(i)===r.card?.level_key),release:r}))];
   const viewport=document.createElement('div');viewport.className='level-carousel';
   const track=document.createElement('div');track.className='level-carousel-track';track.style.width=(entries.length*100)+'%';viewport.append(track);
   const counter=document.createElement('div');counter.className='level-carousel-counter';
@@ -2048,7 +2094,8 @@ function renderLevels() {
     const {index,release}=entry;
     const slide=document.createElement('div');slide.className='level-carousel-slide';slide.style.width=100/entries.length+'%';track.append(slide);
     const wrapper=document.createElement('div');wrapper.className='weekly-card-wrap';slide.append(wrapper);
-    const playable=!release||(release.stage==='released'&&release.launch_enabled&&index>0);
+    const key=release?.card?.level_key||'Forest';const customKey=isCustomKey(key);
+    const playable=!release||(release.stage==='released'&&release.launch_enabled&&(index>0||customKey));
     const revealed=!!release?.card&&(release.stage==='revealed'||release.stage==='released');
     const card=document.createElement(playable?'button':'div');card.className='level-entry'+(playable&&index===selected?' active':'')+(!playable?' upcoming-card':'');wrapper.append(card);
     const name=document.createElement('strong');name.className='weekly-name';name.textContent=release?(revealed?release.card!.title:'COMING SOON'):levels[index].name;
@@ -2065,10 +2112,10 @@ function renderLevels() {
       else if(release!.stage==='released'){const locked=document.createElement('strong');locked.textContent='GAMEPLAY COMING SOON';locked.className='upcoming-caption';card.append(locked);}
       continue;
     }
-    let saved=0,diamonds=0;try{saved=Number(localStorage.getItem('rollscape-best-'+index))||0;diamonds=Number(localStorage.getItem('rollscape-diamonds-'+index))||0;}catch{}
+    let saved=0,diamonds=0;const storageKey=customKey?key:String(index);try{saved=Number(localStorage.getItem('rollscape-best-'+storageKey))||0;diamonds=Number(localStorage.getItem('rollscape-diamonds-'+storageKey))||0;}catch{}
     const score=document.createElement('div');score.className='weekly-score';score.textContent=saved+'%';
-    const gems=document.createElement('div');gems.className='weekly-diamonds';gems.innerHTML='<svg viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M7 1h18l7 9-16 18L0 10z"/><path fill="none" stroke="#17465e" stroke-width="1.5" d="M0 10h32M7 1l4 9 5 18 5-18 4-9M11 10l5-9 5 9"/></svg><span>'+diamonds+'<small>/20</small></span>';card.append(score,gems);
-    card.onclick=()=>void enterLevel(index,card);
+    const gems=document.createElement('div');gems.className='weekly-diamonds';gems.innerHTML='<svg viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M7 1h18l7 9-16 18L0 10z"/><path fill="none" stroke="#17465e" stroke-width="1.5" d="M0 10h32M7 1l4 9 5 18 5-18 4-9M11 10l5-9 5 9"/></svg><span>'+diamonds+'<small>'+(customKey?(customDocs.has(index)?'/'+customStats(customDocs.get(index)!.definition).gems:''):'/20')+'</small></span>';card.append(score,gems);
+    card.onclick=async()=>{if(!customKey){void enterLevel(index,card);return;}if(card.dataset.loading)return;card.dataset.loading='true';try{const build=await fetchCustomBuild(request,key);const i=registerCustomLevel(build);await enterLevel(i,card);}catch(e){alert(e instanceof Error?e.message:String(e));}finally{delete card.dataset.loading;}};
     if(!release){
       const forestTimer=document.createElement('div');forestTimer.id='forest-release-timer';forestTimer.style.cssText='display:none;align-items:center;justify-content:center;gap:8px;margin:10px auto 0;color:#bceee8;font-size:12px;font-weight:700;letter-spacing:.08em';
       const label=document.createElement('span');label.textContent='NEW LEVEL IN';const clock=document.createElement('span');clock.style.cssText='color:#ffe49a;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap';forestTimer.append(label,clock);card.append(forestTimer);
@@ -2085,8 +2132,8 @@ function renderLevels() {
 
       wrapper.append(cd);
     }
-    const rating=mountWeeklyRating(levels[index].name);rating.classList.add('level-rating-corner');rating.dataset.slide=entry.id;ratingPanels.push(rating);list.append(rating);
-    const star=document.createElement('div');star.style.cssText='color:#ffd66b;font-weight:800;text-align:center;margin:8px';star.textContent='★ — Perfect Runs';slide.append(star);void perfectCount(levels[index].name).then(n=>{star.textContent='★ '+n+' Perfect Runs';}).catch(()=>{star.textContent='★ Perfect Runs unavailable';});
+    const rating=mountWeeklyRating(key);rating.classList.add('level-rating-corner');rating.dataset.slide=entry.id;ratingPanels.push(rating);list.append(rating);
+    const star=document.createElement('div');star.style.cssText='color:#ffd66b;font-weight:800;text-align:center;margin:8px';star.textContent='★ — Perfect Runs';slide.append(star);void perfectCount(key).then(n=>{star.textContent='★ '+n+' Perfect Runs';}).catch(()=>{star.textContent='★ Perfect Runs unavailable';});
   }
   const status=document.createElement('small');status.className='release-feed-status';
   if(!releaseFeedReady)status.textContent=releaseFeedError?'Release schedule unavailable. Retrying…':'Loading releases…';
@@ -2228,10 +2275,24 @@ document.querySelector<HTMLButtonElement>('#reset-view')!.onclick=()=>{targetOrb
 switchPage('home');
 menu.hidden=false;
 void pollReleases(true);
-void trackGameOpen();
+if(!createTestToken)void trackGameOpen();
 const changelogButton=document.createElement('button');changelogButton.id='open-changelog';changelogButton.textContent='Bekijk wijzigingen';changelogButton.onclick=()=>void openChangelog().catch(console.warn);settingsPage.querySelector('.somtoday-note')?.append(changelogButton);
 const splash=document.querySelector<HTMLElement>('#startup-splash');
-if(splash){const delay=Math.max(0,2720-performance.now());window.setTimeout(()=>{splash.classList.add('startup-done');window.setTimeout(()=>{splash.remove();void openChangelog(true).catch(console.warn);},280);},delay);}
+if(splash){const delay=Math.max(0,2720-performance.now());window.setTimeout(()=>{splash.classList.add('startup-done');window.setTimeout(()=>{splash.remove();if(!createTestToken)void openChangelog(true).catch(console.warn);},280);},delay);}
+function exitCreateTest(){window.close();setTimeout(()=>location.assign(new URL('admin/?tab=create',document.baseURI).href),150);}
+if(createTestToken)void (async()=>{
+ try{
+  if(!await adminVerification)throw Error('Admin access required.');
+  if(!/^[a-f0-9-]{36}$/.test(createTestToken))throw Error('Invalid test session.');
+  const key=CUSTOM_TEST_KEY+':'+createTestToken,raw=localStorage.getItem(key);localStorage.removeItem(key);
+  if(!raw)throw Error('Test session expired. Open Test from Create again.');
+  const p=JSON.parse(raw) as TestPayload&{created:number};validateDocument(p.definition,true);
+  if(!Number.isFinite(p.created)||Date.now()-p.created>120000||typeof p.name!=='string'||!Number.isInteger(p.row)||p.row<0||p.row>=p.definition.length||!Number.isInteger(p.lane)||Math.abs(p.lane)>2)throw Error('Invalid test data.');
+  createTest=p;const index=registerCustomLevel({level_id:'test',level_key:'create-test',name:p.name,definition:p.definition,updated_at:''});
+  const badge=document.createElement('button');badge.textContent='CREATE TEST · Exit';badge.style.cssText='position:fixed;z-index:300;top:15px;left:50%;transform:translateX(-50%);background:#173d49;color:#caedaf;border:1px solid #85b998;padding:8px 14px;border-radius:6px;cursor:pointer';badge.onclick=exitCreateTest;document.body.append(badge);
+  document.querySelector('#startup-splash')?.remove();await enterLevel(index);
+ }catch(e){alert(e instanceof Error?e.message:String(e));exitCreateTest();}
+})();
 const requestedTool=new URLSearchParams(location.search).get('adminTool');
 if(requestedTool==='models'||requestedTool==='effects')void verifyAdmin().then(ok=>{if(!ok){location.replace(new URL('admin/',document.baseURI).href);return;}adminToolsAllowed=true;const nav=menu.querySelector('.menu-nav');if(modelsTab)nav?.append(modelsTab);if(effectsTab)nav?.append(effectsTab);const back=document.createElement('button');back.textContent='Admin';back.onclick=()=>location.assign(new URL('admin/',document.baseURI).href);nav?.append(back);if(modelsTab)modelsTab.onclick=()=>switchPage('models');if(effectsTab)effectsTab.onclick=()=>switchPage('effects');switchPage(requestedTool);});
 

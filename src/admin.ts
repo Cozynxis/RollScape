@@ -1,3 +1,4 @@
+import './createEditor.css';
 import './releasePlanner.css';
 import './style.css';
 import {mountAdmin} from './suggestions';
