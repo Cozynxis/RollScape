@@ -537,7 +537,7 @@ function buildCustomCourse(d:LevelDocument){
   if(c.object==='cube')addClassicCube(group);
   else if(c.object==='miniTree'||c.object==='mediumTree'||c.object==='largeTree'){const tree=(c.object==='miniTree'?createMiniTree():c.object==='mediumTree'?createMediumTree():createLargeTree()).tree;group.add(tree);}
   else if(c.object==='mountain')makeMountain(group);
-  else {const maker=makers[c.object];if(maker){const model=maker(group);palms.push({row,animate:t=>{if(Math.abs(row-distance)<110)model.animate(t);}});}}
+  else {const maker=makers[c.object];if(maker){const model=maker(group);const index=({palm:13,cactus:15,scorpion:16,camel:18,themeCannon:11,laserTower:14,crusher:52} as Record<string,number>)[c.object];let previous=-1,wasFiring=false;palms.push({row,animate:t=>{if(Math.abs(row-distance)>=110)return;const time=t*(index===undefined?1:modelSpeed(index));const firing=index===undefined?model.animate(time):atModelSpeed(index,()=>model.animate(time));if(index!==undefined){if(state==='playing'&&Math.abs(row-distance)<18&&time>previous&&time-previous<.5)atModelSpeed(index,()=>{previewCue(index,previous,time);if((index===11||index===14)&&firing&&!wasFiring)playSound('explosion');});previous=time;wasFiring=!!firing;}}});}}
   if(!c.decor){group.userData.customObject=true;obstacles.push({mesh:group,lane,row,moving:false});}
  }
  makeLevelPortal(course,'start',d.theme).position.z=0;
