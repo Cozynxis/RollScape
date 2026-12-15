@@ -1,4 +1,5 @@
-import {mountSuggestions,mountWeeklyRating,verifyAdmin,mountRankings,recordPerfectRun,perfectCount,openChangelog,trackGameOpen,trackLevelStart,trackLevelEnd} from './suggestions';
+import {currentReleases,refreshReleases,releaseNow,releaseCover,coverFallback,formatCountdown,stageAt,PublicRelease} from './releases';
+import {mountSuggestions,mountWeeklyRating,verifyAdmin,mountRankings,recordPerfectRun,perfectCount,openChangelog,trackGameOpen,trackLevelStart,trackLevelEnd,request} from './suggestions';
 import {makeFirework,FIREWORK_DURATION} from './effects/firework';
 import { makeCrusher } from './models/crusher';
 import { makeLightBeam } from './models/lightBeam';
@@ -889,33 +890,29 @@ function showRecord() {
   record.textContent='Best: '+best+'%';
 }
 showRecord();
-// Weekly release schedule: Monday noon in Europe/Amsterdam, independent of player timezone.
+// Release planner uses absolute server-backed dates rather than a weekly reset.
 const weeklyClock=document.createElement('div');
 weeklyClock.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.06em;color:#d9eaff;margin:8px 0;font-variant-numeric:tabular-nums';
 document.querySelector('#level-number')?.insertAdjacentElement('afterend',weeklyClock);
-const weeklyZone=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Amsterdam',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
-function weeklyLocal(ms:number){
-  const p=Object.fromEntries(weeklyZone.formatToParts(ms).map(v=>[v.type,v.value]));
-  return Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second);
-}
+let lastReleasePoll=0, releaseFeedReady=false, releaseFeedError=false, renderedReleaseSignature='';
 function updateWeeklyClock(){
-  const now=Date.now(),local=weeklyLocal(now),day=new Date(local).getUTCDay();
-  const midnight=Math.floor(local/86400000)*86400000;
-  let days=(8-day)%7;
-  const firstRelease=Date.UTC(2026,11,21,12);
-  if(local<firstRelease)days=Math.round((Date.UTC(2026,11,21)-midnight)/86400000);
-  if(days===0&&local>=midnight+43200000)days=7;
-  const wall=midnight+days*86400000+43200000;
-  let release=wall;
-  for(let i=0;i<3;i++)release+=wall-weeklyLocal(release);
-  const seconds=Math.max(0,Math.floor((release-now)/1000));
-  const pad=(n:number)=>String(n).padStart(2,'0');
-  const label=days===0?pad(Math.floor(seconds/3600))+':'+pad(Math.floor(seconds/60)%60)+':'+pad(seconds%60):Math.floor(seconds/86400)+'d '+Math.floor(seconds/3600)%24+'h';
-  weeklyClock.textContent='NEW LEVEL IN  ·  '+label;
-  document.querySelectorAll<HTMLElement>('.weekly-card-clock').forEach(el=>{el.textContent=label;});
+  const now=releaseNow();
+  const next=currentReleases().find(r=>r.stage==='countdown'||r.stage==='revealed');
+  weeklyClock.textContent=next?'NEW LEVEL IN  ·  '+formatCountdown(next.release_at,now):'';
+  document.querySelectorAll<HTMLElement>('[data-release-clock]').forEach(el=>{
+    const at=el.dataset.releaseClock;if(at)el.textContent=Date.parse(at)<=now?'SOON':formatCountdown(at,now);
+  });
+  const forestTimer=document.querySelector<HTMLElement>('#forest-release-timer');
+  if(forestTimer){forestTimer.hidden=!next;forestTimer.style.display=next?'flex':'none';const clock=forestTimer.querySelector('span:last-child');if(clock&&next)clock.textContent=formatCountdown(next.release_at,now);}
 }
-updateWeeklyClock();
-window.setInterval(updateWeeklyClock,1000);
+function releaseSignature(){return JSON.stringify(currentReleases())+'|'+releaseFeedReady+'|'+releaseFeedError;}
+async function pollReleases(force=false){
+  if(!force&&Date.now()-lastReleasePoll<5000)return;
+  lastReleasePoll=Date.now();
+  try{await refreshReleases(request,true);releaseFeedReady=true;releaseFeedError=false;}catch{releaseFeedError=true;}
+  if(currentPage==='levels'&&state==='menu'&&!menu.hidden&&!transitioning&&releaseSignature()!==renderedReleaseSignature)renderLevels();
+  updateWeeklyClock();
+}
 function selectLevel(index: number) {
   selected = (index + levels.length) % levels.length;
   buildCourse();
@@ -937,6 +934,7 @@ const fade = document.querySelector<HTMLElement>('#level-fade')!;
 const ready = document.querySelector<HTMLElement>('#ready-overlay')!;
 async function enterLevel(index: number, entryCard?:HTMLElement) {
   if(transitioning)return;
+  if(entryCard&&index!==weeklyLevelIndex&&!currentReleases().some(r=>r.stage==='released'&&r.launch_enabled&&r.card?.level_key===levels[index].name))return;
   transitioning=true;
   syncMenuAudio();
   stopLevelMusicPreview();
@@ -1966,7 +1964,7 @@ function switchPage(page: MenuPage) {
     const visiblePage=document.querySelector<HTMLElement>('[data-page="'+(page==='effects'?'models':page)+'"]');
     if(visiblePage){visiblePage.getAnimations().forEach(a=>a.cancel());visiblePage.animate([{opacity:.65,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:120,easing:'ease-out'});}
   }
-  if (page === 'levels') renderLevels();
+  if (page === 'levels') {renderLevels();void pollReleases();}
   if(page==='suggestions')void loadSuggestions();
   if(page==='leaderboards')void loadRankings();
   if (page === 'models'||page==='effects') {
@@ -2012,67 +2010,68 @@ function stopLevelMusicPreview(){
   syncMenuAudio();
 }
 let levelCarouselIndex=0;
+let activeReleaseSlide='forest';
 function renderLevels() {
   stopLevelMusicPreview();
-  const list = document.querySelector('#level-list')!;
+  renderedReleaseSignature=releaseSignature();
+  const list = document.querySelector<HTMLElement>('#level-list')!;
   list.replaceChildren();
+  const entries:{id:string;index:number;release?:PublicRelease}[]=[{id:'forest',index:weeklyLevelIndex},...currentReleases().map(r=>({id:r.id,index:levels.findIndex(l=>l.name===r.card?.level_key),release:r}))];
   const viewport=document.createElement('div');viewport.className='level-carousel';
-  const track=document.createElement('div');track.className='level-carousel-track';viewport.append(track);
-  const first=document.createElement('div');first.className='level-carousel-slide';track.append(first);
-  const next=document.createElement('div');next.className='level-carousel-slide upcoming-slide';track.append(next);
+  const track=document.createElement('div');track.className='level-carousel-track';track.style.width=(entries.length*100)+'%';viewport.append(track);
   const counter=document.createElement('div');counter.className='level-carousel-counter';
   const prev=document.createElement('button');prev.className='level-carousel-arrow previous';prev.textContent='‹';prev.setAttribute('aria-label','Previous level');
   const forward=document.createElement('button');forward.className='level-carousel-arrow forward';forward.textContent='›';forward.setAttribute('aria-label','Next level');
   list.append(viewport,prev,forward,counter);
-  next.innerHTML='<div class="weekly-card-wrap"><div class="level-entry upcoming-card"><strong class="weekly-name">COMING SOON</strong><div class="level-art has-cover upcoming-art"><span>?</span></div><div class="upcoming-caption">NEW LEVEL</div><div class="weekly-card-clock"></div><div class="upcoming-reveal"><span class="upcoming-reveal-label">LEVELKAART REVEALED IN</span><strong class="upcoming-reveal-timer">3D 00:00:00</strong></div></div></div>';
-  const revealTimer=next.querySelector<HTMLElement>('.upcoming-reveal-timer')!;
-  const revealAt=Date.now()+3*24*60*60*1000;
-  const updateRevealTimer=()=>{
-    const remaining=Math.max(0,revealAt-Date.now());
-    const days=Math.floor(remaining/86400000);
-    const hours=Math.floor(remaining%86400000/3600000);
-    const minutes=Math.floor(remaining%3600000/60000);
-    const seconds=Math.floor(remaining%60000/1000);
-    revealTimer.textContent=remaining<=0?'BINNENKORT BESCHIKBAAR':days+'D '+String(hours).padStart(2,'0')+':'+String(minutes).padStart(2,'0')+':'+String(seconds).padStart(2,'0');
-  };
-  updateRevealTimer();
-  const revealInterval=window.setInterval(()=>{
-    if(!revealTimer.isConnected){window.clearInterval(revealInterval);return;}
-    updateRevealTimer();
-  },1000);
+  const ratingPanels:HTMLElement[]=[];
   const setIndex=(index:number,animate=true)=>{
-    levelCarouselIndex=Math.max(0,Math.min(1,index));
+    levelCarouselIndex=Math.max(0,Math.min(entries.length-1,index));activeReleaseSlide=entries[levelCarouselIndex].id;
     track.style.transitionDuration=animate?'360ms':'0ms';
-    track.style.transform='translateX(-'+levelCarouselIndex*50+'%)';
-    counter.textContent=String(levelCarouselIndex+1).padStart(2,'0')+' / 02';
-    prev.disabled=levelCarouselIndex===0;forward.disabled=levelCarouselIndex===1;
-    menu.classList.toggle('upcoming-level-background',levelCarouselIndex===1);
-    const ratingPanel=list.querySelector<HTMLElement>('.level-rating-corner');if(ratingPanel)ratingPanel.hidden=levelCarouselIndex!==0;if(levelCarouselIndex===1)stopLevelMusicPreview();
+    track.style.transform='translateX(-'+levelCarouselIndex*100/entries.length+'%)';
+    counter.textContent=String(levelCarouselIndex+1).padStart(2,'0')+' / '+String(entries.length).padStart(2,'0');
+    prev.disabled=levelCarouselIndex===0;forward.disabled=levelCarouselIndex===entries.length-1;
+    prev.hidden=forward.hidden=entries.length===1;
+    menu.classList.toggle('upcoming-level-background',levelCarouselIndex!==0);
+    ratingPanels.forEach(panel=>panel.hidden=panel.dataset.slide!==activeReleaseSlide);
+    if(levelCarouselIndex!==0)stopLevelMusicPreview();
   };
   prev.onclick=()=>setIndex(levelCarouselIndex-1);forward.onclick=()=>setIndex(levelCarouselIndex+1);
   let wheelAt=0;viewport.onwheel=e=>{if(Math.abs(e.deltaX)+Math.abs(e.deltaY)<8)return;e.preventDefault();if(performance.now()-wheelAt<450)return;wheelAt=performance.now();setIndex(levelCarouselIndex+Math.sign(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY));};
   let touchX=0;viewport.addEventListener('touchstart',e=>{touchX=e.touches[0].clientX;},{passive:true});viewport.addEventListener('touchend',e=>{const delta=touchX-e.changedTouches[0].clientX;if(Math.abs(delta)>45)setIndex(levelCarouselIndex+Math.sign(delta));});
-  setIndex(levelCarouselIndex,false);
-  [weeklyLevelIndex].forEach(index => {
-    const level=levels[index];
-    const card = document.createElement('button');
-    card.className = 'level-entry' + (index === selected ? ' active' : '');
-    let saved = 0;
-    try { saved = Number(localStorage.getItem('rollscape-best-' + index)) || 0; } catch {}
-    let diamonds=0;try{diamonds=Number(localStorage.getItem('rollscape-diamonds-'+index))||0;}catch{}
-    card.innerHTML = '<strong class="weekly-name">'+level.name+'</strong><div class="level-art has-cover"></div><div class="weekly-score">'+saved+'%</div><div class="weekly-diamonds"><svg viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M7 1h18l7 9-16 18L0 10z"/><path fill="none" stroke="#17465e" stroke-width="1.5" d="M0 10h32M7 1l4 9 5 18 5-18 4-9M11 10l5-9 5 9"/></svg><span>'+diamonds+'<small>/20</small></span></div>';
-    const cover=card.querySelector<HTMLElement>('.level-art')!;
-    const image=new Image();image.alt=level.name+' level cover';
-    image.decoding='async';image.onload=()=>{cover.replaceChildren(image);};
-    image.src=new URL('Levelcovers/'+level.name+'.png',document.baseURI).href;
-    card.onclick = () => { void enterLevel(index,card); };
-    card.style.position='relative';
-    const timer=document.createElement('div');timer.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;margin:10px auto 0;color:#bceee8;font-size:12px;font-weight:700;letter-spacing:.08em';
-    const caption=document.createElement('span');caption.textContent='NEW LEVEL IN';timer.append(caption);
-    const clock=document.createElement('span');clock.className='weekly-card-clock';
-    clock.style.cssText='color:#ffe49a;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap';
-    timer.append(clock);card.append(timer);
-    const wrapper=document.createElement('div');wrapper.className='weekly-card-wrap';
+  const timer=(label:string,at:string)=>{
+    const box=document.createElement('div');box.className='upcoming-reveal';
+    const caption=document.createElement('span');caption.className='upcoming-reveal-label';caption.textContent=label;
+    const countdown=document.createElement('strong');countdown.className='upcoming-reveal-timer';countdown.dataset.releaseClock=at;countdown.textContent=formatCountdown(at,releaseNow());
+    box.append(caption,countdown);return box;
+  };
+  for(const entry of entries){
+    const {index,release}=entry;
+    const slide=document.createElement('div');slide.className='level-carousel-slide';slide.style.width=100/entries.length+'%';track.append(slide);
+    const wrapper=document.createElement('div');wrapper.className='weekly-card-wrap';slide.append(wrapper);
+    const playable=!release||(release.stage==='released'&&release.launch_enabled&&index>0);
+    const revealed=!!release?.card&&(release.stage==='revealed'||release.stage==='released');
+    const card=document.createElement(playable?'button':'div');card.className='level-entry'+(playable&&index===selected?' active':'')+(!playable?' upcoming-card':'');wrapper.append(card);
+    const name=document.createElement('strong');name.className='weekly-name';name.textContent=release?(revealed?release.card!.title:'COMING SOON'):levels[index].name;
+    const art=document.createElement('div');art.className='level-art has-cover';card.append(name,art);
+    if(!release||revealed){
+      const image=new Image();image.alt=name.textContent+' level cover';image.decoding='async';image.src=coverFallback(release?.card?.level_key||levels[index].name);art.append(image);
+      if(release)void releaseCover(request,release).then(cover=>{if(cover)image.src=cover;});
+    }else{art.classList.add('upcoming-art');const mark=document.createElement('span');mark.textContent='?';art.append(mark);}
+    if(!playable){
+      const caption=document.createElement('div');caption.className='upcoming-caption';caption.textContent=revealed?'COMING SOON':'NEW LEVEL';card.append(caption);
+      if(revealed&&release!.card?.description){const desc=document.createElement('p');desc.className='release-description';desc.textContent=release!.card.description;card.append(desc);}
+      if(release!.stage==='countdown')card.append(timer('LEVEL CARD REVEALED IN',release!.reveal_at));
+      else if(release!.stage==='revealed')card.append(timer('LEVEL RELEASES IN',release!.release_at));
+      else if(release!.stage==='released'){const locked=document.createElement('strong');locked.textContent='GAMEPLAY COMING SOON';locked.className='upcoming-caption';card.append(locked);}
+      continue;
+    }
+    let saved=0,diamonds=0;try{saved=Number(localStorage.getItem('rollscape-best-'+index))||0;diamonds=Number(localStorage.getItem('rollscape-diamonds-'+index))||0;}catch{}
+    const score=document.createElement('div');score.className='weekly-score';score.textContent=saved+'%';
+    const gems=document.createElement('div');gems.className='weekly-diamonds';gems.innerHTML='<svg viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M7 1h18l7 9-16 18L0 10z"/><path fill="none" stroke="#17465e" stroke-width="1.5" d="M0 10h32M7 1l4 9 5 18 5-18 4-9M11 10l5-9 5 9"/></svg><span>'+diamonds+'<small>/20</small></span>';card.append(score,gems);
+    card.onclick=()=>void enterLevel(index,card);
+    if(!release){
+      const forestTimer=document.createElement('div');forestTimer.id='forest-release-timer';forestTimer.style.cssText='display:none;align-items:center;justify-content:center;gap:8px;margin:10px auto 0;color:#bceee8;font-size:12px;font-weight:700;letter-spacing:.08em';
+      const label=document.createElement('span');label.textContent='NEW LEVEL IN';const clock=document.createElement('span');clock.style.cssText='color:#ffe49a;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap';forestTimer.append(label,clock);card.append(forestTimer);
     const cd=document.createElement('button');cd.type='button';cd.className='level-music-button';cd.setAttribute('aria-label','Play level music');cd.setAttribute('aria-pressed','false');cd.title='Preview level music';
     cd.innerHTML='<span class="music-disc" aria-hidden="true"><svg viewBox="0 0 48 48" width="100%" height="100%"><circle cx="24" cy="24" r="22" fill="#c1ccce"/><circle cx="24" cy="24" r="9" fill="#19333c"/><circle cx="24" cy="24" r="3" fill="#c1ccce"/><g fill="none" stroke="#60767c" stroke-width="1.5" stroke-linecap="round"><path d="M31 7a19 19 0 0 1 10 10M29 11a15 15 0 0 1 8 8M28 15a10 10 0 0 1 5 5M17 41A19 19 0 0 1 7 31M19 37a15 15 0 0 1-8-8M20 33a10 10 0 0 1-5-5"/></g></svg></span><span class="music-note note-one" aria-hidden="true">♪</span><span class="music-note note-two" aria-hidden="true">♫</span>';
     cd.onclick=()=>{
@@ -2083,10 +2082,26 @@ function renderLevels() {
       audio.onended=()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();};
       void audio.play().catch(()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();});
     };
-    wrapper.append(card,cd);const rating=mountWeeklyRating(level.name);const star=document.createElement('div');star.style.cssText='color:#ffd66b;font-weight:800;text-align:center;margin:8px';star.textContent='★ — Perfect Runs';first.append(wrapper,star);rating.classList.add('level-rating-corner');list.append(rating);rating.hidden=levelCarouselIndex!==0;void perfectCount(level.name).then(n=>{star.textContent='★ '+n+' Perfect Runs';}).catch(()=>{star.textContent='★ Perfect Runs unavailable';});
-    updateWeeklyClock();
-  });
+
+      wrapper.append(cd);
+    }
+    const rating=mountWeeklyRating(levels[index].name);rating.classList.add('level-rating-corner');rating.dataset.slide=entry.id;ratingPanels.push(rating);list.append(rating);
+    const star=document.createElement('div');star.style.cssText='color:#ffd66b;font-weight:800;text-align:center;margin:8px';star.textContent='★ — Perfect Runs';slide.append(star);void perfectCount(levels[index].name).then(n=>{star.textContent='★ '+n+' Perfect Runs';}).catch(()=>{star.textContent='★ Perfect Runs unavailable';});
+  }
+  const status=document.createElement('small');status.className='release-feed-status';
+  if(!releaseFeedReady)status.textContent=releaseFeedError?'Release schedule unavailable. Retrying…':'Loading releases…';
+  else if(releaseFeedError)status.textContent='Release schedule offline. Retrying…';
+  if(status.textContent)list.append(status);
+  const preserved=entries.findIndex(e=>e.id===activeReleaseSlide);
+  setIndex(preserved<0?0:preserved,false);updateWeeklyClock();
 }
+window.setInterval(()=>{
+  updateWeeklyClock();
+  if(document.hidden)return;
+  const boundary=currentReleases().some(r=>stageAt(r,releaseNow())!==r.stage);
+  if(Date.now()-lastReleasePoll>=(boundary?5000:30000))void pollReleases();
+},1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pollReleases(true);});
 const library=document.querySelector<HTMLElement>('#model-list')!;
 const viewer=document.querySelector<HTMLElement>('#model-viewer')!;
 const themePanel=document.querySelector<HTMLElement>('#theme-panel')!;
@@ -2212,6 +2227,7 @@ previewCanvas.addEventListener('wheel',e=>{e.preventDefault();const unit=e.delta
 document.querySelector<HTMLButtonElement>('#reset-view')!.onclick=()=>{targetOrbit=.65;targetElevation=.35;targetZoom=1;targetPan.set(0,0,0);};
 switchPage('home');
 menu.hidden=false;
+void pollReleases(true);
 void trackGameOpen();
 const changelogButton=document.createElement('button');changelogButton.id='open-changelog';changelogButton.textContent='Bekijk wijzigingen';changelogButton.onclick=()=>void openChangelog().catch(console.warn);settingsPage.querySelector('.somtoday-note')?.append(changelogButton);
 const splash=document.querySelector<HTMLElement>('#startup-splash');

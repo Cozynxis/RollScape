@@ -1,3 +1,4 @@
+import './releasePlanner.css';
 import './style.css';
 import {mountAdmin} from './suggestions';
 void mountAdmin(document.querySelector<HTMLElement>('#admin-root')!);
