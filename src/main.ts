@@ -125,7 +125,7 @@ const specialTiles: SpecialTile[] = [];
 const fallingSurfaces: { material:T.MeshStandardMaterial; instant:boolean }[]=[];
 const fragments: T.Mesh[] = [];
 let deathTime = 0, deathCamera = 0, deathFall = false;
-const soundFiles={checkpoint:["Checkpoint.mp3",.20],morse:['Morse Code.ogg',.35],portal:['07_Portal2.ogg',.35],jump:['02_Jump.ogg',.35],crash:['03_Crash.ogg',.40],pickup:['04_Pickup.ogg',.30],fragile:['05_Fragile.ogg',.30],boom:['06_Boom_2.ogg',.30],explosion:['09_Explosion.ogg',.25],movement1:['10_Movement1.ogg',.25],sharp:['10_Sharp.ogg',.25],movement2:['11_Movement2.ogg',.30]} as const;
+const soundFiles={laserWoosh:['07_Slasher Woosh.ogg',.30],checkpoint:["Checkpoint.mp3",.20],morse:['Morse Code.ogg',.35],portal:['07_Portal2.ogg',.35],jump:['02_Jump.ogg',.35],crash:['03_Crash.ogg',.40],pickup:['04_Pickup.ogg',.30],fragile:['05_Fragile.ogg',.30],boom:['06_Boom_2.ogg',.30],explosion:['09_Explosion.ogg',.25],movement1:['10_Movement1.ogg',.25],sharp:['10_Sharp.ogg',.25],movement2:['11_Movement2.ogg',.30]} as const;
 type SoundName=keyof typeof soundFiles;
 const soundPool=new Map<SoundName,HTMLAudioElement[]>();
 const soundLast=new Map<SoundName,number>();
@@ -1596,7 +1596,9 @@ function frame(now:number) {
     for (const laser of lasers) {
       if (laser.row < distance - 14 || laser.row > distance + (selected===0?32:100)) continue;
       const angle = laserSwing(distance / levels[selected].speed*modelSpeed(5), laser.row);
+      const oldAngle=laser.beam.rotation.z;
       laser.beam.rotation.z = angle;
+      if(customDocs.has(selected)&&Math.abs(laser.row-distance)<14&&((oldAngle<=0&&angle>0)||(oldAngle>=0&&angle<0)))atModelSpeed(5,()=>playSound('laserWoosh'));
       // Solid mechanical base.
       const dx = Math.max(Math.abs(x - laser.lane) - 0.47, 0);
       const dz = Math.max(Math.abs(distance - laser.row) - 0.47, 0);
@@ -1920,7 +1922,7 @@ function loadModel(index: number) {
   } else if (index === 5) {
     makeRotatingLaser(0, 0, previewRoot);
     const laser = lasers.pop()!;
-    previewAnimation = time => { laser.beam.rotation.z = laserSwing(time); };
+    previewAnimation = time => { const old=laser.beam.rotation.z;const angle=laserSwing(time);laser.beam.rotation.z=angle;if((old<=0&&angle>0)||(old>=0&&angle<0))playSound('laserWoosh'); };
   } else if (index === 6) {
     previewAnimation=makeGem(previewRoot).animate;
   } else if (index === 7) {
