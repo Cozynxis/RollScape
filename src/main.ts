@@ -2275,10 +2275,10 @@ document.querySelector<HTMLButtonElement>('#reset-view')!.onclick=()=>{targetOrb
 switchPage('home');
 menu.hidden=false;
 void pollReleases(true);
-if(!createTestToken)void trackGameOpen();
+if(!createTestToken&&!new URLSearchParams(location.search).has('createThumbnails'))void trackGameOpen();
 const changelogButton=document.createElement('button');changelogButton.id='open-changelog';changelogButton.textContent='Bekijk wijzigingen';changelogButton.onclick=()=>void openChangelog().catch(console.warn);settingsPage.querySelector('.somtoday-note')?.append(changelogButton);
 const splash=document.querySelector<HTMLElement>('#startup-splash');
-if(splash){const delay=Math.max(0,2720-performance.now());window.setTimeout(()=>{splash.classList.add('startup-done');window.setTimeout(()=>{splash.remove();if(!createTestToken)void openChangelog(true).catch(console.warn);},280);},delay);}
+if(splash){const delay=Math.max(0,2720-performance.now());window.setTimeout(()=>{splash.classList.add('startup-done');window.setTimeout(()=>{splash.remove();if(!createTestToken&&!new URLSearchParams(location.search).has('createThumbnails'))void openChangelog(true).catch(console.warn);},280);},delay);}
 function exitCreateTest(){window.close();setTimeout(()=>location.assign(new URL('admin/?tab=create',document.baseURI).href),150);}
 if(createTestToken)void (async()=>{
  try{
@@ -2312,3 +2312,5 @@ previewScene.add(grid);
 export { pink, dark, part, cubeTop, beveledBlock, themes, activeTheme, mats, box, lasersMaterial, trim, laserHalo, laserBase, laserHousing, laserRing, laserCore, course, hammers, hammerHead, lasers, effects, playSound, pulseMaterial, halloweenFaceTexture };
 
 export { gemMaterial, ball, BALL_RADIUS, rockMat };
+
+if(new URLSearchParams(location.search).has('createThumbnails')&&window.parent!==window)void (async()=>{if(!await verifyAdmin())return;const indices:Record<string,number>={miniTree:0,mediumTree:1,largeTree:2,cube:3,hammer:4,rotatingLaser:5,gem:6,mountain:10,themeCannon:11,star:12,palm:13,laserTower:14,cactus:15,scorpion:16,camel:18,ufo:19,sideUfo:20,communicationTower:21,overheadGate:22,staticGate:23,trollGate:24,miniCommunicationTower:25,spaceTower:26,satelliteDish:27,roller:28,ironGate:29,pumpkin:30,ghost:31,dancingSkeleton:32,skullSword:33,spookyTree:34,gravestone:35,pumpkinLaserTower:36,witchCauldron:37,gingerbreadMan:38,sweeper:39,christmasBellArchway:41,christmasPresent:42,balloonGift:43,christmasTree:44,santaClaus:45,snowman:46,christmasPopupGate:47,christmasPopupSanta:48,miniSpotlight:49,lightBeam:50,crusher:52};grid.visible=false;for(const [key,index] of Object.entries(indices)){silentPreviewDepth++;try{loadModel(index);previewAnimation(thumbPose[index]??0);const bounds=new T.Box3().setFromObject(previewRoot),center=bounds.getCenter(new T.Vector3());thumbCamera.position.copy(center).add(new T.Vector3(.65,.48,1).normalize().multiplyScalar(Math.max(.6,bounds.getSize(new T.Vector3()).length())*1.35));thumbCamera.lookAt(center);thumbRenderer.render(previewScene,thumbCamera);window.parent.postMessage({type:'rollscape-thumbnail',key,url:thumbCanvas.toDataURL('image/webp',.85)},location.origin);}catch(e){console.warn('Thumbnail',key,e);}finally{silentPreviewDepth--;}await new Promise(r=>setTimeout(r,10));}})();

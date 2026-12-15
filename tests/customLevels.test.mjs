@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createDocument,validateDocument,themeAt,cellKey,stats,MODELS,isCustomKey} from '../src/customLevels.ts';
-const d=createDocument(120);assert.equal(validateDocument(d,true),d);
-assert.equal(stats(d).tiles,383);
+const d=createDocument(120);assert.equal(stats(d).tiles,0);for(let r=0;r<=d.length;r++)for(let l=-1;l<=1;l++)d.cells[cellKey(r,l)]={tile:'solid'};assert.equal(validateDocument(d,true),d);
+assert.equal(stats(d).tiles,363);
 d.events=[{row:50,theme:8},{row:20,theme:2}];assert.equal(themeAt(d,19),0);assert.equal(themeAt(d,20),2);assert.equal(themeAt(d,55),8);
 d.cells[cellKey(50,1)]={tile:'solid',object:'ufo',rotation:1};d.cells[cellKey(40,0)]={tile:'jump',object:'gem'};assert.equal(stats(d).gems,1);assert.equal(validateDocument(d,true),d);
 assert.throws(()=>validateDocument({...d,events:[{row:10,theme:14}]}));
