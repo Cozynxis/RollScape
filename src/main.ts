@@ -115,6 +115,24 @@ function levelIdentity(index:number){return customDocs.get(index)?.key||levels[i
 function levelStorage(index:number){return customDocs.get(index)?.key||String(index);}
 function initialLevelTheme(index:number){return customDocs.get(index)?.definition.theme??(index===4?10:index===3?8:index===2?6:index===1?5:0);}
 function registerCustomLevel(build:CustomBuild){const existing=[...customDocs.entries()].find(([,v])=>v.key===build.level_key);const d=validateDocument(build.definition,true);const index=existing?.[0]??levels.length;const level={...themeLevels[d.theme],name:build.name,length:d.length,speed:d.speed,stars:d.stars};if(existing)levels[index]=level;else levels.push(level);customDocs.set(index,{key:build.level_key,definition:d});return index;}
+const tutorialIndex=levels.length;
+const tutorialCells:LevelDocument['cells']={};
+for(let row=0;row<=100;row++)for(let lane=-2;lane<=2;lane++){
+ if(row>=61&&row<=64)continue;
+ tutorialCells[row+':'+lane]={tile:row===60?'jump':'solid'};
+}
+for(const [row,lane] of [[22,0],[32,-1],[32,0],[44,0],[44,1],[80,-1],[80,0],[90,1],[90,2]])tutorialCells[row+':'+lane].object='cube';
+levels.push({...themeLevels[3],name:'Tutorial',length:100,speed:4,stars:1});
+customDocs.set(tutorialIndex,{key:'Tutorial',definition:{version:1,length:100,speed:4,stars:1,theme:3,checkpoints:false,cells:tutorialCells,events:[]}});
+const tutorialLessons=[{row:0,title:'Welkom bij RollScape!',body:'De bal rolt vanzelf. Beweeg met je muis, A en D of de pijltjestoetsen naar links en rechts. Blijf op de baan.'},{row:14,title:'Ontwijk obstakels',body:'Er komen blokken aan. Kies op tijd een vrije baan en raak de blokken niet.'},{row:51,title:'Jump pads',body:'Rijd over het springplatform. De bal springt automatisch over het gat. Houd je bal op de baan tijdens de sprong.'},{row:72,title:'Bijna klaar!',body:'Ontwijk de laatste blokken. In andere levels kun je diamanten verzamelen. Met Escape pauzeer je het spel.'}];
+let tutorialLesson=0;
+function tutorialHint(){
+ if(selected!==tutorialIndex||state!=='playing'||tutorialLesson>=tutorialLessons.length||distance<tutorialLessons[tutorialLesson].row)return false;
+ const lesson=tutorialLessons[tutorialLesson++];state='paused';keys.clear();drag=false;target=x;document.body.classList.remove('playing');
+ const overlay=document.createElement('div');overlay.id='tutorial-lesson';overlay.innerHTML='<section role="dialog" aria-modal="true"><small></small><h2></h2><p></p><button>Verder spelen →</button></section>';
+ overlay.querySelector('small')!.textContent='TUTORIAL · '+tutorialLesson+'/'+tutorialLessons.length;overlay.querySelector('h2')!.textContent=lesson.title;overlay.querySelector('p')!.textContent=lesson.body;
+ const next=overlay.querySelector('button')!;next.onclick=()=>{overlay.remove();keys.clear();target=x;state='playing';document.body.classList.add('playing');};document.body.append(overlay);next.focus();return true;
+}
 const forestBackgroundUrl = new URL('./forest-background.svg', document.baseURI).href;
 const course = new T.Group();
 const chunks = new Map<number, T.Group>();
@@ -980,7 +998,7 @@ const fade = document.querySelector<HTMLElement>('#level-fade')!;
 const ready = document.querySelector<HTMLElement>('#ready-overlay')!;
 async function enterLevel(index: number, entryCard?:HTMLElement) {
   if(transitioning)return;
-  if(entryCard&&index!==weeklyLevelIndex&&!currentReleases().some(r=>r.stage==='released'&&r.launch_enabled&&r.card?.level_key===levelIdentity(index)))return;
+  if(entryCard&&index!==tutorialIndex&&index!==weeklyLevelIndex&&!currentReleases().some(r=>r.stage==='released'&&r.launch_enabled&&r.card?.level_key===levelIdentity(index)))return;
   transitioning=true;
   syncMenuAudio();
   stopLevelMusicPreview();
@@ -1026,7 +1044,7 @@ function beginRun() {
   if (state !== 'ready' || transitioning) return;
   const analyticsRunId=crypto.randomUUID();
   analyticsRun={id:analyticsRunId,startedAt:performance.now()};
-  if(!debugRun)void trackLevelStart(levelIdentity(selected),analyticsRunId);
+  if(!debugRun&&selected!==tutorialIndex)void trackLevelStart(levelIdentity(selected),analyticsRunId);
   state = 'playing';
   portalLaunch=distance===0;
   keys.clear();drag=false;target=x=distance>0?x:(createTest?.lane??0);
@@ -1252,6 +1270,7 @@ function resumeCheckpoint(){
 }
 
 function start() {
+  tutorialLesson=0;document.querySelector('#tutorial-lesson')?.remove();
   usedCheckpoint=false;
   debugThemeOverride=null;themeResume=false;debugThemeMenu.hidden=true;debugThemeMenu.style.display='none';
   setSideDebug(false);
@@ -1319,7 +1338,7 @@ function end(win:boolean) {
   state='ended';
   document.body.classList.remove('playing');
   const runPercent=Math.min(100,Math.floor(distance/length*100));
-  if(analyticsRun){const run=analyticsRun;analyticsRun=null;if(!debugRun)void trackLevelEnd(levelIdentity(selected),run.id,Math.round(performance.now()-run.startedAt),win?'completed':'failed',runPercent);}
+  if(analyticsRun){const run=analyticsRun;analyticsRun=null;if(!debugRun&&selected!==tutorialIndex)void trackLevelEnd(levelIdentity(selected),run.id,Math.round(performance.now()-run.startedAt),win?'completed':'failed',runPercent);}
   const newRecord=!debugRun&&runPercent>best;
   if(!debugRun)best=Math.max(best,runPercent);
   try {
@@ -1335,6 +1354,7 @@ function end(win:boolean) {
     const perfect=count===gems.length;
     if(perfect&&!debugRun&&!usedCheckpoint&&gems.length>0)void recordPerfectRun(levelIdentity(selected));
     panel.innerHTML='<section class="game-over-panel complete-panel" role="dialog" aria-modal="true" aria-labelledby="complete-title"><div class="game-over-level"></div><div class="complete-medal" aria-hidden="true">✓</div><h2 id="complete-title">LEVEL COMPLETE</h2><div class="game-over-percent">100%</div><div class="game-over-record">'+(debugRun?'DEBUG RUN':newRecord?'NEW BEST!':'LEVEL CLEARED')+'</div><div class="game-over-stats"><span class="game-over-diamond">◆</span> '+count+' / '+gems.length+'<small class="complete-diamond-label">'+(perfect?'ALL DIAMONDS COLLECTED':'DIAMONDS COLLECTED')+'</small></div><button data-replay>Play Again</button><button data-menu>Level Menu</button></section>';
+    if(selected===tutorialIndex){panel.querySelector('.game-over-stats')?.remove();if(win){panel.querySelector('h2')!.textContent='TUTORIAL VOLTOOID!';panel.querySelector('.game-over-record')!.textContent='Je bent klaar voor Forest!';try{localStorage.setItem('rollscape-tutorial-guide-v1','1');}catch{}}}
     panel.querySelector('.game-over-level')!.textContent=levels[selected].name;
     document.body.append(panel);
     panel.querySelector<HTMLButtonElement>('[data-menu]')!.onclick=()=>{if(createTest){exitCreateTest();return;}forestMusic.pause();forestMusic.currentTime=0;panel.remove();clearEffects();clearDiamondPopups();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');};
@@ -1367,6 +1387,7 @@ pauseScreen.querySelector<HTMLButtonElement>('[data-exit]')!.onclick=()=>{
  setSideDebug(false);state='menu';ready.hidden=true;document.body.classList.remove('playing','ready');menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');
 };
 function pause() {
+  if(document.querySelector('#tutorial-lesson'))return;
   if(!debugThemeMenu.hidden||transitioning||debugPromptOpen||document.querySelector('#game-over-screen'))return;
   if(state==='playing') {
     forestMusic.pause();state='paused';keys.clear();drag=false;
@@ -1394,7 +1415,7 @@ play.onclick=()=> {
 };
 document.querySelector<HTMLButtonElement>('#pause')!.onclick=pause;
 addEventListener('keydown',e=> {
-  if(debugPromptOpen||transitioning)return;
+  if(debugPromptOpen||transitioning||document.querySelector('#tutorial-lesson'))return;
   if(!DEBUG_TOOLS_ENABLED&&['F8','F9','F10'].includes(e.code))return;
   if(e.code==='F10'){e.preventDefault();if(!e.repeat){if(debugThemeMenu.hidden)openDebugTheme();else closeDebugTheme();}return;}
   if(!debugThemeMenu.hidden){if(e.key==='Escape'){e.preventDefault();closeDebugTheme();}return;}
@@ -1483,7 +1504,7 @@ function frame(now:number) {
       if(next!==renderScale){renderScale=next;renderer.setPixelRatio(renderScale);slowWindows=0;fastWindows=0;}
     }
   }else{frameSamples=0;frameTotal=0;slowWindows=0;fastWindows=0;}
-  if(state==='playing') {
+  if(state==='playing'&&!tutorialHint()) {
     const waitingForMusic=selected===0&&!forestAudioFailed&&!forestMusic.ended&&distance===0&&forestMusic.currentTime<.015;
     if(waitingForMusic){target=x=0;keys.clear();drag=false;}
     const dx=(Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft')))*7.5*dt;
@@ -2071,13 +2092,13 @@ function stopLevelMusicPreview(){
   syncMenuAudio();
 }
 let levelCarouselIndex=0;
-let activeReleaseSlide='forest';
+let activeReleaseSlide='tutorial';
 function renderLevels() {
   stopLevelMusicPreview();
   renderedReleaseSignature=releaseSignature();
   const list = document.querySelector<HTMLElement>('#level-list')!;
   list.replaceChildren();
-  const entries:{id:string;index:number;release?:PublicRelease}[]=[{id:'forest',index:weeklyLevelIndex},...currentReleases().map(r=>({id:r.id,index:levels.findIndex((_,i)=>levelIdentity(i)===r.card?.level_key),release:r}))];
+  const entries:{id:string;index:number;release?:PublicRelease}[]=[{id:'tutorial',index:tutorialIndex},{id:'forest',index:weeklyLevelIndex},...currentReleases().map(r=>({id:r.id,index:levels.findIndex((_,i)=>levelIdentity(i)===r.card?.level_key),release:r}))];
   const viewport=document.createElement('div');viewport.className='level-carousel';
   const track=document.createElement('div');track.className='level-carousel-track';track.style.width=(entries.length*100)+'%';viewport.append(track);
   const counter=document.createElement('div');counter.className='level-carousel-counter';
@@ -2092,7 +2113,7 @@ function renderLevels() {
     counter.textContent=String(levelCarouselIndex+1).padStart(2,'0')+' / '+String(entries.length).padStart(2,'0');
     prev.disabled=levelCarouselIndex===0;forward.disabled=levelCarouselIndex===entries.length-1;
     prev.hidden=forward.hidden=entries.length===1;
-    menu.classList.toggle('upcoming-level-background',levelCarouselIndex!==0);
+    menu.classList.toggle('upcoming-level-background',entries[levelCarouselIndex].id!=='forest');
     ratingPanels.forEach(panel=>panel.hidden=panel.dataset.slide!==activeReleaseSlide);
     menu.classList.toggle('space-level-background',!!entries[levelCarouselIndex].release?.card&&entries[levelCarouselIndex].release?.stage==='released'&&entries[levelCarouselIndex].release?.card?.title.toLowerCase()==='space');
     stopLevelMusicPreview();
@@ -2110,14 +2131,14 @@ function renderLevels() {
     const {index,release}=entry;
     const slide=document.createElement('div');slide.className='level-carousel-slide';slide.style.width=100/entries.length+'%';track.append(slide);
     const wrapper=document.createElement('div');wrapper.className='weekly-card-wrap';slide.append(wrapper);
-    const key=release?.card?.level_key||'Forest';const customKey=isCustomKey(key);
+    const key=entry.id==='tutorial'?'Tutorial':release?.card?.level_key||'Forest';const customKey=isCustomKey(key);
     const playable=!release||(release.stage==='released'&&release.launch_enabled&&(index>0||customKey));
     const revealed=!!release?.card&&(release.stage==='revealed'||release.stage==='released');
     const card=document.createElement(playable?'button':'div');card.className='level-entry'+(playable&&index===selected?' active':'')+(!playable?' upcoming-card':'');wrapper.append(card);
     const name=document.createElement('strong');name.className='weekly-name';name.textContent=release?(revealed?release.card!.title:'COMING SOON'):levels[index].name;
     const art=document.createElement('div');art.className='level-art has-cover';card.append(name,art);
     if(!release||revealed){
-      const image=new Image();image.alt=name.textContent+' level cover';image.decoding='async';image.src=coverFallback(customKey?(release?.card?.title||'Space'):(release?.card?.level_key||levels[index].name));art.append(image);
+      const image=new Image();image.alt=name.textContent+' level cover';image.decoding='async';image.src=entry.id==='tutorial'?new URL('Levelcovers/Tutorial.svg',document.baseURI).href:coverFallback(customKey?(release?.card?.title||'Space'):(release?.card?.level_key||levels[index].name));art.append(image);
       if(release)void releaseCover(request,release).then(cover=>{if(cover)image.src=cover;});
     }else{art.classList.add('upcoming-art');const mark=document.createElement('span');mark.textContent='?';art.append(mark);}
     if(!playable){
@@ -2128,6 +2149,7 @@ function renderLevels() {
       else if(release!.stage==='released'){const locked=document.createElement('strong');locked.textContent='GAMEPLAY COMING SOON';locked.className='upcoming-caption';card.append(locked);}
       continue;
     }
+    if(entry.id==='tutorial'){const caption=document.createElement('div');caption.className='weekly-score';caption.textContent='Leer de basis';card.append(caption);card.onclick=()=>{try{localStorage.setItem('rollscape-tutorial-guide-v1','1');}catch{}void enterLevel(index,card);};continue;}
     let saved=0,diamonds=0;const storageKey=customKey?key:String(index);try{saved=Number(localStorage.getItem('rollscape-best-'+storageKey))||0;diamonds=Number(localStorage.getItem('rollscape-diamonds-'+storageKey))||0;}catch{}
     const score=document.createElement('div');score.className='weekly-score';score.textContent=saved+'%';
     const gems=document.createElement('div');gems.className='weekly-diamonds';gems.innerHTML='<svg viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M7 1h18l7 9-16 18L0 10z"/><path fill="none" stroke="#17465e" stroke-width="1.5" d="M0 10h32M7 1l4 9 5 18 5-18 4-9M11 10l5-9 5 9"/></svg><span>'+diamonds+'<small>'+(customKey?(customDocs.has(index)?'/'+customStats(customDocs.get(index)!.definition).gems:''):'/20')+'</small></span>';card.append(score,gems);
@@ -2161,6 +2183,7 @@ function renderLevels() {
   if(status.textContent)list.append(status);
   const preserved=entries.findIndex(e=>e.id===activeReleaseSlide);
   setIndex(preserved<0?0:preserved,false);updateWeeklyClock();
+  try{if(!localStorage.getItem('rollscape-tutorial-guide-v1')){const guide=document.createElement('div');guide.className='tutorial-menu-guide';guide.innerHTML='<strong>↑ Probeer eerst de tutorial!</strong><p>Leer de besturing en obstakels kennen voordat je andere levels speelt.</p><button>Decline</button>';guide.querySelector('button')!.onclick=()=>{localStorage.setItem('rollscape-tutorial-guide-v1','1');guide.remove();};list.append(guide);}}catch{}
 }
 window.setInterval(()=>{
   updateWeeklyClock();
