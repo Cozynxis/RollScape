@@ -37,7 +37,8 @@ export function makeUfo(parent:T.Group){
     ship.children.forEach(child=>{if(child instanceof T.Line&&child.userData.ufoSeam&&child.material instanceof T.LineBasicMaterial){child.material.color.setHex(theme.accent);child.material.opacity=(activeTheme>=8&&activeTheme<=9)?.38:.65;}});
     ship.position.y=1.48+Math.sin(time*2.8)*.055;ship.rotation.y=time*.55;
     const firing=t>=.85&&t<1.95;
-    if(firing&&!wasFiring)playSound('portal');wasFiring=firing;
+    if(time<=0)wasFiring=false;
+    if(firing&&!wasFiring){wasFiring=true;playSound('portal');}
     const strength=firing?Math.min(T.MathUtils.smoothstep(t,.85,1.02),1-T.MathUtils.smoothstep(t,1.79,1.95)):0;
     beam.visible=strength>.001;beam.position.y=ship.position.y-.19;
     const len=beam.position.y*strength;
