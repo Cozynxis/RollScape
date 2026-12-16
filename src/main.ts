@@ -2433,7 +2433,7 @@ function makeChessGuard(parent:T.Object3D,pawn:boolean,palette?:{body:number;top
  oval(head,blue,0,.035,.12,.145,.065,.045);
  oval(head,gold,0,-.065,.13,.10,.045,.04);
  ring(head,.19,.17,.065,.16,gold);
- for(let i=0;i<6;i++){const a=i*Math.PI/3;mesh(head,new T.ConeGeometry(.055,pawn?.09:.17,4),gold,Math.cos(a)*.15,.22,Math.sin(a)*.15);}
+ if(pawn){oval(head,cyan,0,.19,0,.17,.13,.16);oval(head,gold,0,.30,0,.065,.065,.065);}else{for(let i=0;i<8;i++){const a=i*Math.PI/4;mesh(head,new T.ConeGeometry(.065,.22,4),gold,Math.cos(a)*.17,.27,Math.sin(a)*.17);}mesh(head,new T.OctahedronGeometry(.10),cyan,0,.38,0);oval(head,gold,0,.49,0,.045,.045,.045);}
  const arms=[-1,1].map(side=>{const shoulder=new T.Group();shoulder.position.set(side*.28,.34,0);torso.add(shoulder);
  oval(shoulder,gold,0,0,0,.155,.13,.17);oval(shoulder,cyan,0,.025,0,.145,.11,.16);
  oval(shoulder,white,0,-.15,0,.085,.16,.09);
@@ -2443,7 +2443,7 @@ function makeChessGuard(parent:T.Object3D,pawn:boolean,palette?:{body:number;top
  const blade=new T.Shape();const len=pawn?.34:.53;blade.moveTo(-.055,-.09);blade.lineTo(.055,-.09);blade.lineTo(.045,-len);blade.lineTo(0,-len-.12);blade.lineTo(-.045,-len);blade.closePath();
  mesh(sword,new T.ExtrudeGeometry(blade,{depth:.025,bevelEnabled:true,bevelSize:.012,bevelThickness:.008,bevelSegments:2}),glow);
  oval(arms[0].elbow,blue,0,-.12,.10,.14,.20,.055);oval(arms[0].elbow,gold,0,-.12,.15,.075,.10,.018);
- if(pawn)root.scale.setScalar(.78);
+ if(pawn){root.scale.set(.76,.67,.76);cape.visible=false;emblem.scale.set(.65,.65,.3);}else{root.scale.set(1.05,1.15,1.05);cape.scale.set(1.22,1.12,1);emblem.scale.set(1.2,1.2,.45);for(const side of [-1,1]){oval(torso,gold,side*.30,.40,0,.17,.065,.17);}}
  return {root,animate:(t:number)=>{
  const p=((t%3.4)+3.4)%3.4;
  const ease=(x:number)=>{const v=T.MathUtils.clamp(x,0,1);return v*v*(3-2*v);};
