@@ -570,7 +570,7 @@ function buildCustomCourse(d:LevelDocument){
   ufo:makeUfo,sideUfo:makeSideUfo,sideUfoRight:p=>makeSideUfo(p,true),communicationTower:makeCommunicationTower,miniCommunicationTower:makeMiniCommunicationTower,spaceTower:makeSpaceTower,satelliteDish:makeSatelliteDish,
   palm:makePalm,cactus:makeCactus,scorpion:makeScorpion,camel:p=>makeCamel(p,1),pumpkin:makePumpkin,ghost:makeGhost,dancingSkeleton:makeDancingSkeleton,skullSword:makeSkullSword,spookyTree:makeSpookyTree,gravestone:makeGravestone,witchCauldron:makeWitchCauldron,ironGate:makeIronGate,
   laserTower:makeLaserTower,themeCannon:makeThemeCannon,crusher:p=>makeCrusher(p,'drop'),roller:makeRoller,star:makeStar,sweeper:makeSweeper,overheadGate:makeOverheadGate,staticGate:makeStaticGate,trollGate:makeTrollGate,miniSpotlight:makeMiniSpotlight,lightBeam:makeLightBeam,pumpkinLaserTower:makePumpkinLaserTower,
-  snowman:makeSnowman,santaClaus:makeSantaClaus,christmasTree:makeChristmasTree,balloonGift:makeBalloonGift,christmasPresent:makeChristmasPresent,christmasBellArchway:makeChristmasBellArchway,christmasPopupGate:makeChristmasPopupGate,christmasPopupSanta:makeChristmasPopupSanta,gingerbreadMan:makeGingerbreadMan,chessPawn:p=>makeChessPiece(p,0,customThemeAt(d,Math.round(-p.position.z))===15),chessRook:p=>makeChessPiece(p,1,customThemeAt(d,Math.round(-p.position.z))===15),chessKnight:p=>makeChessPiece(p,2,customThemeAt(d,Math.round(-p.position.z))===15),chessBishop:p=>makeChessPiece(p,3,customThemeAt(d,Math.round(-p.position.z))===15),chessQueen:p=>makeChessPiece(p,4,customThemeAt(d,Math.round(-p.position.z))===15),chessKing:p=>makeChessPiece(p,5,customThemeAt(d,Math.round(-p.position.z))===15)
+  snowman:makeSnowman,santaClaus:makeSantaClaus,christmasTree:makeChristmasTree,balloonGift:makeBalloonGift,christmasPresent:makeChristmasPresent,christmasBellArchway:makeChristmasBellArchway,christmasPopupGate:makeChristmasPopupGate,christmasPopupSanta:makeChristmasPopupSanta,gingerbreadMan:makeGingerbreadMan,chessPawn:p=>makeChessPiece(p,0,customThemeAt(d,Math.round(-p.position.z))===15,chessPalette(customThemeAt(d,Math.round(-p.position.z)))),chessRook:p=>makeChessPiece(p,1,customThemeAt(d,Math.round(-p.position.z))===15,chessPalette(customThemeAt(d,Math.round(-p.position.z)))),chessKnight:p=>makeChessPiece(p,2,customThemeAt(d,Math.round(-p.position.z))===15,chessPalette(customThemeAt(d,Math.round(-p.position.z)))),chessBishop:p=>makeChessPiece(p,3,customThemeAt(d,Math.round(-p.position.z))===15,chessPalette(customThemeAt(d,Math.round(-p.position.z)))),chessQueen:p=>makeChessPiece(p,4,customThemeAt(d,Math.round(-p.position.z))===15,chessPalette(customThemeAt(d,Math.round(-p.position.z)))),chessKing:p=>makeChessPiece(p,5,customThemeAt(d,Math.round(-p.position.z))===15,chessPalette(customThemeAt(d,Math.round(-p.position.z))))
  };
  for(const [key,c] of Object.entries(d.cells)){
   const [row,lane]=key.split(':').map(Number);
@@ -1955,7 +1955,7 @@ function loadModel(index: number) {
   }
   previewSoundModel=index;previewSoundTime=-1;previewSpeed=modelSpeed(index);
   previewAnimation = () => {};
-  if(index>=58&&index<=63){const piece=makeChessPiece(previewRoot,index-58,libraryTheme===15);previewAnimation=piece.animate;}
+  if(index>=58&&index<=63){const piece=makeChessPiece(previewRoot,index-58,libraryTheme===15,chessPalette(libraryTheme));previewAnimation=piece.animate;}
   else if(index===56){const gate=makeCheckpointGate([-2,-1,0,1,2],0,0,previewRoot);previewAnimation=gate.userData.animate;}
   else if(index===54||index===55){const portal=makeLevelPortal(previewRoot,index===54?'start':'finish',libraryTheme);if(index===55)portal.position.z=2;previewAnimation=portal.userData.portalAnimate;}
   else if(index===53){const effect=makeFirework(previewRoot);previewAnimation=effect.animate;}
@@ -2293,7 +2293,7 @@ themeLevels.forEach((theme,index)=>{
   const button=document.createElement('button');button.className='theme-card';
   const swatch=document.createElement('span');swatch.style.background=themeImages[index]?'url("'+new URL(themeImages[index],document.baseURI).href+'") center/cover':'linear-gradient(#'+theme.sky.toString(16).padStart(6,'0')+',#'+theme.colors[0].toString(16).padStart(6,'0')+')';
   const name=document.createElement('strong');name.textContent=theme.name;button.append(swatch,name);
-  button.onclick=()=>{libraryTheme=index;applyTheme(index);themePanel.hidden=true;document.querySelector('#theme-open')!.textContent=theme.name;if(!viewerOpen)showLibrary();else {if(previewSoundModel===54||previewSoundModel===55)loadModel(previewSoundModel);styleSpacePreview();silentPreviewDepth++;try{previewAnimation(previewTime);}finally{silentPreviewDepth--;}}};
+  button.onclick=()=>{libraryTheme=index;applyTheme(index);themePanel.hidden=true;document.querySelector('#theme-open')!.textContent=theme.name;if(!viewerOpen)showLibrary();else {if(previewSoundModel===54||previewSoundModel===55||(previewSoundModel>=58&&previewSoundModel<=63))loadModel(previewSoundModel);styleSpacePreview();silentPreviewDepth++;try{previewAnimation(previewTime);}finally{silentPreviewDepth--;}}};
   button.dataset.theme=String(index);themePanel.append(button);
 });
 const themeButton=document.querySelector<HTMLButtonElement>('#theme-open')!;
@@ -2388,3 +2388,5 @@ if(new URLSearchParams(location.search).has('createThumbnails')&&window.parent!=
 if(!createTestToken&&!new URLSearchParams(location.search).has('createThumbnails'))mountHomeAnnouncements();
 
 if(!createTestToken&&!new URLSearchParams(location.search).has('createThumbnails'))mountPlayerProfiles();
+
+function chessPalette(index:number){return index===14||index===15?undefined:themes[index]??themes[0];}

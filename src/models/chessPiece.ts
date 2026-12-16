@@ -1,8 +1,8 @@
 import * as T from 'three';
-export function makeChessPiece(parent:T.Object3D,kind:number,black=false){
+export function makeChessPiece(parent:T.Object3D,kind:number,black=false,palette?:{body:number;accent:number}){
  const root=new T.Group();parent.add(root);
- const body=new T.MeshPhysicalMaterial({color:black?0x17191e:0xf4e7cd,roughness:.25,metalness:.12,clearcoat:.85,clearcoatRoughness:.22});
- const gold=new T.MeshStandardMaterial({color:black?0xb89453:0xd7a24e,metalness:.65,roughness:.32});
+ const body=new T.MeshPhysicalMaterial({color:palette?.body??(black?0x17191e:0xf4e7cd),roughness:.25,metalness:.12,clearcoat:.85,clearcoatRoughness:.22});
+ const gold=new T.MeshStandardMaterial({color:palette?.accent??(black?0xb89453:0xd7a24e),metalness:.65,roughness:.32});
  const add=(g:T.BufferGeometry,y:number,mat:T.Material=body,x=0,z=0)=>{const m=new T.Mesh(g,mat);m.position.set(x,y,z);root.add(m);return m;};
  const lathe=(points:number[][],mat:T.Material=body)=>add(new T.LatheGeometry(points.map(p=>new T.Vector2(p[0],p[1])),32),0,mat);
  const h=[.73,.85,.82,.92,1.04,1.10][kind]??.8;
