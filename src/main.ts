@@ -117,14 +117,29 @@ function initialLevelTheme(index:number){return customDocs.get(index)?.definitio
 function registerCustomLevel(build:CustomBuild){const existing=[...customDocs.entries()].find(([,v])=>v.key===build.level_key);const d=validateDocument(build.definition,true);const index=existing?.[0]??levels.length;const level={...themeLevels[d.theme],name:build.name,length:d.length,speed:d.speed,stars:d.stars};if(existing)levels[index]=level;else levels.push(level);customDocs.set(index,{key:build.level_key,definition:d});return index;}
 const tutorialIndex=levels.length;
 const tutorialCells:LevelDocument['cells']={};
-for(let row=0;row<=100;row++)for(let lane=-2;lane<=2;lane++){
- if(row>=61&&row<=64)continue;
- tutorialCells[row+':'+lane]={tile:row===60?'jump':'solid'};
+const tutorialLength=224;
+for(let row=0;row<=tutorialLength;row++)for(let lane=-2;lane<=2;lane++){
+ if((row>=91&&row<=94)||(row>=111&&row<=114))continue;
+ if(row>=58&&row<=70&&Math.abs(lane)>1)continue;
+ tutorialCells[row+':'+lane]={tile:row===90||row===110?'jump':'solid'};
 }
-for(const [row,lane] of [[22,0],[32,-1],[32,0],[44,0],[44,1],[80,-1],[80,0],[90,1],[90,2]])tutorialCells[row+':'+lane].object='cube';
-levels.push({...themeLevels[3],name:'Tutorial',length:100,speed:4,stars:1});
-customDocs.set(tutorialIndex,{key:'Tutorial',definition:{version:1,length:100,speed:4,stars:1,theme:3,checkpoints:false,cells:tutorialCells,events:[]}});
-const tutorialLessons=[{row:0,title:'Welkom bij RollScape!',body:'De bal rolt vanzelf. Beweeg met je muis, A en D of de pijltjestoetsen naar links en rechts. Blijf op de baan.'},{row:14,title:'Ontwijk obstakels',body:'Er komen blokken aan. Kies op tijd een vrije baan en raak de blokken niet.'},{row:51,title:'Jump pads',body:'Rijd over het springplatform. De bal springt automatisch over het gat. Houd je bal op de baan tijdens de sprong.'},{row:72,title:'Bijna klaar!',body:'Ontwijk de laatste blokken. In andere levels kun je diamanten verzamelen. Met Escape pauzeer je het spel.'}];
+for(const [row,lanes] of [[22,[0]],[32,[-1,0]],[44,[0,1]],[76,[-1,1]],[128,[-2,-1,0]],[140,[0,1,2]],[152,[-1,0]],[188,[0,1]],[200,[-2,-1]],[212,[1,2]]] as [number,number[]][])for(const lane of lanes)tutorialCells[row+':'+lane].object='cube';
+tutorialCells['166:0'].object='hammer';
+tutorialCells['178:0'].object='roller';
+levels.push({...themeLevels[3],name:'Tutorial',length:tutorialLength,speed:4,stars:1});
+customDocs.set(tutorialIndex,{key:'Tutorial',definition:{version:1,length:tutorialLength,speed:4,stars:1,theme:3,checkpoints:false,cells:tutorialCells,events:[]}});
+const tutorialLessons=[
+ {row:0,title:'Welkom bij RollScape!',body:'De bal rolt automatisch vooruit. Jij bepaalt waar hij heen gaat. Gebruik A en D, de linker- en rechterpijl of beweeg je muis. Probeer rustig naar links en rechts te sturen.'},
+ {row:12,title:'01 · Blokken ontwijken',body:'Voor je staat een blok in het midden. Stuur naar een vrije tegel voordat je het blok bereikt. Kijk vooruit en stuur niet verder dan de rand.'},
+ {row:35,title:'02 · Kies een route',body:'Sommige obstakels blokkeren meerdere banen. Zoek de vrije ruimte en beweeg alvast die kant op. Je hoeft niet precies midden op een tegel te rollen.'},
+ {row:49,title:'03 · Een smallere baan',body:'De buitenste tegels verdwijnen zo. Ga naar een van de drie middelste banen. Als je naast de baan rolt, val je naar beneden.'},
+ {row:81,title:'04 · Automatisch springen',body:'De gekleurde springtegels zijn jump pads. Rijd eroverheen om automatisch over het gat te springen. Houd je bal tijdens de sprong boven de baan. Je hoeft geen springknop in te drukken.'},
+ {row:101,title:'05 · Nog een sprong',body:'Goed bezig! Er komt nog een gat. Blijf op een springtegel en stuur rustig tot je weer op de grond bent.'},
+ {row:119,title:'06 · Kijk verder vooruit',body:'De volgende blokken laten afwisselend links en rechts ruimte over. Kies je route vroeg en maak vloeiende bewegingen.'},
+ {row:156,title:'07 · Bewegende obstakels',body:'Een hamer beweegt over de baan. Kijk naar de beweging en kies een vrije kant. Blijf niet onder het bewegende deel rollen.'},
+ {row:170,title:'08 · Rollende obstakels',body:'Een obstakel beweegt van links naar rechts. Let op waar het heen gaat en stuur naar vrije ruimte. Met Escape kun je het spel pauzeren.'},
+ {row:184,title:'09 · De laatste uitdaging',body:'Combineer alles wat je hebt geleerd. Kijk vooruit, ontwijk de blokken en blijf op de baan. In echte levels kun je ook diamanten verzamelen voor een Perfect Run.'}
+];
 let tutorialLesson=0;
 function tutorialHint(){
  if(selected!==tutorialIndex||state!=='playing'||tutorialLesson>=tutorialLessons.length||distance<tutorialLessons[tutorialLesson].row)return false;
@@ -2113,7 +2128,7 @@ function renderLevels() {
     counter.textContent=String(levelCarouselIndex+1).padStart(2,'0')+' / '+String(entries.length).padStart(2,'0');
     prev.disabled=levelCarouselIndex===0;forward.disabled=levelCarouselIndex===entries.length-1;
     prev.hidden=forward.hidden=entries.length===1;
-    menu.classList.toggle('upcoming-level-background',entries[levelCarouselIndex].id!=='forest');
+    menu.classList.toggle('upcoming-level-background',!!entries[levelCarouselIndex].release);menu.classList.toggle('tutorial-level-background',entries[levelCarouselIndex].id==='tutorial');
     ratingPanels.forEach(panel=>panel.hidden=panel.dataset.slide!==activeReleaseSlide);
     menu.classList.toggle('space-level-background',!!entries[levelCarouselIndex].release?.card&&entries[levelCarouselIndex].release?.stage==='released'&&entries[levelCarouselIndex].release?.card?.title.toLowerCase()==='space');
     stopLevelMusicPreview();
@@ -2149,7 +2164,7 @@ function renderLevels() {
       else if(release!.stage==='released'){const locked=document.createElement('strong');locked.textContent='GAMEPLAY COMING SOON';locked.className='upcoming-caption';card.append(locked);}
       continue;
     }
-    if(entry.id==='tutorial'){const caption=document.createElement('div');caption.className='weekly-score';caption.textContent='Leer de basis';card.append(caption);card.onclick=()=>{try{localStorage.setItem('rollscape-tutorial-guide-v1','1');}catch{}void enterLevel(index,card);};continue;}
+    if(entry.id==='tutorial'){const caption=document.createElement('div');caption.className='weekly-score';caption.textContent='Leer de basis · 10 lessen';card.append(caption);card.onclick=()=>{try{localStorage.setItem('rollscape-tutorial-guide-v1','1');}catch{}void enterLevel(index,card);};continue;}
     let saved=0,diamonds=0;const storageKey=customKey?key:String(index);try{saved=Number(localStorage.getItem('rollscape-best-'+storageKey))||0;diamonds=Number(localStorage.getItem('rollscape-diamonds-'+storageKey))||0;}catch{}
     const score=document.createElement('div');score.className='weekly-score';score.textContent=saved+'%';
     const gems=document.createElement('div');gems.className='weekly-diamonds';gems.innerHTML='<svg viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M7 1h18l7 9-16 18L0 10z"/><path fill="none" stroke="#17465e" stroke-width="1.5" d="M0 10h32M7 1l4 9 5 18 5-18 4-9M11 10l5-9 5 9"/></svg><span>'+diamonds+'<small>'+(customKey?(customDocs.has(index)?'/'+customStats(customDocs.get(index)!.definition).gems:''):'/20')+'</small></span>';card.append(score,gems);
