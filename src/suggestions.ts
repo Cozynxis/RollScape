@@ -65,7 +65,7 @@ export function mountSuggestions(page:HTMLElement,initialAdmin=false){
 }
 
 export async function verifyAdmin(){await refresh();if(!session)return false;try{const user=await request('/auth/v1/user');return user.app_metadata?.rollscape_admin===true;}catch{return false;}}
-async export type TestScene='banned'|'tutorial'|'changelog';
+export type TestScene='banned'|'tutorial'|'changelog';
 const sceneKey='rollscape-admin-next-scene';
 export let activeTestScene:TestScene|null=null;
 export async function consumeTestScene(){
