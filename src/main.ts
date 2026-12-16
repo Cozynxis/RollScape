@@ -443,7 +443,7 @@ const weeklyBackgroundReady=Promise.allSettled(weeklyBackgrounds.map(image=>imag
 const forestTrack=new URL('music/03. Forest.mp3',document.baseURI).href;
 const forestMusic=new Audio(forestTrack);
 function hasCustomMusic(){return !!musicUrl(customDocs.get(selected)?.definition.music,document.baseURI);}
-function playCustomMusic(seek=false){if(!hasCustomMusic())return;if(seek){const time=distance/levels[selected].speed;try{forestMusic.currentTime=time;}catch{forestMusic.addEventListener('loadedmetadata',()=>{if(hasCustomMusic()&&state==='playing')forestMusic.currentTime=Math.min(time,forestMusic.duration||time);},{once:true});}}void forestMusic.play().catch(()=>{});}
+function playCustomMusic(seek=false){if(!hasCustomMusic())return;if(seek){const time=distance/levels[selected].speed;try{forestMusic.currentTime=time;}catch{forestMusic.addEventListener('loadedmetadata',()=>{if(hasCustomMusic()&&state==='playing')forestMusic.currentTime=Math.min(time,forestMusic.duration||time);},{once:true});}}void forestMusic.play().catch(()=>{forestAudioFailed=true;});}
 forestMusic.preload='auto';forestMusic.volume=.65;
 // At 6.25 tiles/second, every 0.48 s musical beat is exactly three tiles.
 const forestBeatSeconds = .48;
@@ -1029,12 +1029,12 @@ function beginRun() {
   if(!debugRun)void trackLevelStart(levelIdentity(selected),analyticsRunId);
   state = 'playing';
   portalLaunch=distance===0;
-  keys.clear();drag=false;target=x=createTest?.lane??0;
+  keys.clear();drag=false;target=x=distance>0?x:(createTest?.lane??0);
   if(selected===0){
     forestAudioFailed=false;
     void forestMusic.play().catch(()=>{forestAudioFailed=true;});
   }
-  if(selected!==0)playCustomMusic(true);
+  if(selected!==0){forestAudioFailed=false;playCustomMusic(true);}
   ready.hidden = true;
   document.body.classList.remove('ready');
   document.body.classList.add('playing');
@@ -1075,6 +1075,7 @@ document.addEventListener('keydown',e=>{
     forestMusic.currentTime=distance/levels[0].speed;
     lastForestPhrase=Math.floor(distance/levels[0].speed/forestBeatSeconds/8);
   }
+  if(customDocs.has(selected))applyTheme(normalRunTheme());
   for(const cannon of themeCannons)cannon.fired=cannon.row<distance;
   for(const hammer of hammers)hammer.pivot.rotation.z=hammerSwing(distance/levels[selected].speed*modelSpeed(4),hammer.row);
   for(const laser of lasers)laser.beam.rotation.z=laserSwing(distance/levels[selected].speed*modelSpeed(5),laser.row);
@@ -1383,7 +1384,7 @@ function pause() {
       forestAudioFailed=false;
       void forestMusic.play().catch(()=>{forestAudioFailed=true;});
     }
-    if(selected!==0)playCustomMusic();
+    if(selected!==0)playCustomMusic(true);
     menu.hidden=true;document.body.classList.add('playing');
   }
 }
@@ -1465,7 +1466,9 @@ function resize() {
 addEventListener('resize',resize);
 resize();
 function frame(now:number) {
+  if(new URLSearchParams(location.search).has('createThumbnails'))return;
   requestAnimationFrame(frame);
+  if(document.hidden){last=now;return;}
   const dt=Math.min(.04,(now-last)/1000||0);
   updateCheckpointGates(dt);
   const rawFrame=now-last;
@@ -1515,10 +1518,12 @@ function frame(now:number) {
         lastForestPhrase=phrase;
         if(phrase>0){forestAccent=Math.max(forestAccent,.65);if(phrase%4===0)shake=Math.max(shake,.075);}
       }
+    }else if(hasCustomMusic()&&!forestAudioFailed&&!forestMusic.ended){
+      if(!forestMusic.seeking&&!forestMusic.paused&&forestMusic.readyState>=2)distance=Math.min(length,Math.max(distance,forestMusic.currentTime*levels[selected].speed));
     }else distance+=levels[selected].speed*dt;
     const custom=customDocs.get(selected);if(custom&&debugThemeOverride===null){const next=customThemeAt(custom.definition,distance);if(activeTheme!==next)applyTheme(next);}
     captureCheckpoint();
-    const simDt=selected===0&&!forestAudioFailed&&!forestMusic.ended
+    const simDt=(selected===0||hasCustomMusic())&&!forestAudioFailed&&!forestMusic.ended
       ?Math.min(.04,Math.max(0,(distance-previousDistance)/levels[selected].speed)):dt;
     if(selected===2&&activeTheme===6&&distance>=210)applyTheme(7);
     if(selected===3&&activeTheme===8&&distance>=240)applyTheme(9);
