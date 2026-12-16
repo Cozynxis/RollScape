@@ -1,3 +1,4 @@
+import {musicUrl} from './levelMusic';
 import {CUSTOM_TEST_KEY,isCustomKey,fetchCustomBuild,validateDocument,themeAt as customThemeAt,stats as customStats,LevelDocument,CustomBuild,TestPayload} from './customLevels';
 import {currentReleases,refreshReleases,releaseNow,releaseCover,coverFallback,formatCountdown,stageAt,PublicRelease} from './releases';
 import {mountSuggestions,mountWeeklyRating,verifyAdmin,mountRankings,recordPerfectRun,perfectCount,openChangelog,trackGameOpen,trackLevelStart,trackLevelEnd,request} from './suggestions';
@@ -439,7 +440,10 @@ function applyTheme(index: number) {
 }
 const weeklyBackgrounds=[0,1,2].flatMap(index=>Array.from(themeBackground(index).matchAll(/url\("([^"]+)"\)/g),match=>{const image=new Image();image.src=match[1];return image;}));
 const weeklyBackgroundReady=Promise.allSettled(weeklyBackgrounds.map(image=>image.decode()));
-const forestMusic=new Audio(new URL('music/03. Forest.mp3',document.baseURI).href);
+const forestTrack=new URL('music/03. Forest.mp3',document.baseURI).href;
+const forestMusic=new Audio(forestTrack);
+function hasCustomMusic(){return !!musicUrl(customDocs.get(selected)?.definition.music,document.baseURI);}
+function playCustomMusic(seek=false){if(!hasCustomMusic())return;if(seek){const time=distance/levels[selected].speed;try{forestMusic.currentTime=time;}catch{forestMusic.addEventListener('loadedmetadata',()=>{if(hasCustomMusic()&&state==='playing')forestMusic.currentTime=Math.min(time,forestMusic.duration||time);},{once:true});}}void forestMusic.play().catch(()=>{});}
 forestMusic.preload='auto';forestMusic.volume=.65;
 // At 6.25 tiles/second, every 0.48 s musical beat is exactly three tiles.
 const forestBeatSeconds = .48;
@@ -1030,6 +1034,7 @@ function beginRun() {
     forestAudioFailed=false;
     void forestMusic.play().catch(()=>{forestAudioFailed=true;});
   }
+  if(selected!==0)playCustomMusic(true);
   ready.hidden = true;
   document.body.classList.remove('ready');
   document.body.classList.add('playing');
@@ -1242,7 +1247,7 @@ function resumeCheckpoint(){
  for(const chunk of chunks.values())for(const child of chunk.children)child.userData.weeklySoundPlayed=child.userData.weeklyCue<=distance;
  applyTheme(c.theme);lastForestPhrase=c.phrase;ball.visible=true;ball.scale.setScalar(1);ball.rotation.copy(c.rotation);ball.position.set(x,y,-distance);
  progress.textContent=Math.floor(distance/length*100)+'%';state='playing';ready.hidden=true;menu.hidden=true;pauseScreen.hidden=true;document.body.classList.remove('ready');document.body.classList.add('playing');
- if(selected===0){forestMusic.currentTime=c.music;forestAudioFailed=false;void forestMusic.play().catch(()=>{forestAudioFailed=true;});}
+ if(selected===0){forestMusic.currentTime=c.music;forestAudioFailed=false;void forestMusic.play().catch(()=>{forestAudioFailed=true;});}else playCustomMusic(true);
 }
 
 function start() {
@@ -1259,6 +1264,7 @@ function start() {
   debugRun=!!createTest;
   portalLaunch=false;
   forestMusic.pause();forestMusic.currentTime=0;
+  const track=musicUrl(customDocs.get(selected)?.definition.music,document.baseURI)||forestTrack;if(forestMusic.src!==track)forestMusic.src=track;
   forestAudioFailed=false;lastForestPhrase=-1;forestAccent=0;
   switchPage('home');
   applyTheme(initialLevelTheme(selected));
@@ -1377,6 +1383,7 @@ function pause() {
       forestAudioFailed=false;
       void forestMusic.play().catch(()=>{forestAudioFailed=true;});
     }
+    if(selected!==0)playCustomMusic();
     menu.hidden=true;document.body.classList.add('playing');
   }
 }
@@ -2126,7 +2133,7 @@ function renderLevels() {
     cd.onclick=()=>{
       if(levelMusicButton===cd){stopLevelMusicPreview();return;}
       stopLevelMusicPreview();
-      const audio=new Audio(forestMusic.src);audio.volume=forestMusic.volume;
+      const audio=new Audio(forestTrack);audio.volume=forestMusic.volume;
       levelMusicPreview=audio;syncMenuAudio();levelMusicButton=cd;cd.classList.add('is-playing');cd.setAttribute('aria-pressed','true');cd.setAttribute('aria-label','Stop level music');
       audio.onended=()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();};
       void audio.play().catch(()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();});

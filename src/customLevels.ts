@@ -17,7 +17,7 @@ export const MODELS=[
 ] as const;
 export type Model=typeof MODELS[number][0];
 export type Cell={tile?:Tile;direction?:'forward'|'left'|'right';object?:Model;rotation?:number;decor?:boolean};
-export type LevelDocument={version:1;length:number;speed:number;stars:number;theme:number;checkpoints:boolean;cells:Record<string,Cell>;events:{row:number;theme:number}[]};
+export type LevelDocument={version:1;music?:string;length:number;speed:number;stars:number;theme:number;checkpoints:boolean;cells:Record<string,Cell>;events:{row:number;theme:number}[]};
 export type CustomLevel={id:string;name:string;definition:LevelDocument;updated_at:string;custom_level_builds?:{updated_at:string}|null};
 export type CustomBuild={level_id:string;level_key:string;name:string;definition:LevelDocument;updated_at:string};
 export type TestPayload={name:string;definition:LevelDocument;row:number;lane:number};
@@ -31,6 +31,7 @@ export function themeAt(d:LevelDocument,row:number){let theme=d.theme,best=-1;fo
 export function validateDocument(raw:unknown,playable=false):LevelDocument{
  const d=raw as LevelDocument;const int=(n:unknown,min:number,max:number)=>Number.isInteger(n)&&Number(n)>=min&&Number(n)<=max;
  if(!d||d.version!==1||!int(d.length,20,1500)||!Number.isFinite(d.speed)||d.speed<3||d.speed>12||!int(d.stars,1,3)||!int(d.theme,0,THEMES.length-1)||typeof d.checkpoints!=='boolean'||!d.cells||typeof d.cells!=='object'||Array.isArray(d.cells)||!Array.isArray(d.events)||d.events.length>1500)throw Error('Invalid level settings.');
+ if(d.music!==undefined&&(typeof d.music!=='string'||d.music.length>255||/[\\/]/.test(d.music)))throw Error('Invalid music filename.');
  for(const [key,c] of Object.entries(d.cells)){
   const [r,l]=key.split(':').map(Number);
   if(!int(r,0,d.length)||!int(l,-2,2)||key!==cellKey(r,l)||!c||typeof c!=='object'||Array.isArray(c)||(!c.tile&&!c.object)||c.tile&&!Object.hasOwn(TILES,c.tile)||c.object&&!MODELS.some(m=>m[0]===c.object)||(c.direction!==undefined&&!['forward','left','right'].includes(c.direction))||(c.rotation!==undefined&&!int(c.rotation,0,3))||(c.decor!==undefined&&typeof c.decor!=='boolean'))throw Error('Invalid cell '+key);
