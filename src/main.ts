@@ -537,7 +537,7 @@ function buildCustomCourse(d:LevelDocument){
   if(c.object==='gem'){gems.push(mesh(new T.OctahedronGeometry(.23),gemMaterial,lane,.55,-row));continue;}
   if(c.object==='hammer'){makeHammer(lane,row);continue;}
   if(c.object==='rotatingLaser'){makeRotatingLaser(lane,row);continue;}
-  const group=new T.Group();group.position.set(lane,0,-row);group.rotation.y=(c.rotation||0)*Math.PI/2;course.add(group);
+  const group=new T.Group();group.position.set(c.object==='roller'?0:lane,0,-row);group.rotation.y=c.object==='roller'?0:(c.rotation||0)*Math.PI/2;course.add(group);
   if(c.object==='cube')addClassicCube(group);
   else if(c.object==='miniTree'||c.object==='mediumTree'||c.object==='largeTree'){const tree=(c.object==='miniTree'?createMiniTree():c.object==='mediumTree'?createMediumTree():createLargeTree()).tree;group.add(tree);}
   else if(c.object==='mountain')makeMountain(group);
