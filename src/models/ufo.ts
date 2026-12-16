@@ -35,8 +35,9 @@ export function makeUfo(parent:T.Group){
     const t=((time%3.6)+3.6)%3.6,theme=themes[activeTheme];
     hull.color.setHex((activeTheme>=8&&activeTheme<=9)?0x30363c:theme.housing);panel.color.setHex((activeTheme>=8&&activeTheme<=9)?0x42494e:theme.top);hull.metalness=panel.metalness=(activeTheme>=8&&activeTheme<=9)?.28:.65;hull.roughness=panel.roughness=(activeTheme>=8&&activeTheme<=9)?.48:.32;light.color.setHex(theme.accent);halo.color.setHex(theme.accent);ringMat.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.55);
     ship.children.forEach(child=>{if(child instanceof T.Line&&child.userData.ufoSeam&&child.material instanceof T.LineBasicMaterial){child.material.color.setHex(theme.accent);child.material.opacity=(activeTheme>=8&&activeTheme<=9)?.38:.65;}});
-    ship.position.y=1.48+Math.sin(time*2.8)*.055;ship.rotation.y=time*.55;
-    const firing=t>=.85&&t<1.95;
+    const arrival=1-Math.pow(1-T.MathUtils.clamp(time/.65,0,1),3);
+    ship.position.set(2.8*(1-arrival),1.48+2.2*(1-arrival)+Math.sin(time*2.8)*.055*arrival,-3.5*(1-arrival));ship.rotation.y=time*.55;ship.rotation.z=-.35*(1-arrival);
+    const firing=time>=.85&&t>=.85&&t<1.95;
     if(time<=0)wasFiring=false;
     if(firing&&!wasFiring){wasFiring=true;playSound('portal');}
     const strength=firing?Math.min(T.MathUtils.smoothstep(t,.85,1.02),1-T.MathUtils.smoothstep(t,1.79,1.95)):0;

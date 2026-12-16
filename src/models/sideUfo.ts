@@ -30,8 +30,9 @@ export function makeSideUfo(parent:T.Group){
   const animate=(time:number)=>{
     const t=((time%3.6)+3.6)%3.6,theme=themes[activeTheme];
     metal.color.setHex((activeTheme>=8&&activeTheme<=9)?0x3c474c:theme.housing);metal.metalness=(activeTheme>=8&&activeTheme<=9)?.28:.6;metal.roughness=(activeTheme>=8&&activeTheme<=9)?.48:.36;energy.color.setHex(theme.accent);glow.color.setHex(theme.accent);
-    crystal.position.set(-.68,1.52+Math.sin(time*2.5)*.035,0);crystal.rotation.z=Math.atan2(.68,crystal.position.y);
-    const firing=t>=.85&&t<2.1;
+    const arrival=1-Math.pow(1-T.MathUtils.clamp(time/.65,0,1),3);
+    crystal.position.set(-.68-3.2*(1-arrival),1.52+1.6*(1-arrival)+Math.sin(time*2.5)*.035*arrival,-2*(1-arrival));crystal.rotation.z=Math.atan2(.68,crystal.position.y)+.3*(1-arrival);
+    const firing=time>=.85&&t>=.85&&t<2.1;
     if(time<=0)fired=false;
     if(firing&&!fired){fired=true;playSound('portal');}
     const power=firing?Math.min(T.MathUtils.smoothstep(t,.85,1.02),1-T.MathUtils.smoothstep(t,1.94,2.1)):0;
