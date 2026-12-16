@@ -3,7 +3,7 @@ export const CUSTOM_PREFIX='custom:';
 export const CUSTOM_TEST_KEY='rollscape-create-test';
 export const LANES=[-2,-1,0,1,2] as const;
 export const THEMES=[
- ['Forest','#65c56a'],['Sunset Valley','#d99b52'],['Neon Circuit','#bb4cff'],['Untextured','#4c9fe4'],['Desert','#c4a24e'],['Desert Intro','#9cbfca'],['Seaworld Blue','#2d8dce'],['Seaworld Purple','#b480ca'],['Alien Planet','#32b0ad'],['Alien Territory','#4b92bc'],['Skeleton Night','#9b83e9'],['Hurricane Night','#9b9b9b'],['Evening Christmas','#e7b66a'],['Christmas Night','#8c9feb']
+ ['Forest','#65c56a'],['Sunset Valley','#d99b52'],['Neon Circuit','#bb4cff'],['Untextured','#4c9fe4'],['Desert','#c4a24e'],['Desert Intro','#9cbfca'],['Seaworld Blue','#2d8dce'],['Seaworld Purple','#b480ca'],['Alien Planet','#32b0ad'],['Alien Territory','#4b92bc'],['Skeleton Night','#9b83e9'],['Hurricane Night','#9b9b9b'],['Evening Christmas','#e7b66a'],['Christmas Night','#8c9feb'],['Chess White','#e5c28a'],['Chess Black','#34777c']
 ] as const;
 export const TILES={solid:['Track','■'],jump:['Jump pad','▲'],move:['Moving tile','➜'],auto:['Auto mover','⇢'],fall:['Falling tile','▧'],instant:['Fragile tile','▨']} as const;
 export type Tile=keyof typeof TILES;
@@ -13,7 +13,7 @@ export const MODELS=[
  ['palm','Palm','Desert','♧'],['cactus','Cactus','Desert','Ψ'],['scorpion','Scorpion','Desert','♏'],['camel','Camel','Desert','♞'],
  ['ufo','UFO','Space','◉'],['sideUfo','Side UFO Left','Space','◇'],['sideUfoRight','Side UFO Right','Space','◇'],['communicationTower','Communication tower','Space','♜'],['miniCommunicationTower','Mini comms tower','Space','♟'],['spaceTower','Space tower','Space','♜'],['satelliteDish','Satellite dish','Space','◕'],
  ['ironGate','Iron gate','Halloween','▥'],['pumpkin','Pumpkin','Halloween','●'],['ghost','Ghost','Halloween','♙'],['dancingSkeleton','Dancing skeleton','Halloween','☠'],['skullSword','Skull sword','Halloween','†'],['spookyTree','Spooky tree','Halloween','♠'],['gravestone','Gravestone','Halloween','▣'],['pumpkinLaserTower','Pumpkin laser','Halloween','◎'],['witchCauldron','Witch cauldron','Halloween','◡'],
- ['snowman','Snowman','Christmas','♟'],['santaClaus','Santa','Christmas','♙'],['christmasTree','Christmas tree','Christmas','▲'],['balloonGift','Balloon gift','Christmas','♢'],['christmasPresent','Present','Christmas','▣'],['christmasBellArchway','Bell archway','Christmas','∩'],['christmasPopupGate','Popup gate','Christmas','Π'],['christmasPopupSanta','Popup Santa','Christmas','♙'],['gingerbreadMan','Gingerbread','Christmas','♙']
+ ['snowman','Snowman','Christmas','♟'],['santaClaus','Santa','Christmas','♙'],['christmasTree','Christmas tree','Christmas','▲'],['balloonGift','Balloon gift','Christmas','♢'],['christmasPresent','Present','Christmas','▣'],['christmasBellArchway','Bell archway','Christmas','∩'],['christmasPopupGate','Popup gate','Christmas','Π'],['christmasPopupSanta','Popup Santa','Christmas','♙'],['gingerbreadMan','Gingerbread','Christmas','♙'],['chessPawn','Chess Pawn','Chess','♟'],['chessRook','Chess Rook','Chess','♜'],['chessKnight','Chess Knight','Chess','♞'],['chessBishop','Chess Bishop','Chess','♝'],['chessQueen','Chess Queen','Chess','♛'],['chessKing','Chess King','Chess','♚']
 ] as const;
 export type Model=typeof MODELS[number][0];
 export type Cell={tile?:Tile;direction?:'forward'|'left'|'right';object?:Model;rotation?:number;decor?:boolean};
