@@ -115,6 +115,14 @@ function levelIdentity(index:number){return customDocs.get(index)?.key||levels[i
 function levelStorage(index:number){return customDocs.get(index)?.key||String(index);}
 function initialLevelTheme(index:number){return customDocs.get(index)?.definition.theme??(index===4?10:index===3?8:index===2?6:index===1?5:0);}
 function registerCustomLevel(build:CustomBuild){const existing=[...customDocs.entries()].find(([,v])=>v.key===build.level_key);const d=validateDocument(build.definition,true);const index=existing?.[0]??levels.length;const level={...themeLevels[d.theme],name:build.name,length:d.length,speed:d.speed,stars:d.stars};if(existing)levels[index]=level;else levels.push(level);customDocs.set(index,{key:build.level_key,definition:d});return index;}
+// Capture existing player data before startup creates any new session or settings.
+let tutorialGuideEligible=false;
+try{
+ const existing=Object.keys(localStorage).some(k=>k.startsWith('rollscape-best-')||k.startsWith('rollscape-diamonds-')||k.startsWith('rollscape-update-seen-')||['rollscape-community-session','rollscape-profile','rollscape-sensitivity','rollscape-music','rollscape-adaptive','rollscape-has-visited'].includes(k));
+ tutorialGuideEligible=!existing&&!localStorage.getItem('rollscape-tutorial-guide-v1');
+ if(existing)localStorage.setItem('rollscape-tutorial-guide-v1','1');
+ if(!createTestToken&&!new URLSearchParams(location.search).has('createThumbnails'))localStorage.setItem('rollscape-has-visited','1');
+}catch{}
 const tutorialIndex=levels.length;
 const tutorialCells:LevelDocument['cells']={};
 const tutorialLength=224;
@@ -2198,7 +2206,7 @@ function renderLevels() {
   if(status.textContent)list.append(status);
   const preserved=entries.findIndex(e=>e.id===activeReleaseSlide);
   setIndex(preserved<0?0:preserved,false);updateWeeklyClock();
-  try{if(!localStorage.getItem('rollscape-tutorial-guide-v1')){const guide=document.createElement('div');guide.className='tutorial-menu-guide';guide.innerHTML='<strong>↑ Probeer eerst de tutorial!</strong><p>Leer de besturing en obstakels kennen voordat je andere levels speelt.</p><button>Decline</button>';guide.querySelector('button')!.onclick=()=>{localStorage.setItem('rollscape-tutorial-guide-v1','1');guide.remove();};list.append(guide);}}catch{}
+  try{if(tutorialGuideEligible&&!localStorage.getItem('rollscape-tutorial-guide-v1')){const guide=document.createElement('div');guide.className='tutorial-menu-guide';guide.innerHTML='<strong>↑ Probeer eerst de tutorial!</strong><p>Leer de besturing en obstakels kennen voordat je andere levels speelt.</p><button>Decline</button>';guide.querySelector('button')!.onclick=()=>{localStorage.setItem('rollscape-tutorial-guide-v1','1');guide.remove();};list.append(guide);}}catch{}
 }
 window.setInterval(()=>{
   updateWeeklyClock();
