@@ -1276,7 +1276,7 @@ function start() {
   prevRow=-1;
   jumpStart=null;
   for(const pad of jumpPads)pad.hit=-Infinity;
-  heardCubes.clear();soundLast.clear();
+  heardCubes.clear();soundLast.clear();for(const o of obstacles)o.mesh.userData.cubeRise?.(0);
   gems.forEach(gem => { gem.visible = true; });
   ball.rotation.set(0,0,0);
   ball.visible=true;
@@ -1650,6 +1650,7 @@ function frame(now:number) {
     }
     for(const o of obstacles) {
       if (o.row < distance - 14 || o.row > distance + 100) continue;
+      if(o.mesh.userData.classicCube)o.mesh.userData.cubeRise?.(Math.max(0,(distance-o.row+10)/levels[selected].speed));
       if(o.mesh.userData.classicCube&&!heardCubes.has(o.mesh)&&o.row-distance<=10&&o.row>=distance){heardCubes.add(o.mesh);playSound('movement1');}
       if(o.mesh.userData.roller){o.mesh.userData.roller(Math.max(0,(distance-o.row+4)/levels[selected].speed));}
       if (o.moving) {
@@ -1921,7 +1922,7 @@ function loadModel(index: number) {
   else if(index===39){const sweeper=makeSweeper(previewRoot);previewAnimation=sweeper.animate;}
   else if(index===38){const ginger=makeGingerbreadMan(previewRoot);previewAnimation=ginger.animate;}
   else if (index < 3) {const {tree}=[createMiniTree,createMediumTree,createLargeTree][index]();previewRoot.add(tree);previewAnimation=t=>animateTreeRise(tree,t%3.2);}
-  else if (index === 3) addClassicCube(previewRoot);
+  else if (index === 3) {const rise=addClassicCube(previewRoot);previewAnimation=t=>rise(t%3.2);}
   else if (index === 4) {
     makeHammer(0, 0, previewRoot);
     const hammer = hammers.pop()!;
@@ -2178,7 +2179,7 @@ const thumbCanvas=document.createElement('canvas');
 const thumbRenderer=new T.WebGLRenderer({canvas:thumbCanvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
 thumbRenderer.setSize(300,190,false);
 const thumbCamera=new T.PerspectiveCamera(42,300/190,.01,1000);
-const thumbPose=[.8,.8,.8,0,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.65];
+const thumbPose=[.8,.8,.8,.8,.4,.4,.4,0,0,0,0,0,1.3,1,1.2,1.4,1.6,1.8,1.8,1.65,1.45,1.25,1.8,0,0,1.2,0,1.2,.65];
 let galleryGeneration=0;
 let modelCategory='General';
 const modelGroups:Record<string,number[]>={'Level Build':[54,55,56],General:[3,4,5,6,7,8,9,11,12,22,23,24,28,39,40,49,50,51,52],Forest:[0,1,2,10],Desert:[13,14,15,16,17,18],Seaworld:[],Space:[19,20,21,25,26,27],Halloween:[29,30,31,32,33,34,35,36,37],Christmas:[38,41,42,43,44,45,46,47,48]};
