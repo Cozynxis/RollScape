@@ -1,0 +1,25 @@
+begin;
+create table if not exists public.competitive_bans(player uuid primary key references auth.users(id) on delete cascade, created_at timestamptz not null default now());
+alter table public.competitive_bans enable row level security;
+revoke all on public.competitive_bans from anon,authenticated;
+alter table public.game_analytics add column if not exists player uuid default auth.uid(), add column if not exists platform text;
+create or replace function public.competitive_banned() returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from public.competitive_bans where player=auth.uid())$$;
+revoke all on function public.competitive_banned() from public,anon;
+grant execute on function public.competitive_banned() to authenticated;
+create or replace function public.reject_banned_run() returns trigger language plpgsql security definer set search_path='' as $$begin if exists(select 1 from public.competitive_bans where player=new.player) then raise exception 'You have been banned from competitive.'; end if; return new; end$$;
+revoke all on function public.reject_banned_run() from public,anon,authenticated;
+drop trigger if exists competitive_ban_guard on public.perfect_runs;
+create trigger competitive_ban_guard before insert or update on public.perfect_runs for each row execute function public.reject_banned_run();
+create or replace function public.filtered_perfect_rankings(level_filter text default null) returns table(username text,avatar text,total bigint,mine boolean,verified boolean,rank_no bigint) language sql stable security definer set search_path='' as $$with scores as (select r.player,count(*) total from public.perfect_runs r where r.created_at >= (select starts_at from public.perfect_season where singleton) and (level_filter is null or r.level=level_filter) and not exists(select 1 from public.competitive_bans b where b.player=r.player) group by r.player), ranked as (select *,row_number() over(order by total desc,player) pos from scores), chosen as (select * from ranked where pos<=100 or player=auth.uid() union all select auth.uid(),0::bigint,0::bigint where auth.uid() is not null and not exists(select 1 from ranked where player=auth.uid())) select coalesce(p.username,'Player'),coalesce(p.avatar,''),c.total,c.player=auth.uid(),coalesce(p.verified,false),c.pos from chosen c left join public.community_profiles p on p.id=c.player where not public.competitive_banned() order by c.pos$$;
+create or replace function public.competitive_admin(action text, target uuid default null, level_key text default null, score integer default null) returns jsonb language plpgsql security definer set search_path='' as $$begin
+if auth.uid() is null or coalesce(auth.jwt()->'app_metadata'->>'rollscape_admin','false')<>'true' then raise exception 'Access denied'; end if;
+if action='list' then return jsonb_build_object('levels',(select jsonb_agg(x) from (select 'Forest' as key,'Forest' as name union select b.level_key,b.name from public.custom_level_builds b) x),'players',(select coalesce(jsonb_agg(x),'[]'::jsonb) from (select u.id,coalesce(p.username,'Player') username,exists(select 1 from public.competitive_bans b where b.player=u.id) banned,coalesce((select a.platform from public.game_analytics a where a.player=u.id and a.platform is not null order by a.created_at desc limit 1),'Unknown') platform,(select coalesce(jsonb_object_agg(k,n),'{}'::jsonb) from (select r.level k,count(*) n from public.perfect_runs r where r.player=u.id and r.created_at >= (select starts_at from public.perfect_season where singleton) group by r.level) q) scores from auth.users u left join public.community_profiles p on p.id=u.id order by u.created_at desc) x)); end if;
+if action in ('ban','unban','set','reset') and target is null then raise exception 'Player required'; end if;
+if action='ban' then insert into public.competitive_bans(player) values(target) on conflict do nothing;
+elsif action='unban' then delete from public.competitive_bans where player=target;
+elsif action='reset' or action='reset_all' then delete from public.perfect_runs r where (action='reset_all' or r.player=target) and (level_key is null or r.level=level_key) and r.created_at >= (select starts_at from public.perfect_season where singleton);
+elsif action='set' then if score is null or score<0 or score>10000 or level_key is null or not (level_key='Forest' or exists(select 1 from public.custom_level_builds b where b.level_key=competitive_admin.level_key)) then raise exception 'Invalid score or level'; end if; delete from public.perfect_runs r where r.player=target and r.level=level_key and r.created_at >= (select starts_at from public.perfect_season where singleton); insert into public.perfect_runs(id,player,level) select gen_random_uuid(),target,level_key from generate_series(1,score);
+else raise exception 'Invalid action'; end if; return '{"ok":true}'::jsonb; end$$;
+revoke all on function public.competitive_admin(text,uuid,text,integer) from public,anon;
+grant execute on function public.competitive_admin(text,uuid,text,integer) to authenticated;
+commit;
