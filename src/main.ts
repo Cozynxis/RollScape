@@ -2164,7 +2164,7 @@ function renderLevels() {
       else if(release!.stage==='released'){const locked=document.createElement('strong');locked.textContent='GAMEPLAY COMING SOON';locked.className='upcoming-caption';card.append(locked);}
       continue;
     }
-    if(entry.id==='tutorial'){const caption=document.createElement('div');caption.className='weekly-score';caption.textContent='Leer de basis · 10 lessen';card.append(caption);card.onclick=()=>{try{localStorage.setItem('rollscape-tutorial-guide-v1','1');}catch{}void enterLevel(index,card);};continue;}
+    if(entry.id==='tutorial'){const caption=document.createElement('div');caption.className='weekly-score';caption.textContent='Leer de basis';card.append(caption);card.onclick=()=>{try{localStorage.setItem('rollscape-tutorial-guide-v1','1');}catch{}void enterLevel(index,card);};continue;}
     let saved=0,diamonds=0;const storageKey=customKey?key:String(index);try{saved=Number(localStorage.getItem('rollscape-best-'+storageKey))||0;diamonds=Number(localStorage.getItem('rollscape-diamonds-'+storageKey))||0;}catch{}
     const score=document.createElement('div');score.className='weekly-score';score.textContent=saved+'%';
     const gems=document.createElement('div');gems.className='weekly-diamonds';gems.innerHTML='<svg viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M7 1h18l7 9-16 18L0 10z"/><path fill="none" stroke="#17465e" stroke-width="1.5" d="M0 10h32M7 1l4 9 5 18 5-18 4-9M11 10l5-9 5 9"/></svg><span>'+diamonds+'<small>'+(customKey?(customDocs.has(index)?'/'+customStats(customDocs.get(index)!.definition).gems:''):'/20')+'</small></span>';card.append(score,gems);
