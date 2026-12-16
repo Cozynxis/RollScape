@@ -2423,6 +2423,8 @@ function makeChessGuard(parent:T.Object3D,pawn:boolean,palette?:{body:number;top
  oval(torso,blue,0,.19,0,.25,.29,.17);oval(torso,cyan,0,.23,.035,.25,.25,.17);
  oval(torso,white,0,.23,.16,.17,.19,.075);
  const emblem=mesh(torso,new T.OctahedronGeometry(.085),gold,0,.27,.24);emblem.scale.z=.45;
+ for(const x of [-.11,.11]){oval(torso,gold,x,.37,.19,.035,.035,.022);oval(torso,blue,x,.12,.19,.035,.045,.02);}
+ ring(root,.27,.27,.035,.34,gold);
  const cape=new T.Group();cape.position.set(0,.39,-.14);torso.add(cape);
  const cloth=new T.Shape();cloth.moveTo(-.18,0);cloth.lineTo(.18,0);cloth.quadraticCurveTo(.25,-.35,.32,-.70);cloth.quadraticCurveTo(0,-.61,-.32,-.70);cloth.closePath();
  mesh(cape,new T.ShapeGeometry(cloth,12),new T.MeshStandardMaterial({color:palette?.base??0x174d89,side:T.DoubleSide,roughness:.9}));
@@ -2442,12 +2444,17 @@ function makeChessGuard(parent:T.Object3D,pawn:boolean,palette?:{body:number;top
  mesh(sword,new T.ExtrudeGeometry(blade,{depth:.025,bevelEnabled:true,bevelSize:.012,bevelThickness:.008,bevelSegments:2}),glow);
  oval(arms[0].elbow,blue,0,-.12,.10,.14,.20,.055);oval(arms[0].elbow,gold,0,-.12,.15,.075,.10,.018);
  if(pawn)root.scale.setScalar(.78);
- return {root,animate:(t:number)=>{const a=t*Math.PI*2/4.2;const wave=(1-Math.cos(a))*.5;const drift=Math.sin(a);
- torso.rotation.y=.13*drift;torso.rotation.z=.035*Math.sin(a-.3);torso.position.y=.79+.018*Math.sin(a);
- head.rotation.y=-.09*Math.sin(a-.25);head.rotation.x=.045*Math.sin(a+.3);
- arms[1].shoulder.rotation.x=-.30-.36*wave;arms[1].shoulder.rotation.z=.16+.10*wave;arms[1].elbow.rotation.x=-.30-.20*Math.sin(a-.35);
- arms[0].shoulder.rotation.z=-.20-.08*wave;arms[0].elbow.rotation.x=-.25+.08*Math.sin(a-.4);
- cape.rotation.x=-.17-.09*Math.sin(a-.55);cape.rotation.z=.045*Math.sin(a-.8);
+ return {root,animate:(t:number)=>{
+ const p=((t%3.4)+3.4)%3.4;
+ const ease=(x:number)=>{const v=T.MathUtils.clamp(x,0,1);return v*v*(3-2*v);};
+ const pose=ease((p-.25)/.45)-ease((p-1.45)/.65);
+ arms[1].shoulder.rotation.x=-.25-1.15*pose;
+ arms[1].shoulder.rotation.z=.12;
+ arms[1].elbow.rotation.x=-.15;
+ arms[0].shoulder.rotation.z=-.18;
+ arms[0].elbow.rotation.x=-.25;
+ torso.rotation.y=0;torso.rotation.z=0;torso.position.y=.79;
+ head.rotation.set(0,0,0);cape.rotation.set(-.17,0,0);
  }};
 }
 
