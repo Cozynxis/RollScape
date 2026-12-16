@@ -2037,7 +2037,7 @@ uiClick.volume=.35;uiHover.volume=.18;uiClick.preload=uiHover.preload='auto';
 let menuAudioUnlocked=false;
 let menuAudioWanted=false;
 function syncMenuAudio(){
- const wanted=menuAudioUnlocked&&!document.hidden&&document.hasFocus()&&state==='menu'&&!menu.hidden&&!levelMusicPreview&&!transitioning;
+ const wanted=menuAudioUnlocked&&!document.hidden&&document.hasFocus()&&state==='menu'&&!menu.hidden&&!levelMusicPreview&&!transitioning&&currentPage!=='models'&&currentPage!=='effects';
  menuMusic.volume=forestMusic.volume*.45;
  if(wanted===menuAudioWanted)return;
  menuAudioWanted=wanted;
