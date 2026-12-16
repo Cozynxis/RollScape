@@ -11,5 +11,5 @@ export function makeChessPiece(parent:T.Object3D,kind:number,black=false){
  if(kind===2){const neck=add(new T.BoxGeometry(.29,.48,.30),1.0);neck.rotation.x=-.25;const head=add(new T.BoxGeometry(.29,.25,.48),1.25,body,0,-.12);head.rotation.x=.25;for(const x of [-.10,.10])add(new T.ConeGeometry(.065,.19,4),1.43,body,x,.04);}
  if(kind===3){add(new T.OctahedronGeometry(.27),1.04).scale.y=1.35;add(new T.IcosahedronGeometry(.075,0),1.47,gold);}
  if(kind===4||kind===5){cyl(.30,.16,.34,1.0);for(let i=0;i<6;i++){const a=i*Math.PI/3;add(new T.ConeGeometry(.09,.24,4),1.28,gold,Math.cos(a)*.23,Math.sin(a)*.23);}if(kind===4)add(new T.IcosahedronGeometry(.12,0),1.44,gold);else{add(new T.BoxGeometry(.11,.38,.11),1.45,gold);add(new T.BoxGeometry(.32,.11,.11),1.50,gold);}}
- return {root,animate:(_t:number)=>{}};
+ return {root,animate:(t:number)=>{const phase=t*1.35+kind*.7;root.rotation.y=Math.sin(phase)*.075;root.position.y=(1-Math.cos(phase))*.018;root.rotation.z=Math.sin(phase*.75)*.012;}};
 }
