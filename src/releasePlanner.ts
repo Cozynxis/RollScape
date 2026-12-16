@@ -1,4 +1,4 @@
-import {ApiRequest,PublicRelease,releaseKeys,coverFallback,validCover,formatCountdown,toAmsterdamInput,fromAmsterdamInput,stageAt} from './releases';
+import {ApiRequest,PublicRelease,coverFallback,validCover,formatCountdown,toAmsterdamInput,fromAmsterdamInput,stageAt} from './releases';
 
 type Card={level_key:string;title:string;description:string;cover:string|null};
 type Plan=Omit<PublicRelease,'card'|'stage'>&{published:boolean;level_release_cards:Card|null;updated_at:string};
@@ -38,7 +38,7 @@ export async function mountReleasePlanner(page:HTMLElement,request:ApiRequest,ve
  const header=node('header','','rp-header');const heading=node('div');heading.append(node('h1','Release Planner'),node('p','Plan level teasers, artwork reveals and playable releases. All dates use Europe/Amsterdam.'));header.append(heading);root.append(header);
  const notice=node('p','Loading releases…','rp-notice');notice.setAttribute('role','status');
  const list=node('div','','rp-list');root.append(notice,list);
- let plans:Plan[]=[];let loading=false;let builds:{level_key:string;name:string}[]=[];const available=()=>[...releaseKeys.map(k=>({key:k,name:k})),...builds.map(b=>({key:b.level_key,name:b.name}))];
+ let plans:Plan[]=[];let loading=false;let builds:{level_key:string;name:string}[]=[];const available=()=>builds.map(b=>({key:b.level_key,name:b.name}));
  const create=button('+ New release',()=>edit(), 'rp-primary');create.disabled=true;
  const reload=button('Refresh',()=>load());header.append(reload,create);
  async function load(message=''){
