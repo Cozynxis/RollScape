@@ -97,17 +97,20 @@ async function rankingAuth(){if(!rankAuth)rankAuth=(async()=>{await refresh();aw
 export async function recordPerfectRun(level:string){try{await rankingAuth();await request('/rest/v1/perfect_runs','POST',{id:crypto.randomUUID(),level});}catch(e){console.warn('Perfect run not saved',e);}}
 export async function perfectCount(level:string){await rankingAuth();const res=await fetch(base+'/rest/v1/perfect_runs?select=id&level=eq.'+encodeURIComponent(level),{headers:{apikey:key,Authorization:'Bearer '+session!.access_token,Prefer:'count=exact',Range:'0-0'}});if(!res.ok)throw Error('Count unavailable');return Number(res.headers.get('content-range')?.split('/')[1]||0);}
 const analyticsSessionId=crypto.randomUUID();
+async function recordAnalytics(event:Record<string,unknown>){
+ await rankingAuth();
+ if(session?.user.app_metadata?.rollscape_admin===true)return;
+ const res=await fetch(base+'/rest/v1/game_analytics',{method:'POST',headers:{apikey:key,Authorization:'Bearer '+session!.access_token,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({session_id:analyticsSessionId,...event}),keepalive:true});
+ if(!res.ok)throw Error('Analytics '+res.status+': '+await res.text());
+}
 export async function trackGameOpen(){
- try{await rankingAuth();if(session?.user.app_metadata?.rollscape_admin===true)return;await request('/rest/v1/game_analytics','POST',{event_type:'game_open',session_id:analyticsSessionId});}
- catch(e){console.warn('Game open analytics unavailable',e);}
+ try{await recordAnalytics({event_type:'game_open'});}catch(e){console.warn('Game open analytics unavailable',e);}
 }
 export async function trackLevelStart(level:string,runId:string){
- try{await rankingAuth();if(session?.user.app_metadata?.rollscape_admin===true)return;await request('/rest/v1/game_analytics','POST',{event_type:'level_start',session_id:analyticsSessionId,run_id:runId,level});}
- catch(e){console.warn('Level start analytics unavailable',e);}
+ try{await recordAnalytics({event_type:'level_start',run_id:runId,level});}catch(e){console.warn('Level start analytics unavailable',e);}
 }
 export async function trackLevelEnd(level:string,runId:string,durationMs:number,outcome:'completed'|'failed',progressPercent:number){
- try{await rankingAuth();if(session?.user.app_metadata?.rollscape_admin===true)return;await request('/rest/v1/game_analytics','POST',{event_type:'level_end',session_id:analyticsSessionId,run_id:runId,level,outcome,duration_ms:durationMs,progress_percent:progressPercent});}
- catch(e){console.warn('Level result analytics unavailable',e);}
+ try{await recordAnalytics({event_type:'level_end',run_id:runId,level,outcome,duration_ms:durationMs,progress_percent:progressPercent});}catch(e){console.warn('Level result analytics unavailable',e);}
 }
 type AdminStats={totals:{opens:number;unique_sessions:number;runs_started:number;runs_completed:number;runs_failed:number;average_play_seconds:number|null;average_completion_seconds:number|null};levels:{level:string;starts:number;completed:number;failed:number;completion_rate:number;average_play_seconds:number|null;average_completion_seconds:number|null;average_progress:number|null}[];updated_at:string};
 async function mountStats(page:HTMLElement){
@@ -120,6 +123,7 @@ async function mountStats(page:HTMLElement){
  const value=(n:number|null|undefined,suffix='')=>n===null||n===undefined?'—':n.toLocaleString('nl-NL')+suffix;
  const duration=(n:number|null|undefined)=>n===null||n===undefined?'—':n<60?Math.round(n)+' sec':Math.floor(n/60)+' min '+Math.round(n%60)+' sec';
  async function load(){
+  if(refreshButton.disabled)return;
   refreshButton.disabled=true;refreshButton.textContent='Laden…';
   try{
    await refresh();if(session?.user.app_metadata?.rollscape_admin!==true)throw Error('Admin access required');
@@ -140,7 +144,9 @@ async function mountStats(page:HTMLElement){
    table.append(head,body);tableWrap.replaceChildren(table);updated.textContent='Laatst bijgewerkt: '+new Date(data.updated_at).toLocaleString('nl-NL');
   }finally{refreshButton.disabled=false;refreshButton.textContent='↻ Vernieuwen';}
  }
- refreshButton.onclick=()=>void load().catch(e=>{updated.textContent='Stats laden mislukt: '+String(e);});
+ const reload=()=>void load().catch(e=>{updated.textContent='Stats laden mislukt: '+String(e);});
+ refreshButton.onclick=reload;
+ const timer=window.setInterval(()=>{if(!header.isConnected){clearInterval(timer);return;}if(!document.hidden)reload();},5000);
  await load();
 }
 
