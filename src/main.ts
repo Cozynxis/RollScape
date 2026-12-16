@@ -2216,7 +2216,7 @@ function showLibrary(){
  const {index,img,key}=pending.shift()!;
  silentPreviewDepth++;
  try{
- loadModel(index);previewAnimation(index===53?1.55:index===48?1:index===47?1:index===43?2:index===38?1.2:index===37?2:index===36?.45:index===34?.8:index===32?1.2:(index===57?1.45:thumbPose[index]??0));
+ loadModel(index);previewAnimation(index===53?1.55:index===48?1:index===47?1:index===43?2:index===38?1.2:index===37?2:index===36?.45:index===34?.8:index===32?1.2:(index===57||index===20?1.45:thumbPose[index]??0));
  const bounds=new T.Box3().setFromObject(previewRoot),center=bounds.getCenter(new T.Vector3());
  const radius=Math.max(.6,bounds.getSize(new T.Vector3()).length())*1.35;
  thumbCamera.position.copy(center).add(new T.Vector3(.65,.48,1).normalize().multiplyScalar(radius));thumbCamera.lookAt(center);
