@@ -35,6 +35,7 @@ export function makeStar(parent:T.Group) {
   const shadowMat=new T.MeshBasicMaterial({map:shadowTexture,transparent:true,opacity:.26,depthWrite:false});
   const shadow=part(root,new T.PlaneGeometry(.94,.94),shadowMat,0,.027,0);
   shadow.rotation.x=-Math.PI/2;
+  let played=false;
   const animate=(time:number)=>{
     const palette=themes[activeTheme];
     starSurface.color.setHex(palette.top).lerp(new T.Color(palette.accent),.42);
@@ -45,11 +46,12 @@ export function makeStar(parent:T.Group) {
     const open=T.MathUtils.smoothstep(t,.68,1.22);
     const close=T.MathUtils.smoothstep(t,1.85,2.25);
     const spread=open*(1-close);
-    star.position.y=.23+lift*(1-close)*.72;
+    star.position.y=.23+lift*(1-close)*1.95;
     const upright=new T.Quaternion().setFromUnitVectors(new T.Vector3(-1,-1,1).normalize(),new T.Vector3(0,-1,0));
     const yaw=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),0.65);
     star.quaternion.copy(yaw).multiply(upright);
-    if(spread>.001&&!second.visible)playSound('sharp');
+    if(time<=0)played=false;
+    if(spread>.001&&!played){played=true;playSound('sharp');}
     second.visible=spread>.001;
     second.scale.setScalar(Math.max(.001,spread));
     second.position.y=-.12*(1-spread);

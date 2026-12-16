@@ -1,8 +1,8 @@
 import * as T from 'three';
 import { playSound, part, themes, activeTheme } from '../main';
 
-export function makeSideUfo(parent:T.Group){
-  const root=new T.Group();parent.add(root);
+export function makeSideUfo(parent:T.Group,right=false){
+  const root=new T.Group();parent.add(root);if(right)root.rotation.y=Math.PI;
   const crystal=new T.Group();root.add(crystal);
   const metal=new T.MeshStandardMaterial({metalness:.6,roughness:.36,flatShading:true});
   const energy=new T.MeshBasicMaterial();
