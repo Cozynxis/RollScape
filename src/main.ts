@@ -2411,30 +2411,44 @@ function makeChessPillar(parent:T.Object3D,palette?:{body:number;top:number;acce
 
 function makeChessGuard(parent:T.Object3D,pawn:boolean,palette?:{body:number;top:number;accent:number;base:number}){
  const root=new T.Group();parent.add(root);
- const mat=(color:number)=>new T.MeshStandardMaterial({color,roughness:.48,flatShading:true});
- const blue=mat(palette?.base??0x174d89),cyan=mat(palette?.body??0x16b8db),white=mat(palette?.top??0xe2f3f5),gold=mat(palette?.accent??0xf5c63b);
+ const mat=(color:number,metalness=.15)=>new T.MeshStandardMaterial({color,roughness:.36,metalness});
+ const blue=mat(palette?.base??0x174d89),cyan=mat(palette?.body??0x16b8db),white=mat(palette?.top??0xe2f3f5),gold=mat(palette?.accent??0xf5c63b,.55);
  const glow=new T.MeshStandardMaterial({color:0xffe46b,emissive:0xffc329,emissiveIntensity:.65,roughness:.35});
- const box=(p:T.Object3D,w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);p.add(o);return o;};
- const cyl=(a:number,b:number,h:number,y:number,m:T.Material)=>{const o=new T.Mesh(new T.CylinderGeometry(a,b,h,8),m);o.position.y=y;root.add(o);return o;};
- cyl(.37,.44,.12,.06,blue);cyl(.32,.37,.07,.155,gold);cyl(.23,.30,.18,.28,cyan);
- box(root,.36,.48,.30,0,.60,0,white);box(root,.40,.10,.34,0,.83,0,gold);
- const torso=new T.Group();torso.position.y=.87;root.add(torso);
- box(torso,.43,.40,.31,0,.20,0,cyan);box(torso,.27,.25,.045,0,.20,.18,white);
- const crest=box(torso,.12,.12,.05,0,.24,.21,gold);crest.rotation.z=Math.PI/4;
- const cape=box(torso,.43,.60,.045,0,-.02,-.20,blue);cape.rotation.x=-.20;
- const head=new T.Group();head.position.y=.60;torso.add(head);
- box(head,.29,.27,.28,0,0,0,white);box(head,.32,.11,.31,0,.045,.015,blue);box(head,.23,.035,.025,0,.05,.18,cyan);
- box(head,.36,.08,.34,0,.17,0,gold);
- for(const x of [-.13,0,.13])box(head,.07,pawn?.075:.15,.07,x,.24,.13,gold);
- const arm=new T.Group();arm.position.set(.30,.34,0);torso.add(arm);
- box(arm,.22,.20,.30,0,0,0,gold);box(arm,.19,.16,.27,0,.025,0,cyan);
- box(arm,.14,.29,.15,0,-.19,0,white);box(arm,.16,.13,.16,0,-.37,0,blue);
- const sword=new T.Group();sword.position.set(0,-.38,.10);arm.add(sword);
- box(sword,.24,.055,.10,0,-.05,0,gold);box(sword,.085,pawn?.34:.53,.065,0,-.25,0,glow);
- const tip=new T.Mesh(new T.ConeGeometry(.065,.14,4),glow);tip.rotation.z=Math.PI;tip.position.y=pawn?-.46:-.59;sword.add(tip);
- box(torso,.21,.20,.29,-.30,.34,0,gold);box(torso,.16,.35,.17,-.30,.10,0,white);box(torso,.20,.24,.09,-.30,.05,.13,blue);
+ const mesh=(p:T.Object3D,g:T.BufferGeometry,m:T.Material,x=0,y=0,z=0)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o;};
+ const oval=(p:T.Object3D,m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number)=>{const o=mesh(p,new T.SphereGeometry(1,16,12),m,x,y,z);o.scale.set(w,h,d);return o;};
+ const ring=(p:T.Object3D,a:number,b:number,h:number,y:number,m:T.Material)=>mesh(p,new T.CylinderGeometry(a,b,h,12),m,0,y,0);
+ ring(root,.37,.44,.12,.06,blue);ring(root,.32,.37,.055,.145,gold);ring(root,.26,.32,.17,.255,cyan);
+ const torso=new T.Group();torso.position.y=.79;root.add(torso);
+ oval(root,white,0,.52,0,.20,.31,.16);ring(root,.25,.20,.09,.75,gold);
+ oval(torso,blue,0,.19,0,.25,.29,.17);oval(torso,cyan,0,.23,.035,.25,.25,.17);
+ oval(torso,white,0,.23,.16,.17,.19,.075);
+ const emblem=mesh(torso,new T.OctahedronGeometry(.085),gold,0,.27,.24);emblem.scale.z=.45;
+ const cape=new T.Group();cape.position.set(0,.39,-.14);torso.add(cape);
+ const cloth=new T.Shape();cloth.moveTo(-.18,0);cloth.lineTo(.18,0);cloth.quadraticCurveTo(.25,-.35,.32,-.70);cloth.quadraticCurveTo(0,-.61,-.32,-.70);cloth.closePath();
+ mesh(cape,new T.ShapeGeometry(cloth,12),new T.MeshStandardMaterial({color:palette?.base??0x174d89,side:T.DoubleSide,roughness:.9}));
+ const head=new T.Group();head.position.y=.62;torso.add(head);
+ oval(head,white,0,0,0,.16,.19,.15);oval(head,cyan,0,.06,-.025,.18,.17,.16);
+ oval(head,blue,0,.035,.12,.145,.065,.045);
+ oval(head,gold,0,-.065,.13,.10,.045,.04);
+ ring(head,.19,.17,.065,.16,gold);
+ for(let i=0;i<6;i++){const a=i*Math.PI/3;mesh(head,new T.ConeGeometry(.055,pawn?.09:.17,4),gold,Math.cos(a)*.15,.22,Math.sin(a)*.15);}
+ const arms=[-1,1].map(side=>{const shoulder=new T.Group();shoulder.position.set(side*.28,.34,0);torso.add(shoulder);
+ oval(shoulder,gold,0,0,0,.155,.13,.17);oval(shoulder,cyan,0,.025,0,.145,.11,.16);
+ oval(shoulder,white,0,-.15,0,.085,.16,.09);
+ const elbow=new T.Group();elbow.position.y=-.27;shoulder.add(elbow);oval(elbow,blue,0,0,0,.08,.08,.08);oval(elbow,white,0,-.12,0,.085,.13,.085);oval(elbow,gold,0,-.23,0,.09,.08,.09);return {shoulder,elbow};});
+ const sword=new T.Group();sword.position.set(0,-.24,.07);arms[1].elbow.add(sword);
+ ring(sword,.04,.04,.15,.02,blue);oval(sword,gold,0,-.06,0,.14,.035,.05);
+ const blade=new T.Shape();const len=pawn?.34:.53;blade.moveTo(-.055,-.09);blade.lineTo(.055,-.09);blade.lineTo(.045,-len);blade.lineTo(0,-len-.12);blade.lineTo(-.045,-len);blade.closePath();
+ mesh(sword,new T.ExtrudeGeometry(blade,{depth:.025,bevelEnabled:true,bevelSize:.012,bevelThickness:.008,bevelSegments:2}),glow);
+ oval(arms[0].elbow,blue,0,-.12,.10,.14,.20,.055);oval(arms[0].elbow,gold,0,-.12,.15,.075,.10,.018);
  if(pawn)root.scale.setScalar(.78);
- return {root,animate:(t:number)=>{const p=((t%3.6)+3.6)%3.6;const ease=(x:number)=>{const v=T.MathUtils.clamp(x,0,1);return v*v*(3-2*v);};const pose=ease((p-.25)/.65)-ease((p-1.65)/.75);arm.rotation.x=-Math.PI*.48*pose;head.rotation.y=.12*pose;torso.rotation.y=-.12*pose;cape.rotation.x=-.20-.10*pose;}};
+ return {root,animate:(t:number)=>{const a=t*Math.PI*2/4.2;const wave=(1-Math.cos(a))*.5;const drift=Math.sin(a);
+ torso.rotation.y=.13*drift;torso.rotation.z=.035*Math.sin(a-.3);torso.position.y=.79+.018*Math.sin(a);
+ head.rotation.y=-.09*Math.sin(a-.25);head.rotation.x=.045*Math.sin(a+.3);
+ arms[1].shoulder.rotation.x=-.30-.36*wave;arms[1].shoulder.rotation.z=.16+.10*wave;arms[1].elbow.rotation.x=-.30-.20*Math.sin(a-.35);
+ arms[0].shoulder.rotation.z=-.20-.08*wave;arms[0].elbow.rotation.x=-.25+.08*Math.sin(a-.4);
+ cape.rotation.x=-.17-.09*Math.sin(a-.55);cape.rotation.z=.045*Math.sin(a-.8);
+ }};
 }
 
 function chessArchitecturePalette(index:number){
