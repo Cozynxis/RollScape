@@ -437,6 +437,21 @@ const laserCore = new T.MeshBasicMaterial({ color: 0xffffff });
 themes.push({...themes[3],tree:['#33263d','#40316a','#62508e','#9680c4'],ball:0xff982e,base:0x55417e,housing:0x29213d,rock:0x4c3a72,body:0x34284c,top:0x8173bc,accent:0xbba4ff,wood:0x49364f,green:0x66518e,gem:0xff9a27,jump:0xc2aaff},{...themes[3],tree:['#333333','#555555','#888888','#bbbbbb'],ball:0xff982e,base:0x777777,housing:0x292929,rock:0x555555,body:0x333333,top:0xaaaaaa,accent:0xeeeeee,wood:0x444444,green:0x777777,gem:0xff9a27,jump:0xdddddd});
 themes.push({...themes[3],ball:0xffb7e5,base:0xa96b42,housing:0x9e593b,body:0xc99150,top:0xffe6a1,accent:0xffd77b,gem:0xffa4e8,jump:0xffe08a},{...themes[3],ball:0xffa43c,base:0x5965ad,housing:0x414c91,body:0x8594cf,top:0xe7edff,accent:0x9fe5ff,gem:0xffd76b,jump:0xc1e8ff});
 themes.push({...themes[3],ball:0xd9a34b,base:0xc39a65,housing:0xb38a52,body:0xd7bd94,top:0xfff3d9,accent:0xe9ad48,gem:0xffd77b,jump:0xffe6a1},{...themes[3],ball:0x58e6dc,base:0x23474d,housing:0x13292e,body:0x18383e,top:0x467c82,accent:0xe5b34d,gem:0x8ffaff,jump:0x72e9ff});
+// Complete vegetation palettes for themes that previously inherited Untextured.
+const vegetationPalettes:Record<number,string[]> = {
+ 6:['#18447e','#155b92','#258ec4','#70d9f3'],
+ 7:['#61356f','#743c8a','#ad66bc','#e5a1d9'],
+ 12:['#865036','#885b32','#c99150','#ffe6a1'],
+ 13:['#414c91','#5965ad','#8594cf','#e7edff'],
+ 14:['#9c7951','#bba17b','#dfc8a0','#fff4de'],
+ 15:['#17191e','#252831','#444b58','#777f8d']
+};
+for(const [key,colors] of Object.entries(vegetationPalettes)){
+ const theme=themes[Number(key)];
+ theme.tree=colors;
+ theme.wood=parseInt(colors[0].slice(1),16);
+ theme.green=parseInt(colors[2].slice(1),16);
+}
 const themeBackgroundCache=new Map<number,string>();
 function themeBackground(index:number):string{
   const cached=themeBackgroundCache.get(index);if(cached!==undefined)return cached;
