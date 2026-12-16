@@ -18,7 +18,7 @@ export function makeMiniCommunicationTower(parent:T.Group){
   }
   const orb=part(root,new T.IcosahedronGeometry(.225,1),orbMat,0,1.76,0);
   const pulse=part(root,new T.TorusGeometry(.43,.032,8,48),pulseMat,0,1.6,0);pulse.rotation.x=Math.PI/2;
-  let previous=-1;
+  let played=false;
   const animate=(time:number)=>{
     const t=((time%3.2)+3.2)%3.2,theme=themes[activeTheme],space=(activeTheme>=8&&activeTheme<=9);
     body.color.setHex(space?0x173b4c:theme.housing);
@@ -30,7 +30,8 @@ export function makeMiniCommunicationTower(parent:T.Group){
     pulseMat.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.6);pulseMat.opacity=Math.min(1,Math.sin(Math.PI*p)*1.5);
     orbMat.emissiveIntensity=.25+.65*Math.sin(Math.PI*p);
     orb.scale.setScalar(1+.04*Math.sin(Math.PI*p));
-    if(t>=.65&&(previous<.65||t<previous))playSound('morse');previous=t;
+    if(time<=0)played=false;
+    if(time>=.65&&!played){played=true;playSound('morse');}
   };
   animate(0);return {root,animate};
 }

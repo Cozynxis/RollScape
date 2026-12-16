@@ -57,7 +57,7 @@ export function makeCommunicationTower(parent:T.Group){
     const strip=part(root,new T.BoxGeometry(.018,.54,.018),seamMat,.345*Math.cos(a),.44,.345*Math.sin(a));strip.rotation.y=-a;
   }
   const pulse=part(root,new T.TorusGeometry(1.12,.038,8,48),pulseMat,0,.7,0);pulse.rotation.x=Math.PI/2;
-  let previous=-1;
+  let played=false;
   const animate=(time:number)=>{
     const t=((time%3.2)+3.2)%3.2,theme=themes[activeTheme];
     metal.color.setHex(activeTheme===8?0x13505b:activeTheme===9?0x16465d:theme.housing);trimMat.color.setHex(activeTheme===8?0x286d77:activeTheme===9?0x2b657f:theme.top);seamMat.color.setHex(theme.accent).lerp(new T.Color(0x9caeb7),.55);
@@ -65,7 +65,8 @@ export function makeCommunicationTower(parent:T.Group){
     pulseMat.color.copy(luminous.color);
     const p=T.MathUtils.clamp((t-.65)/1.15,0,1);
     pulse.visible=p>0&&p<1;pulse.position.y=1.48-p*1.12;pulse.scale.setScalar(.42+p*.68);pulseMat.opacity=Math.sin(p*Math.PI)*.8;
-    if(t>=.65&&(previous<.65||t<previous))playSound('morse');previous=t;
+    if(time<=0)played=false;
+    if(time>=.65&&!played){played=true;playSound('morse');}
   };
   animate(0);return {root,animate};
 }
