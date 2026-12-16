@@ -20,12 +20,13 @@ export function makeSatelliteDish(parent:T.Group){
   part(dish,new T.SphereGeometry(.075,12,8),glow,0,.48,0);
   const pulseMat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,opacity:0});
   const pulse=part(dish,new T.TorusGeometry(.35,.023,8,40),pulseMat,0,.48,0);pulse.rotation.x=Math.PI/2;
-  let previous=-1;
+  let played=false;
   const animate=(time:number)=>{const theme=themes[activeTheme],space=(activeTheme>=8&&activeTheme<=9),t=((time%3.2)+3.2)%3.2;
     swivel.rotation.y=time*Math.PI/2;
     metal.color.setHex(space?(activeTheme===9?0x26374a:0x303b40):theme.housing);shell.color.setHex(space?(activeTheme===9?0x496580:0x486367):theme.top);trim.color.setHex(space?(activeTheme===9?0x7898b4:0x648487):theme.base);
     glow.color.setHex(theme.accent);pulseMat.color.setHex(theme.accent).lerp(new T.Color(0xffffff),.45);
     const p=T.MathUtils.clamp((t-.65)/1.15,0,1);pulse.visible=p>0&&p<1;pulse.position.y=.48+p*.95;pulse.scale.setScalar(.2+1.15*p);pulseMat.opacity=Math.min(1,Math.sin(Math.PI*p)*1.5);
-    if(t>=.65&&(previous<.65||t<previous))playSound('morse');previous=t;
+    if(time<=0)played=false;
+    if(time>=.65&&!played){played=true;playSound('morse');}
   };animate(0);return {root,animate};
 }
