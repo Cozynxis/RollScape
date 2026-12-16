@@ -741,3 +741,5 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
 
 /* Tutorial uses the same card proportions as the other levels. */
 #menu[data-current="levels"].tutorial-level-background:before{background:linear-gradient(155deg,#126c98,#369fc5);opacity:1}#menu.tutorial-level-background .weekly-card-wrap .level-entry{box-shadow:none;background:transparent;border-color:transparent}#menu.tutorial-level-background .weekly-score{font-size:15px;line-height:1.4;letter-spacing:.02em;color:#e3f4ff;font-weight:700;margin:8px 0}#menu.tutorial-level-background .level-art{box-shadow:0 8px 24px #103d5940}#menu.tutorial-level-background .level-carousel-counter{color:#fff;text-shadow:none}
+
+.admin-overview>a{display:inline-block;margin:12px;color:#a7e6bc}.admin-overview-card:focus-visible{outline:2px solid #a7e6bc;outline-offset:3px}

@@ -1,7 +1,7 @@
 import {musicUrl} from './levelMusic';
 import {CUSTOM_TEST_KEY,isCustomKey,fetchCustomBuild,validateDocument,themeAt as customThemeAt,stats as customStats,LevelDocument,CustomBuild,TestPayload} from './customLevels';
 import {currentReleases,refreshReleases,releaseNow,releaseCover,coverFallback,formatCountdown,stageAt,PublicRelease} from './releases';
-import {mountSuggestions,mountWeeklyRating,verifyAdmin,mountRankings,recordPerfectRun,perfectCount,openChangelog,trackGameOpen,trackLevelStart,trackLevelEnd,request} from './suggestions';
+import {mountSuggestions,mountWeeklyRating,verifyAdmin,mountRankings,recordPerfectRun,perfectCount,openChangelog,trackGameOpen,trackLevelStart,trackLevelEnd,request,consumeTestScene,activeTestScene} from './suggestions';
 import {makeFirework,FIREWORK_DURATION} from './effects/firework';
 import { makeCrusher } from './models/crusher';
 import { makeLightBeam } from './models/lightBeam';
@@ -2206,7 +2206,7 @@ function renderLevels() {
   if(status.textContent)list.append(status);
   const preserved=entries.findIndex(e=>e.id===activeReleaseSlide);
   setIndex(preserved<0?0:preserved,false);updateWeeklyClock();
-  try{if(tutorialGuideEligible&&!localStorage.getItem('rollscape-tutorial-guide-v1')){const guide=document.createElement('div');guide.className='tutorial-menu-guide';guide.innerHTML='<strong>↑ Probeer eerst de tutorial!</strong><p>Leer de besturing en obstakels kennen voordat je andere levels speelt.</p><button>Decline</button>';guide.querySelector('button')!.onclick=()=>{localStorage.setItem('rollscape-tutorial-guide-v1','1');guide.remove();};list.append(guide);}}catch{}
+  try{if(activeTestScene==='tutorial'||(tutorialGuideEligible&&!localStorage.getItem('rollscape-tutorial-guide-v1'))){const guide=document.createElement('div');guide.className='tutorial-menu-guide';guide.innerHTML='<strong>↑ Probeer eerst de tutorial!</strong><p>Leer de besturing en obstakels kennen voordat je andere levels speelt.</p><button>Decline</button>';guide.querySelector('button')!.onclick=()=>{if(activeTestScene==='tutorial'){guide.remove();return;}localStorage.setItem('rollscape-tutorial-guide-v1','1');guide.remove();};list.append(guide);}}catch{}
 }
 window.setInterval(()=>{
   updateWeeklyClock();
@@ -2344,7 +2344,7 @@ void pollReleases(true);
 if(!createTestToken&&!new URLSearchParams(location.search).has('createThumbnails'))void trackGameOpen();
 const changelogButton=document.createElement('button');changelogButton.id='open-changelog';changelogButton.textContent='Bekijk wijzigingen';changelogButton.onclick=()=>void openChangelog().catch(console.warn);settingsPage.querySelector('.somtoday-note')?.append(changelogButton);
 const splash=document.querySelector<HTMLElement>('#startup-splash');
-if(splash){const delay=Math.max(0,2720-performance.now());window.setTimeout(()=>{splash.classList.add('startup-done');window.setTimeout(()=>{splash.remove();if(!createTestToken&&!new URLSearchParams(location.search).has('createThumbnails'))void openChangelog(true).catch(console.warn);},280);},delay);}
+if(splash){const delay=Math.max(0,2720-performance.now());window.setTimeout(()=>{splash.classList.add('startup-done');window.setTimeout(()=>{splash.remove();if(!createTestToken&&!new URLSearchParams(location.search).has('createThumbnails'))void (async()=>{const scene=await consumeTestScene();if(scene==='tutorial'){activeReleaseSlide='tutorial';switchPage('levels');}else if(scene==='banned')switchPage('leaderboards');else if(scene==='changelog')await openChangelog(false,true);else await openChangelog(true);})().catch(console.warn);},280);},delay);}
 function exitCreateTest(){window.close();setTimeout(()=>location.assign(new URL('admin/?tab=create',document.baseURI).href),150);}
 if(createTestToken)void (async()=>{
  try{
