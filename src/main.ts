@@ -2161,7 +2161,7 @@ function renderLevels() {
     const name=document.createElement('strong');name.className='weekly-name';name.textContent=release?(revealed?release.card!.title:'COMING SOON'):levels[index].name;
     const art=document.createElement('div');art.className='level-art has-cover';card.append(name,art);
     if(!release||revealed){
-      const image=new Image();image.alt=name.textContent+' level cover';image.decoding='async';image.src=entry.id==='tutorial'?new URL('Levelcovers/Tutorial.svg',document.baseURI).href:coverFallback(customKey?(release?.card?.title||'Space'):(release?.card?.level_key||levels[index].name));art.append(image);
+      const image=new Image();image.alt=name.textContent+' level cover';image.decoding='async';image.src=entry.id==='tutorial'?new URL('Levelcovers/Tutorial-v2.svg',document.baseURI).href:coverFallback(customKey?(release?.card?.title||'Space'):(release?.card?.level_key||levels[index].name));art.append(image);
       if(release)void releaseCover(request,release).then(cover=>{if(cover)image.src=cover;});
     }else{art.classList.add('upcoming-art');const mark=document.createElement('span');mark.textContent='?';art.append(mark);}
     if(!playable){
