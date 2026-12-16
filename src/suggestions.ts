@@ -1,3 +1,4 @@
+import type {mountCreate} from './createEditor';
 import {mountReleasePlanner} from './releasePlanner';
 import {currentReleases,refreshReleases,releaseCover,coverFallback} from './releases';
 const base='https://mtfnthuorwcznhbcsrgg.supabase.co';
@@ -64,18 +65,18 @@ export function mountSuggestions(page:HTMLElement,initialAdmin=false){
 }
 
 export async function verifyAdmin(){await refresh();if(!session)return false;try{const user=await request('/auth/v1/user');return user.app_metadata?.rollscape_admin===true;}catch{return false;}}
-async function showAdmin(page:HTMLElement){
+async function showAdmin(page:HTMLElement,createEditor:typeof mountCreate){
  page.classList.add('admin-shell');const nav=document.createElement('nav');nav.className='admin-sidebar';const brand=document.createElement('h2');brand.textContent='ROLLSCAPE';const sub=document.createElement('small');sub.textContent='Administration';nav.append(brand,sub);const content=document.createElement('section');content.className='admin-workspace';page.replaceChildren(nav,content);
  const tab=(label:string,action:()=>Promise<void>)=>{const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>{nav.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===btn));content.replaceChildren();void action().catch(e=>{if(btn.classList.contains('active'))content.textContent=String(e);});};nav.append(btn);return btn;};
- const suggestions=tab('Suggestions',async()=>{await mountSuggestions(content,true)();});tab('Stats',()=>mountStats(content));tab('Update Manager',()=>manageUpdates(content));let preferredRelease:string|undefined;const planner=tab('Release Planner',()=>{const key=preferredRelease;preferredRelease=undefined;return mountReleasePlanner(content,request,verifyAdmin,key);});const create=tab('Create',async()=>{const {mountCreate}=await import('./createEditor');await mountCreate(content,request,verifyAdmin,key=>{preferredRelease=key;planner.click();});});for(const [label,tool] of [['Model Browser','models'],['Effects Browser','effects']]){const a=document.createElement('a');a.textContent=label;a.href='../?adminTool='+tool;nav.append(a);}const back=document.createElement('a');back.textContent='← Back to game';back.href='../';back.style.marginTop='auto';nav.append(back);if(new URLSearchParams(location.search).get('tab')==='create')create.click();else suggestions.click();
+ const suggestions=tab('Suggestions',async()=>{await mountSuggestions(content,true)();});tab('Stats',()=>mountStats(content));tab('Update Manager',()=>manageUpdates(content));let preferredRelease:string|undefined;const planner=tab('Release Planner',()=>{const key=preferredRelease;preferredRelease=undefined;return mountReleasePlanner(content,request,verifyAdmin,key);});const create=tab('Create',async()=>{await createEditor(content,request,verifyAdmin,key=>{preferredRelease=key;planner.click();});});for(const [label,tool] of [['Model Browser','models'],['Effects Browser','effects']]){const a=document.createElement('a');a.textContent=label;a.href='../?adminTool='+tool;nav.append(a);}const back=document.createElement('a');back.textContent='← Back to game';back.href='../';back.style.marginTop='auto';nav.append(back);if(new URLSearchParams(location.search).get('tab')==='create')create.click();else suggestions.click();
 }
-export async function mountAdmin(page:HTMLElement){
+export async function mountAdmin(page:HTMLElement,createEditor:typeof mountCreate){
  await refresh();
- if(session?.user.app_metadata?.rollscape_admin===true){await showAdmin(page);return;}
+ if(session?.user.app_metadata?.rollscape_admin===true){await showAdmin(page,createEditor);return;}
  const form=document.createElement('form');const h=document.createElement('h2');h.textContent='RollScape Admin';
  const password=document.createElement('input');password.type='password';password.required=true;password.placeholder='Admin password';password.autocomplete='current-password';
  const b=document.createElement('button');b.textContent='Sign in';const msg=document.createElement('p');form.append(password,b,msg);page.replaceChildren(h,form);
- form.onsubmit=async e=>{e.preventDefault();b.disabled=true;try{const result=await request('/auth/v1/token?grant_type=password','POST',{email:'admin@rollscape.invalid',password:password.value},false);if(result.user?.app_metadata?.rollscape_admin!==true)throw Error('Access denied');save(result);password.value='';await showAdmin(page);}catch{msg.textContent='Access denied';}finally{b.disabled=false;}};
+ form.onsubmit=async e=>{e.preventDefault();b.disabled=true;try{const result=await request('/auth/v1/token?grant_type=password','POST',{email:'admin@rollscape.invalid',password:password.value},false);if(result.user?.app_metadata?.rollscape_admin!==true)throw Error('Access denied');save(result);password.value='';await showAdmin(page,createEditor);}catch{msg.textContent='Access denied';}finally{b.disabled=false;}};
 }
 
 export function mountWeeklyRating(level:string){
