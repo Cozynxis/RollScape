@@ -2094,7 +2094,8 @@ function renderLevels() {
     prev.hidden=forward.hidden=entries.length===1;
     menu.classList.toggle('upcoming-level-background',levelCarouselIndex!==0);
     ratingPanels.forEach(panel=>panel.hidden=panel.dataset.slide!==activeReleaseSlide);
-    if(levelCarouselIndex!==0)stopLevelMusicPreview();
+    menu.classList.toggle('space-level-background',!!entries[levelCarouselIndex].release?.card&&entries[levelCarouselIndex].release?.stage==='released'&&entries[levelCarouselIndex].release?.card?.title.toLowerCase()==='space');
+    stopLevelMusicPreview();
   };
   prev.onclick=()=>setIndex(levelCarouselIndex-1);forward.onclick=()=>setIndex(levelCarouselIndex+1);
   let wheelAt=0;viewport.onwheel=e=>{if(Math.abs(e.deltaX)+Math.abs(e.deltaY)<8)return;e.preventDefault();if(performance.now()-wheelAt<450)return;wheelAt=performance.now();setIndex(levelCarouselIndex+Math.sign(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY));};
@@ -2116,7 +2117,7 @@ function renderLevels() {
     const name=document.createElement('strong');name.className='weekly-name';name.textContent=release?(revealed?release.card!.title:'COMING SOON'):levels[index].name;
     const art=document.createElement('div');art.className='level-art has-cover';card.append(name,art);
     if(!release||revealed){
-      const image=new Image();image.alt=name.textContent+' level cover';image.decoding='async';image.src=coverFallback(release?.card?.level_key||levels[index].name);art.append(image);
+      const image=new Image();image.alt=name.textContent+' level cover';image.decoding='async';image.src=coverFallback(customKey?(release?.card?.title||'Space'):(release?.card?.level_key||levels[index].name));art.append(image);
       if(release)void releaseCover(request,release).then(cover=>{if(cover)image.src=cover;});
     }else{art.classList.add('upcoming-art');const mark=document.createElement('span');mark.textContent='?';art.append(mark);}
     if(!playable){
@@ -2130,23 +2131,27 @@ function renderLevels() {
     let saved=0,diamonds=0;const storageKey=customKey?key:String(index);try{saved=Number(localStorage.getItem('rollscape-best-'+storageKey))||0;diamonds=Number(localStorage.getItem('rollscape-diamonds-'+storageKey))||0;}catch{}
     const score=document.createElement('div');score.className='weekly-score';score.textContent=saved+'%';
     const gems=document.createElement('div');gems.className='weekly-diamonds';gems.innerHTML='<svg viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M7 1h18l7 9-16 18L0 10z"/><path fill="none" stroke="#17465e" stroke-width="1.5" d="M0 10h32M7 1l4 9 5 18 5-18 4-9M11 10l5-9 5 9"/></svg><span>'+diamonds+'<small>'+(customKey?(customDocs.has(index)?'/'+customStats(customDocs.get(index)!.definition).gems:''):'/20')+'</small></span>';card.append(score,gems);
+    if(customKey)void fetchCustomBuild(request,key).then(build=>{const small=gems.querySelector('small');if(small)small.textContent='/'+customStats(build.definition).gems;}).catch(()=>{});
     card.onclick=async()=>{if(!customKey){void enterLevel(index,card);return;}if(card.dataset.loading)return;card.dataset.loading='true';try{const build=await fetchCustomBuild(request,key);const i=registerCustomLevel(build);await enterLevel(i,card);}catch(e){alert(e instanceof Error?e.message:String(e));}finally{delete card.dataset.loading;}};
     if(!release){
       const forestTimer=document.createElement('div');forestTimer.id='forest-release-timer';forestTimer.style.cssText='display:none;align-items:center;justify-content:center;gap:8px;margin:10px auto 0;color:#bceee8;font-size:12px;font-weight:700;letter-spacing:.08em';
       const label=document.createElement('span');label.textContent='NEW LEVEL IN';const clock=document.createElement('span');clock.style.cssText='color:#ffe49a;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap';forestTimer.append(label,clock);card.append(forestTimer);
+    }
     const cd=document.createElement('button');cd.type='button';cd.className='level-music-button';cd.setAttribute('aria-label','Play level music');cd.setAttribute('aria-pressed','false');cd.title='Preview level music';
     cd.innerHTML='<span class="music-disc" aria-hidden="true"><svg viewBox="0 0 48 48" width="100%" height="100%"><circle cx="24" cy="24" r="22" fill="#c1ccce"/><circle cx="24" cy="24" r="9" fill="#19333c"/><circle cx="24" cy="24" r="3" fill="#c1ccce"/><g fill="none" stroke="#60767c" stroke-width="1.5" stroke-linecap="round"><path d="M31 7a19 19 0 0 1 10 10M29 11a15 15 0 0 1 8 8M28 15a10 10 0 0 1 5 5M17 41A19 19 0 0 1 7 31M19 37a15 15 0 0 1-8-8M20 33a10 10 0 0 1-5-5"/></g></svg></span><span class="music-note note-one" aria-hidden="true">♪</span><span class="music-note note-two" aria-hidden="true">♫</span>';
-    cd.onclick=()=>{
+    cd.onclick=async()=>{
       if(levelMusicButton===cd){stopLevelMusicPreview();return;}
       stopLevelMusicPreview();
-      const audio=new Audio(forestTrack);audio.volume=forestMusic.volume;
+      let track=forestTrack;
+      if(customKey){try{const build=await fetchCustomBuild(request,key);const url=musicUrl(build.definition.music,document.baseURI);if(!url||activeReleaseSlide!==entry.id||!cd.isConnected)return;track=url;}catch{return;}}
+      else if(release)return;
+      const audio=new Audio(track);audio.volume=forestMusic.volume;
       levelMusicPreview=audio;syncMenuAudio();levelMusicButton=cd;cd.classList.add('is-playing');cd.setAttribute('aria-pressed','true');cd.setAttribute('aria-label','Stop level music');
       audio.onended=()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();};
       void audio.play().catch(()=>{if(levelMusicPreview===audio)stopLevelMusicPreview();});
     };
 
-      wrapper.append(cd);
-    }
+      if(!release||customKey)wrapper.append(cd);
     const rating=mountWeeklyRating(key);rating.classList.add('level-rating-corner');rating.dataset.slide=entry.id;ratingPanels.push(rating);list.append(rating);
     const star=document.createElement('div');star.style.cssText='color:#ffd66b;font-weight:800;text-align:center;margin:8px';star.textContent='★ — Perfect Runs';slide.append(star);void perfectCount(key).then(n=>{star.textContent='★ '+n+' Perfect Runs';}).catch(()=>{star.textContent='★ Perfect Runs unavailable';});
   }

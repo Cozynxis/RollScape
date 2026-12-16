@@ -722,3 +722,5 @@ button:focus-visible,input:focus-visible{outline:2px solid #caffff;outline-offse
   }
 }
 .release-description{font-size:12px;line-height:1.35;color:#d4e5e9;margin:0;max-width:290px;text-align:center;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.release-feed-status{font-size:11px;color:#c1d3dc}.upcoming-card .upcoming-reveal{box-sizing:border-box;max-width:100%}.level-carousel-arrow[hidden]{display:none}
+
+#menu[data-current="levels"].space-level-background:before{background:linear-gradient(90deg,#10291e66,#10291e33),url('../public/AlienPlanet.webp') center/cover no-repeat;opacity:1}
