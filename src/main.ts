@@ -1327,6 +1327,15 @@ function captureCheckpoint(){
  checkpoint={distance:-mark.position.z,x:safeLane,theme:activeTheme,music:Math.max(0,forestMusic.currentTime-(distance+mark.position.z)/levels[selected].speed),tiles:[...tiles],gems:gems.map(g=>g.visible),special:specialTiles.map(t=>({age:t.age,touched:t.touched,activation:t.root.userData.activationDistance})),pads:jumpPads.map(p=>p.hit),cannons:themeCannons.map(c=>c.fired),heard:[...heardCubes],rotation:ball.rotation.clone(),phrase:lastForestPhrase};
  const el=document.createElement('div');el.className='diamond-pickup checkpoint-popup';el.textContent='CHECKPOINT!';document.body.append(el);diamondPopups.push({el,position:new T.Vector3(x,y,-distance),age:0});
 }
+let shieldStock=0;try{shieldStock=Math.max(0,Math.floor(Number(localStorage.getItem('rollscape-shields'))||0));}catch{}
+let shieldActive=false,shieldUntil=0,shieldUsed=false;
+const shieldIcon='<svg viewBox="0 0 32 36" width="30" height="34" aria-hidden="true"><path fill="#b9efff" d="M16 1 2 6v12c0 8 6 13 14 17V1Z"/><path fill="#79b9df" d="m16 1 14 5v12c0 8-6 13-14 17V1Z"/></svg>';
+const shieldButton=document.createElement('button');shieldButton.type='button';shieldButton.style.cssText='position:fixed;left:18px;bottom:22%;z-index:100;display:none;width:66px;padding:8px 4px;border:2px solid #a7e4ff;border-radius:10px;background:#244b70dd;color:white;font-weight:700;box-shadow:0 3px 12px #0005;cursor:pointer';document.body.append(shieldButton);
+function saveShields(){try{localStorage.setItem('rollscape-shields',String(shieldStock));}catch{}}
+function drawShield(){shieldButton.innerHTML=shieldIcon+'<div>'+ (shieldActive?'✓':shieldStock)+'</div><small>Shields</small>';shieldButton.disabled=shieldActive||shieldStock===0;shieldButton.setAttribute('aria-label',shieldActive?'Shield active':shieldStock+' shields available');}
+shieldButton.addEventListener('pointerdown',e=>e.stopPropagation());
+shieldButton.onclick=e=>{e.stopPropagation();if(state!=='ready'||shieldActive||shieldStock<=0||debugRun||selected===tutorialIndex)return;shieldStock--;shieldActive=true;shieldUsed=true;saveShields();drawShield();};
+drawShield();
 let usedCheckpoint=false;
 function resumeCheckpoint(){
  const c=checkpoint;if(!c||state!=='ended')return;usedCheckpoint=true;
@@ -1341,13 +1350,13 @@ function resumeCheckpoint(){
  jumpPads.forEach((p,i)=>p.hit=c.pads[i]);themeCannons.forEach((v,i)=>{v.fired=c.cannons[i];v.animate(0);});heardCubes.clear();for(const o of c.heard)heardCubes.add(o);soundLast.clear();
  for(const chunk of chunks.values())for(const child of chunk.children)child.userData.weeklySoundPlayed=child.userData.weeklyCue<=distance;
  applyTheme(c.theme);lastForestPhrase=c.phrase;ball.visible=true;ball.scale.setScalar(1);ball.rotation.copy(c.rotation);ball.position.set(x,y,-distance);
- progress.textContent=Math.floor(distance/length*100)+'%';state='playing';ready.hidden=true;menu.hidden=true;pauseScreen.hidden=true;document.body.classList.remove('ready');document.body.classList.add('playing');
- if(selected===0){forestMusic.currentTime=c.music;forestAudioFailed=false;void forestMusic.play().catch(()=>{forestAudioFailed=true;});}else playCustomMusic(true);
+ progress.textContent=Math.floor(distance/length*100)+'%';state='ready';ready.hidden=false;menu.hidden=true;pauseScreen.hidden=true;document.body.classList.add('ready');document.body.classList.remove('playing');
+ forestMusic.pause();forestMusic.currentTime=c.music;
 }
 
 function start() {
   tutorialLesson=0;document.querySelector('#tutorial-lesson')?.remove();
-  usedCheckpoint=false;
+  usedCheckpoint=false;shieldActive=false;shieldUntil=0;shieldUsed=false;drawShield();
   debugThemeOverride=null;themeResume=false;debugThemeMenu.hidden=true;debugThemeMenu.style.display='none';
   setSideDebug(false);
   document.querySelector('#game-over-screen')?.remove();
@@ -1393,7 +1402,8 @@ function start() {
   for (const hammer of hammers) hammer.pivot.rotation.z = hammerSwing(0, hammer.row);
   for (const laser of lasers) laser.beam.rotation.z = laserSwing(0, laser.row);
 }
-function end(win:boolean) {
+function end(win:boolean,fall=false) {
+  if(!win&&state==='playing'&&!fall&&!sideDebug){if(performance.now()<shieldUntil)return;if(shieldActive){shieldActive=false;shieldUntil=performance.now()+1500;drawShield();return;}}
   if(!win&&sideDebug&&state==='playing')return;
   if(win)setSideDebug(false);
   if(!win||selected!==0)forestMusic.pause();
@@ -1428,9 +1438,10 @@ function end(win:boolean) {
     const panel=document.createElement('div');panel.id='complete-screen';
     const count=gems.filter(g=>!g.visible).length;
     const perfect=count===gems.length;
-    if(perfect&&!debugRun&&!usedCheckpoint&&gems.length>0)void recordPerfectRun(levelIdentity(selected));
+    if(perfect&&!debugRun&&!usedCheckpoint&&!shieldUsed&&gems.length>0)void recordPerfectRun(levelIdentity(selected));
     panel.innerHTML='<section class="game-over-panel complete-panel" role="dialog" aria-modal="true" aria-labelledby="complete-title"><div class="game-over-level"></div><div class="complete-medal" aria-hidden="true">✓</div><h2 id="complete-title">LEVEL COMPLETE</h2><div class="game-over-percent">100%</div><div class="game-over-record">'+(earlyAccessRun?'EARLY ACCESS RUN':debugRun?'DEBUG RUN':newRecord?'NEW BEST!':'LEVEL CLEARED')+'</div><div class="game-over-stats"><span class="game-over-diamond">◆</span> '+count+' / '+gems.length+'<small class="complete-diamond-label">'+(perfect?'ALL DIAMONDS COLLECTED':'DIAMONDS COLLECTED')+'</small></div><button data-replay>Play Again</button><button data-menu>Level Menu</button></section>';
     if(selected===tutorialIndex){panel.querySelector('.game-over-stats')?.remove();if(win){panel.querySelector('h2')!.textContent='TUTORIAL VOLTOOID!';panel.querySelector('.game-over-record')!.textContent='Je bent klaar voor Forest!';try{localStorage.setItem('rollscape-tutorial-guide-v1','1');}catch{}}}
+    if(!debugRun&&selected!==tutorialIndex&&Math.random()<.6){shieldStock++;saveShields();drawShield();const reward=document.createElement('div');reward.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px;color:#b9efff;font-weight:800;padding:8px';reward.innerHTML=shieldIcon+' +1 Shield';panel.querySelector('[data-replay]')?.before(reward);}
     panel.querySelector('.game-over-level')!.textContent=levels[selected].name;
     document.body.append(panel);
     panel.querySelector<HTMLButtonElement>('[data-menu]')!.onclick=()=>{if(createTest){exitCreateTest();return;}forestMusic.pause();forestMusic.currentTime=0;panel.remove();clearEffects();clearDiamondPopups();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');};
@@ -1766,7 +1777,7 @@ function frame(now:number) {
     }
     if(sideDebug&&y<BALL_RADIUS-.12){y=BALL_RADIUS;vy=0;jumpStart=null;}
     if(state==='playing') {
-      if(y< BALL_RADIUS-.22)end(false);
+      if(y< BALL_RADIUS-.22)end(false,true);
       else if(distance>=length)end(true);
       
     }
@@ -1865,8 +1876,10 @@ function frame(now:number) {
   if(portalLaunch&&distance>=2.2)portalLaunch=false;
   const launchProgress=T.MathUtils.clamp(distance/2.2,0,1);
   const portalHeight=portalLaunch?.65*4*launchProgress*(1-launchProgress):0;
-  ball.position.set(x,state==='ready'?.23:y+portalHeight,-distance);
-  if(state==='ready'||state==='playing')ball.scale.setScalar(state==='ready'?.65:portalLaunch?.65+.35*launchProgress:1);
+  shieldButton.style.display=state==='ready'&&!debugRun&&selected!==tutorialIndex?'block':'none';
+  if(performance.now()<shieldUntil&&state==='playing'){ballSurface.color.setHSL((now*.004)%1,1,.55);}else ballSurface.color.copy(ballMaterial.color);
+  ball.position.set(x,state==='ready'&&distance===0?.23:y+portalHeight,-distance);
+  if(state==='ready'||state==='playing')ball.scale.setScalar(state==='ready'&&distance===0?.65:portalLaunch?.65+.35*launchProgress:1);
   const cameraDistance=state==='dying'||state==='ended'?deathCamera:distance;
   if(state==='menu'||state==='ready'||Math.abs(cameraDistance-cameraTrack)>2)cameraTrack=cameraDistance;
   else if(state!=='paused')cameraTrack=T.MathUtils.lerp(cameraTrack,cameraDistance,1-Math.exp(-45*dt));
