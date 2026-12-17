@@ -1330,9 +1330,11 @@ function captureCheckpoint(){
 let shieldStock=0;try{shieldStock=Math.max(0,Math.floor(Number(localStorage.getItem('rollscape-shields'))||0));}catch{}
 let shieldActive=false,shieldUntil=0,shieldUsed=false;
 const shieldIcon='<svg viewBox="0 0 32 36" width="30" height="34" aria-hidden="true"><path fill="#b9efff" d="M16 1 2 6v12c0 8 6 13 14 17V1Z"/><path fill="#79b9df" d="m16 1 14 5v12c0 8-6 13-14 17V1Z"/></svg>';
-const shieldButton=document.createElement('button');shieldButton.type='button';shieldButton.style.cssText='position:fixed;left:18px;bottom:22%;z-index:100;display:none;width:66px;padding:8px 4px;border:2px solid #a7e4ff;border-radius:10px;background:#244b70dd;color:white;font-weight:700;box-shadow:0 3px 12px #0005;cursor:pointer';document.body.append(shieldButton);
+const shieldButton=document.createElement('button');shieldButton.type='button';shieldButton.className='shield-control';document.body.append(shieldButton);
+const reviveHint=document.createElement('div');reviveHint.className='revive-ready-hint';reviveHint.innerHTML='<strong>CHECKPOINT</strong><span>Click to continue</span><small>or press Space</small>';reviveHint.hidden=true;document.body.append(reviveHint);reviveHint.onclick=()=>beginRun();
+const shieldStyles=document.createElement('style');shieldStyles.textContent='.shield-control{position:fixed;left:clamp(12px,3vw,40px);bottom:24%;z-index:10001;display:none;flex-direction:column;align-items:center;gap:4px;width:78px;padding:10px 6px;border:1px solid #a7e4ff99;border-radius:13px;background:linear-gradient(145deg,#345c7d,#142b43);color:#fff;font:700 15px system-ui;box-shadow:0 5px 20px #0005;cursor:pointer;pointer-events:auto}.shield-control:hover:not(:disabled){border-color:#e1faff;transform:translateY(-2px)}.shield-control:disabled{cursor:default;opacity:.72}.shield-control[data-active=true]{opacity:1;border-color:#aef4ff;box-shadow:0 0 18px #65d9ff77}.shield-control small{font-size:11px;letter-spacing:.3px}.shield-control .shield-count{font-size:19px;line-height:1}.revive-ready-hint{position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:10000;display:flex;flex-direction:column;align-items:center;gap:5px;padding:14px 28px;border:1px solid #f4ce7880;border-radius:14px;background:#102735ed;color:white;cursor:pointer;box-shadow:0 8px 30px #0005}.revive-ready-hint[hidden]{display:none!important}.revive-ready-hint strong{color:#ffdc91;font-size:12px;letter-spacing:2px}.revive-ready-hint span{font-size:20px;font-weight:800}.revive-ready-hint small{opacity:.7}';document.head.append(shieldStyles);
 function saveShields(){try{localStorage.setItem('rollscape-shields',String(shieldStock));}catch{}}
-function drawShield(){shieldButton.innerHTML=shieldIcon+'<div>'+ (shieldActive?'✓':shieldStock)+'</div><small>Shields</small>';shieldButton.disabled=shieldActive||shieldStock===0;shieldButton.setAttribute('aria-label',shieldActive?'Shield active':shieldStock+' shields available');}
+function drawShield(){shieldButton.innerHTML=shieldIcon+'<div class="shield-count">'+shieldStock+'</div><small>'+(shieldActive?'Active':'Shields')+'</small>';shieldButton.dataset.active=String(shieldActive);shieldButton.disabled=shieldActive||shieldStock===0;shieldButton.setAttribute('aria-label',shieldActive?'Shield active':shieldStock+' shields available');}
 shieldButton.addEventListener('pointerdown',e=>e.stopPropagation());
 shieldButton.onclick=e=>{e.stopPropagation();if(state!=='ready'||shieldActive||shieldStock<=0||debugRun||selected===tutorialIndex)return;shieldStock--;shieldActive=true;shieldUsed=true;saveShields();drawShield();};
 drawShield();
@@ -1403,7 +1405,7 @@ function start() {
   for (const laser of lasers) laser.beam.rotation.z = laserSwing(0, laser.row);
 }
 function end(win:boolean,fall=false) {
-  if(!win&&state==='playing'&&!fall&&!sideDebug){if(performance.now()<shieldUntil)return;if(shieldActive){shieldActive=false;shieldUntil=performance.now()+1500;drawShield();return;}}
+  if(!win&&state==='playing'&&!fall&&!sideDebug){if(performance.now()<shieldUntil)return;if(shieldActive){shieldActive=false;shieldUntil=performance.now()+1800;drawShield();return;}}
   if(!win&&sideDebug&&state==='playing')return;
   if(win)setSideDebug(false);
   if(!win||selected!==0)forestMusic.pause();
@@ -1876,8 +1878,9 @@ function frame(now:number) {
   if(portalLaunch&&distance>=2.2)portalLaunch=false;
   const launchProgress=T.MathUtils.clamp(distance/2.2,0,1);
   const portalHeight=portalLaunch?.65*4*launchProgress*(1-launchProgress):0;
-  shieldButton.style.display=state==='ready'&&!debugRun&&selected!==tutorialIndex?'block':'none';
-  if(performance.now()<shieldUntil&&state==='playing'){ballSurface.color.setHSL((now*.004)%1,1,.55);}else ballSurface.color.copy(ballMaterial.color);
+  shieldButton.style.display=state==='ready'&&!debugRun&&selected!==tutorialIndex?'flex':'none';
+  reviveHint.hidden=!(state==='ready'&&usedCheckpoint);
+  if(performance.now()<shieldUntil&&state==='playing'){ballSurface.color.setHSL((now*.0015)%1,.85,.58);}else if(shieldActive&&(state==='ready'||state==='playing'))ballSurface.color.copy(ballMaterial.color).lerp(new T.Color(0x9deaff),.35);else ballSurface.color.copy(ballMaterial.color);
   ball.position.set(x,state==='ready'&&distance===0?.23:y+portalHeight,-distance);
   if(state==='ready'||state==='playing')ball.scale.setScalar(state==='ready'&&distance===0?.65:portalLaunch?.65+.35*launchProgress:1);
   const cameraDistance=state==='dying'||state==='ended'?deathCamera:distance;
