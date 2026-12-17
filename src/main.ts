@@ -1884,7 +1884,7 @@ function frame(now:number) {
   const portalHeight=portalLaunch?.65*4*launchProgress*(1-launchProgress):0;
   shieldButton.style.display=state==='ready'&&!debugRun&&selected!==tutorialIndex?'flex':'none';
   reviveHint.hidden=!(state==='ready'&&usedCheckpoint);
-  if(performance.now()<shieldUntil&&state==='playing'){const palette=[0xff6262,0xffd060,0x68e890,0x65baff,0xc58aff];ballSurface.color.setHex(palette[Math.floor(now/170)%palette.length]);}else ballSurface.color.copy(ballMaterial.color);
+  if(performance.now()<shieldUntil&&state==='playing'){const palette=[0xff6262,0xffd060,0x68e890,0x65baff,0xc58aff];ballSurface.color.setHex(palette[Math.floor(now/300)%palette.length]);}else ballSurface.color.copy(ballMaterial.color);
   ball.position.set(x,state==='ready'&&distance===0?.23:y+portalHeight,-distance);
   shieldRing.visible=shieldActive&&ball.visible&&(state==='ready'||state==='playing'||state==='paused');shieldRing.position.copy(ball.position);shieldRing.rotation.set(Math.PI/2+Math.sin(now*.0018)*.65,now*.0015,Math.PI/5);
   if(state==='ready'||state==='playing')ball.scale.setScalar(state==='ready'&&distance===0?.65:portalLaunch?.65+.35*launchProgress:1);
