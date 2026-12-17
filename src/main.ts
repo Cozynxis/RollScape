@@ -1340,7 +1340,10 @@ const shieldStyles=document.createElement('style');shieldStyles.textContent='.sh
 function saveShields(){try{localStorage.setItem('rollscape-shields',String(shieldStock));}catch{}}
 function drawShield(){shieldButton.innerHTML='<span class="shield-face">'+shieldIcon+'<span class="shield-count">'+shieldStock+'</span></span><small>Shields</small>';shieldButton.dataset.active=String(shieldActive);shieldButton.disabled=shieldActive||shieldStock===0;shieldButton.setAttribute('aria-label',shieldActive?'Shield active':shieldStock+' shields available');}
 shieldButton.addEventListener('pointerdown',e=>e.stopPropagation());
-shieldButton.onclick=e=>{e.stopPropagation();if(state!=='ready'||shieldActive||shieldStock<=0||debugRun||selected===tutorialIndex)return;shieldStock--;shieldActive=true;shieldUsed=true;saveShields();drawShield();};
+const shieldActivateAudio=new Audio(new URL('sounds/shieldactivate.mp3',document.baseURI).href);
+const shieldBreakAudio=new Audio(new URL('sounds/shieldbreak.mp3',document.baseURI).href);
+function playShieldAudio(audio:HTMLAudioElement){audio.pause();audio.currentTime=0;void audio.play().catch(()=>{});}
+shieldButton.onclick=e=>{e.stopPropagation();if(state!=='ready'||shieldActive||shieldStock<=0||debugRun||selected===tutorialIndex)return;shieldStock--;shieldActive=true;shieldUsed=true;saveShields();drawShield();playShieldAudio(shieldActivateAudio);};
 drawShield();
 let usedCheckpoint=false;
 function resumeCheckpoint(){
@@ -1409,7 +1412,7 @@ function start() {
   for (const laser of lasers) laser.beam.rotation.z = laserSwing(0, laser.row);
 }
 function end(win:boolean,fall=false) {
-  if(!win&&state==='playing'&&!fall&&!sideDebug){if(performance.now()<shieldUntil)return;if(shieldActive){shieldActive=false;shieldUntil=performance.now()+1800;drawShield();return;}}
+  if(!win&&state==='playing'&&!fall&&!sideDebug){if(performance.now()<shieldUntil)return;if(shieldActive){shieldActive=false;shieldUntil=performance.now()+1800;drawShield();playShieldAudio(shieldBreakAudio);return;}}
   if(!win&&sideDebug&&state==='playing')return;
   if(win)setSideDebug(false);
   if(!win||selected!==0)forestMusic.pause();
