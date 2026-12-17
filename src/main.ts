@@ -2160,7 +2160,7 @@ function renderLevels() {
     prev.hidden=forward.hidden=entries.length===1;
     menu.classList.toggle('upcoming-level-background',!!entries[levelCarouselIndex].release);menu.classList.toggle('tutorial-level-background',entries[levelCarouselIndex].id==='tutorial');
     ratingPanels.forEach(panel=>panel.hidden=panel.dataset.slide!==activeReleaseSlide);
-    menu.classList.toggle('space-level-background',!!entries[levelCarouselIndex].release?.card&&entries[levelCarouselIndex].release?.stage==='released'&&entries[levelCarouselIndex].release?.card?.title.toLowerCase()==='space');
+    menu.classList.toggle('space-level-background',!!entries[levelCarouselIndex].release?.card&&entries[levelCarouselIndex].release?.card?.title.toLowerCase()==='space');
     stopLevelMusicPreview();
   };
   prev.onclick=()=>setIndex(levelCarouselIndex-1);forward.onclick=()=>setIndex(levelCarouselIndex+1);
