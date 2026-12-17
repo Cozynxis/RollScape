@@ -1338,13 +1338,16 @@ const shieldButton=document.createElement('button');shieldButton.type='button';s
 const reviveHint=document.createElement('div');reviveHint.className='revive-ready-hint';reviveHint.innerHTML='<strong>CHECKPOINT</strong><span>Click to continue</span><small>or press Space</small>';reviveHint.hidden=true;document.body.append(reviveHint);reviveHint.onclick=()=>beginRun();
 const shieldStyles=document.createElement('style');shieldStyles.textContent='.shield-control{position:fixed;left:clamp(12px,3vw,40px);bottom:24%;z-index:10001;display:none;flex-direction:column;align-items:center;gap:4px;width:78px;padding:10px 6px;border:1px solid #a7e4ff99;border-radius:13px;background:linear-gradient(145deg,#345c7d,#142b43);color:#fff;font:700 15px system-ui;box-shadow:0 5px 20px #0005;cursor:pointer;pointer-events:auto}.shield-control:hover:not(:disabled){border-color:#e1faff;transform:translateY(-2px)}.shield-control:disabled{cursor:default;opacity:.72}.shield-control[data-active=true]{opacity:1;border-color:#aef4ff;box-shadow:0 0 18px #65d9ff77}.shield-control small{font-size:11px;letter-spacing:.3px}.shield-control .shield-count{font-size:19px;line-height:1}.revive-ready-hint{position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:10000;display:flex;flex-direction:column;align-items:center;gap:5px;padding:14px 28px;border:1px solid #f4ce7880;border-radius:14px;background:#102735ed;color:white;cursor:pointer;box-shadow:0 8px 30px #0005}.revive-ready-hint[hidden]{display:none!important}.revive-ready-hint strong{color:#ffdc91;font-size:12px;letter-spacing:2px}.revive-ready-hint span{font-size:20px;font-weight:800}.revive-ready-hint small{opacity:.7}';shieldStyles.textContent+='.shield-control{width:76px;padding:4px;gap:2px;border:2px solid #e6faff;border-radius:12px;background:#8ed2ff;color:#18364e;box-shadow:0 2px 6px #0005,inset 0 0 4px #fff;box-sizing:border-box}.shield-control .shield-face{position:relative;display:grid;place-items:center;width:100%;height:62px;border-radius:7px;background:linear-gradient(160deg,#626caa,#9181b7);box-shadow:inset 0 1px 5px #0002}.shield-control .shield-face svg{width:43px;height:48px}.shield-control .shield-count{position:absolute;inset:0;display:grid;place-items:center;font-size:23px;font-weight:900;color:#263b45;letter-spacing:-1px}.shield-control small{font-size:14px;letter-spacing:0;font-weight:800;line-height:20px}.shield-control:disabled{opacity:1}.shield-control[data-active=true] .shield-face{background:#a4d5bc}.shield-control[data-active=true]{border-color:white;box-shadow:0 0 12px #aef4ff88}';document.head.append(shieldStyles);
 function saveShields(){try{localStorage.setItem('rollscape-shields',String(shieldStock));}catch{}}
-function drawShield(){shieldButton.innerHTML='<span class="shield-face">'+shieldIcon+'<span class="shield-count">'+shieldStock+'</span></span><small>Shields</small>';shieldButton.dataset.active=String(shieldActive);shieldButton.disabled=shieldActive||shieldStock===0;shieldButton.setAttribute('aria-label',shieldActive?'Shield active':shieldStock+' shields available');}
+function drawShield(){shieldButton.innerHTML='<span class="shield-face">'+shieldIcon+'<span class="shield-count">'+(DEBUG_TOOLS_ENABLED?'∞':shieldStock)+'</span></span><small>Shields</small>';shieldButton.dataset.active=String(shieldActive);shieldButton.disabled=shieldActive||(!DEBUG_TOOLS_ENABLED&&shieldStock===0);shieldButton.setAttribute('aria-label',shieldActive?'Shield active':DEBUG_TOOLS_ENABLED?'Unlimited shields':shieldStock+' shields available');}
 shieldButton.addEventListener('pointerdown',e=>e.stopPropagation());
 const shieldActivateAudio=new Audio(new URL('sounds/shieldactivate.mp3',document.baseURI).href);
 const shieldBreakAudio=new Audio(new URL('sounds/shieldbreak.mp3',document.baseURI).href);
+let shieldAudioContext:AudioContext|undefined;
+function prepareShieldAudio(){try{if(!shieldAudioContext){shieldAudioContext=new AudioContext();const source=shieldAudioContext.createMediaElementSource(shieldBreakAudio);const gain=shieldAudioContext.createGain();gain.gain.value=2;const limiter=shieldAudioContext.createDynamicsCompressor();source.connect(gain).connect(limiter).connect(shieldAudioContext.destination);}void shieldAudioContext.resume().catch(()=>{});}catch{}}
 function playShieldAudio(audio:HTMLAudioElement){audio.pause();audio.currentTime=0;void audio.play().catch(()=>{});}
-shieldButton.onclick=e=>{e.stopPropagation();if(state!=='ready'||shieldActive||shieldStock<=0||debugRun||selected===tutorialIndex)return;shieldStock--;shieldActive=true;shieldUsed=true;saveShields();drawShield();playShieldAudio(shieldActivateAudio);};
+shieldButton.onclick=e=>{e.stopPropagation();if(state!=='ready'||shieldActive||(!DEBUG_TOOLS_ENABLED&&(shieldStock<=0||debugRun))||selected===tutorialIndex)return;prepareShieldAudio();if(!DEBUG_TOOLS_ENABLED)shieldStock--;shieldActive=true;shieldUsed=true;saveShields();drawShield();playShieldAudio(shieldActivateAudio);};
 drawShield();
+void adminVerification.then(()=>drawShield());
 let usedCheckpoint=false;
 function resumeCheckpoint(){
  const c=checkpoint;if(!c||state!=='ended')return;usedCheckpoint=true;
@@ -1360,7 +1363,7 @@ function resumeCheckpoint(){
  for(const chunk of chunks.values())for(const child of chunk.children)child.userData.weeklySoundPlayed=child.userData.weeklyCue<=distance;
  applyTheme(c.theme);lastForestPhrase=c.phrase;ball.visible=true;ball.scale.setScalar(1);ball.rotation.copy(c.rotation);ball.position.set(x,y,-distance);
  progress.textContent=Math.floor(distance/length*100)+'%';state='ready';ready.hidden=false;menu.hidden=true;pauseScreen.hidden=true;document.body.classList.add('ready');document.body.classList.remove('playing');
- forestMusic.pause();forestMusic.currentTime=c.music;
+ forestMusic.pause();forestMusic.currentTime=c.music;shieldActive=false;shieldUntil=0;drawShield();
 }
 
 function start() {
@@ -1885,7 +1888,7 @@ function frame(now:number) {
   if(portalLaunch&&distance>=2.2)portalLaunch=false;
   const launchProgress=T.MathUtils.clamp(distance/2.2,0,1);
   const portalHeight=portalLaunch?.65*4*launchProgress*(1-launchProgress):0;
-  shieldButton.style.display=state==='ready'&&!debugRun&&selected!==tutorialIndex?'flex':'none';
+  shieldButton.style.display=state==='ready'&&(!debugRun||DEBUG_TOOLS_ENABLED)&&selected!==tutorialIndex?'flex':'none';
   reviveHint.hidden=!(state==='ready'&&usedCheckpoint);
   if(performance.now()<shieldUntil&&state==='playing'){const palette=[0xff6262,0xffd060,0x68e890,0x65baff,0xc58aff];ballSurface.color.setHex(palette[Math.floor(now/300)%palette.length]);}else ballSurface.color.copy(ballMaterial.color);
   ball.position.set(x,state==='ready'&&distance===0?.23:y+portalHeight,-distance);
