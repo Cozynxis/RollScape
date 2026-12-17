@@ -7,3 +7,16 @@ dialog.player-dialog>section{min-height:0;flex:1 1 auto;overflow:auto!important;
 .player-dialog .player-badges{overflow:visible!important}
 .player-dialog .player-badges>span{position:relative}
 .player-dialog .player-badge-tooltip{left:0;bottom:calc(100% + 8px);top:auto;transform:none!important;white-space:nowrap;max-width:calc(100vw - 48px);z-index:30;pointer-events:none}
+
+dialog.player-finder{width:min(480px,92vw)!important;max-height: min(76dvh,620px)!important;background:#102b30;border-radius:16px}
+dialog.player-finder>header{border-bottom:1px solid #ffffff12;padding:16px 20px!important}
+dialog.player-finder>header>strong{font-size:20px;text-shadow:none!important}
+dialog.player-finder>section{display:flex;flex-direction:column;padding:16px!important;gap:12px;overflow:hidden!important}
+.player-finder-search{display:flex;align-items:center;gap:10px;background:#ffffff08;border:1px solid #ffffff24;border-radius:10px;padding:0 12px;flex:none}
+.player-finder-search:focus-within{border-color:#a9df81}
+.player-finder-search>span{font-size:24px;color:#a3bdbd}
+.player-finder-search>input{flex:1;min-width:0;width:100%;margin:0!important;padding:12px 0!important;background:transparent!important;border:0!important;outline:none!important;box-shadow:none!important;font-size:15px}
+dialog.player-finder .player-search-results{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto;scrollbar-width:thin;padding:2px 4px 2px 0}
+dialog.player-finder .player-search-results>button{flex:none;min-height:52px;padding:8px 12px!important;border-radius:9px!important;border:1px solid #ffffff12!important;background:#ffffff05!important;font-size:15px!important;box-shadow:none!important;margin:0!important}
+dialog.player-finder .player-search-results>button:hover{background:#ffffff10!important;border-color:#a9df8160!important}
+dialog.player-finder .player-search-results>button>img{width:36px!important;height:36px!important;object-fit:cover;flex-shrink:0;border-radius:50%}
