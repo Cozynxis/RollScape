@@ -41,4 +41,5 @@ export function validateDocument(raw:unknown,playable=false):LevelDocument{
  return d;
 }
 export function stats(d:LevelDocument){const cells=Object.values(d.cells);return {tiles:cells.filter(c=>c.tile).length,objects:cells.filter(c=>c.object).length,gems:cells.filter(c=>c.object==='gem').length,events:d.events.length};}
-export async function fetchCustomBuild(request:ApiRequest,key:string):Promise<CustomBuild>{if(!isCustomKey(key))throw Error('Invalid custom level key.');const rows=await request('/rest/v1/custom_level_builds?select=*&level_key=eq.'+encodeURIComponent(key),'GET',undefined,false);if(!rows?.length)throw Error('This level is not available yet.');const row=rows[0] as CustomBuild;validateDocument(row.definition,true);return row;}
+export async function fetchCustomBuild(request:ApiRequest,key:string):Promise<CustomBuild>{if(!isCustomKey(key))throw Error('Invalid custom level key.');const rows=await request('/rest/v1/custom_level_builds?select=*&level_key=eq.'+encodeURIComponent(key),'GET',undefined,true);if(!rows?.length)throw Error('This level is not available yet.');const row=rows[0] as CustomBuild;validateDocument(row.definition,true);return row;}
+

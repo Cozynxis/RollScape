@@ -1,7 +1,7 @@
 import {musicUrl} from './levelMusic';
 import {CUSTOM_TEST_KEY,isCustomKey,fetchCustomBuild,validateDocument,themeAt as customThemeAt,stats as customStats,LevelDocument,CustomBuild,TestPayload} from './customLevels';
-import {currentReleases,refreshReleases,releaseNow,releaseCover,coverFallback,formatCountdown,stageAt,PublicRelease} from './releases';
-import {mountSuggestions,mountWeeklyRating,verifyAdmin,mountRankings,recordPerfectRun,perfectCount,openChangelog,trackGameOpen,trackLevelStart,trackLevelEnd,request,consumeTestScene,activeTestScene,mountHomeAnnouncements,mountPlayerProfiles} from './suggestions';
+import {currentReleases,refreshReleases,releaseNow,releaseCover,coverFallback,formatCountdown,stageAt,PublicRelease,canPlayRelease} from './releases';
+import {mountSuggestions,mountWeeklyRating,verifyAdmin,mountRankings,recordPerfectRun,perfectCount,openChangelog,trackGameOpen,trackLevelStart,trackLevelEnd,request,releaseRequest,consumeTestScene,activeTestScene,mountHomeAnnouncements,mountPlayerProfiles} from './suggestions';
 import {makeFirework,FIREWORK_DURATION} from './effects/firework';
 import { makeCrusher } from './models/crusher';
 import { makeLightBeam } from './models/lightBeam';
@@ -1002,7 +1002,7 @@ document.querySelector('#level-number')?.insertAdjacentElement('afterend',weekly
 let lastReleasePoll=0, releaseFeedReady=false, releaseFeedError=false, renderedReleaseSignature='';
 function updateWeeklyClock(){
   const now=releaseNow();
-  const next=currentReleases().find(r=>r.stage==='countdown'||r.stage==='revealed');
+  const next=currentReleases().find(r=>!r.early_access&&(r.stage==='countdown'||r.stage==='revealed'));
   weeklyClock.textContent=next?'NEW LEVEL IN  ·  '+formatCountdown(next.release_at,now):'';
   document.querySelectorAll<HTMLElement>('[data-release-clock]').forEach(el=>{
     const at=el.dataset.releaseClock;if(at)el.textContent=Date.parse(at)<=now?'SOON':formatCountdown(at,now);
@@ -1014,7 +1014,8 @@ function releaseSignature(){return JSON.stringify(currentReleases())+'|'+release
 async function pollReleases(force=false){
   if(!force&&Date.now()-lastReleasePoll<5000)return;
   lastReleasePoll=Date.now();
-  try{await refreshReleases(request,true);releaseFeedReady=true;releaseFeedError=false;}catch{releaseFeedError=true;}
+  try{await refreshReleases(releaseRequest,true);releaseFeedReady=true;releaseFeedError=false;}catch{releaseFeedError=true;}
+  if(earlyAccessRun&&!transitioning&&state!=='menu'&&(releaseFeedError||!currentReleases().some(r=>canPlayRelease(r)&&r.card?.level_key===levelIdentity(selected))))exitLockedLevel();
   if(currentPage==='levels'&&state==='menu'&&!menu.hidden&&!transitioning&&releaseSignature()!==renderedReleaseSignature)renderLevels();
   updateWeeklyClock();
 }
@@ -1035,12 +1036,28 @@ function selectLevel(index: number) {
 document.querySelector<HTMLButtonElement>('#prev')!.hidden = true;
 document.querySelector<HTMLButtonElement>('#next')!.hidden = true;
 let transitioning = false;
+let earlyAccessRun=false;
+function exitLockedLevel(){
+  analyticsRun=null;earlyAccessRun=false;forestMusic.pause();forestMusic.currentTime=0;
+  keys.clear();drag=false;clearEffects();clearDiamondPopups();setSideDebug(false);
+  document.querySelector('#game-over-screen')?.remove();document.querySelector('#complete-screen')?.remove();
+  pauseScreen.hidden=true;ready.hidden=true;ball.visible=true;ball.scale.setScalar(1);
+  state='menu';document.body.classList.remove('playing','ready');menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');
+  const message=document.createElement('p');message.className='release-feed-status';message.textContent='Early access has ended. The normal release schedule applies.';document.querySelector('[data-page="levels"]')?.prepend(message);
+}
 const fade = document.querySelector<HTMLElement>('#level-fade')!;
 const ready = document.querySelector<HTMLElement>('#ready-overlay')!;
 async function enterLevel(index: number, entryCard?:HTMLElement) {
   if(transitioning)return;
-  if(entryCard&&index!==tutorialIndex&&index!==weeklyLevelIndex&&!currentReleases().some(r=>r.stage==='released'&&r.launch_enabled&&r.card?.level_key===levelIdentity(index)))return;
   transitioning=true;
+  if(!createTest&&index!==tutorialIndex&&index!==weeklyLevelIndex){
+    try{
+      await refreshReleases(releaseRequest,true);
+      const release=currentReleases().find(r=>canPlayRelease(r)&&r.card?.level_key===levelIdentity(index));
+      if(!release){transitioning=false;exitLockedLevel();return;}
+      earlyAccessRun=!!release.early_access&&release.stage!=='released';
+    }catch{transitioning=false;exitLockedLevel();return;}
+  }else earlyAccessRun=false;
   syncMenuAudio();
   stopLevelMusicPreview();
   fade.style.pointerEvents='auto';
@@ -1322,7 +1339,7 @@ function start() {
   for(const pool of soundPool.values())for(const audio of pool){audio.pause();audio.currentTime=0;}
   for(const chunk of chunks.values())for(const child of chunk.children)child.userData.weeklySoundPlayed=false;
   clearDiamondPopups();
-  debugRun=!!createTest;
+  debugRun=!!createTest||earlyAccessRun;
   portalLaunch=false;
   forestMusic.pause();forestMusic.currentTime=0;
   const track=musicUrl(customDocs.get(selected)?.definition.music,document.baseURI)||forestTrack;if(forestMusic.src!==track)forestMusic.src=track;
@@ -1394,7 +1411,7 @@ function end(win:boolean) {
     const count=gems.filter(g=>!g.visible).length;
     const perfect=count===gems.length;
     if(perfect&&!debugRun&&!usedCheckpoint&&gems.length>0)void recordPerfectRun(levelIdentity(selected));
-    panel.innerHTML='<section class="game-over-panel complete-panel" role="dialog" aria-modal="true" aria-labelledby="complete-title"><div class="game-over-level"></div><div class="complete-medal" aria-hidden="true">✓</div><h2 id="complete-title">LEVEL COMPLETE</h2><div class="game-over-percent">100%</div><div class="game-over-record">'+(debugRun?'DEBUG RUN':newRecord?'NEW BEST!':'LEVEL CLEARED')+'</div><div class="game-over-stats"><span class="game-over-diamond">◆</span> '+count+' / '+gems.length+'<small class="complete-diamond-label">'+(perfect?'ALL DIAMONDS COLLECTED':'DIAMONDS COLLECTED')+'</small></div><button data-replay>Play Again</button><button data-menu>Level Menu</button></section>';
+    panel.innerHTML='<section class="game-over-panel complete-panel" role="dialog" aria-modal="true" aria-labelledby="complete-title"><div class="game-over-level"></div><div class="complete-medal" aria-hidden="true">✓</div><h2 id="complete-title">LEVEL COMPLETE</h2><div class="game-over-percent">100%</div><div class="game-over-record">'+(earlyAccessRun?'EARLY ACCESS RUN':debugRun?'DEBUG RUN':newRecord?'NEW BEST!':'LEVEL CLEARED')+'</div><div class="game-over-stats"><span class="game-over-diamond">◆</span> '+count+' / '+gems.length+'<small class="complete-diamond-label">'+(perfect?'ALL DIAMONDS COLLECTED':'DIAMONDS COLLECTED')+'</small></div><button data-replay>Play Again</button><button data-menu>Level Menu</button></section>';
     if(selected===tutorialIndex){panel.querySelector('.game-over-stats')?.remove();if(win){panel.querySelector('h2')!.textContent='TUTORIAL VOLTOOID!';panel.querySelector('.game-over-record')!.textContent='Je bent klaar voor Forest!';try{localStorage.setItem('rollscape-tutorial-guide-v1','1');}catch{}}}
     panel.querySelector('.game-over-level')!.textContent=levels[selected].name;
     document.body.append(panel);
@@ -1422,7 +1439,7 @@ pauseScreen.id='pause-screen';pauseScreen.hidden=true;
 pauseScreen.innerHTML='<section class="pause-panel" role="dialog" aria-modal="true" aria-labelledby="pause-title"><div class="pause-level"></div><h2 id="pause-title">PAUSED</h2><div class="pause-stats"><span>Progress <strong data-pause-progress></strong></span><span>Diamonds <strong data-pause-gems></strong></span></div><button data-resume>Resume <small>ESC</small></button><button data-restart>Restart Level</button><button data-exit>Exit Level</button></section>';
 document.body.append(pauseScreen);
 pauseScreen.querySelector<HTMLButtonElement>('[data-resume]')!.onclick=()=>pause();
-pauseScreen.querySelector<HTMLButtonElement>('[data-restart]')!.onclick=()=>{pauseScreen.hidden=true;start();};
+pauseScreen.querySelector<HTMLButtonElement>('[data-restart]')!.onclick=()=>{pauseScreen.hidden=true;void enterLevel(selected);};
 pauseScreen.querySelector<HTMLButtonElement>('[data-exit]')!.onclick=()=>{
  if(createTest){exitCreateTest();return;}pauseScreen.hidden=true;forestMusic.pause();forestMusic.currentTime=0;keys.clear();drag=false;clearDiamondPopups();clearEffects();
  setSideDebug(false);state='menu';ready.hidden=true;document.body.classList.remove('playing','ready');menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');
@@ -2143,7 +2160,7 @@ function renderLevels() {
   renderedReleaseSignature=releaseSignature();
   const list = document.querySelector<HTMLElement>('#level-list')!;
   list.replaceChildren();
-  const entries:{id:string;index:number;release?:PublicRelease}[]=[{id:'tutorial',index:tutorialIndex},{id:'forest',index:weeklyLevelIndex},...currentReleases().map(r=>({id:r.id,index:levels.findIndex((_,i)=>levelIdentity(i)===r.card?.level_key),release:r}))];
+  const entries:{id:string;index:number;release?:PublicRelease}[]=[{id:'tutorial',index:tutorialIndex},{id:'forest',index:weeklyLevelIndex},...currentReleases().filter(r=>!releaseFeedError||!r.early_access||Date.parse(r.teaser_at)<=releaseNow()).map(r=>releaseFeedError&&r.early_access?{...r,early_access:false,card:Date.parse(r.reveal_at)<=releaseNow()?r.card:null}:r).map(r=>({id:r.id,index:levels.findIndex((_,i)=>levelIdentity(i)===r.card?.level_key),release:r}))];
   const viewport=document.createElement('div');viewport.className='level-carousel';
   const track=document.createElement('div');track.className='level-carousel-track';track.style.width=(entries.length*100)+'%';viewport.append(track);
   const counter=document.createElement('div');counter.className='level-carousel-counter';
@@ -2177,14 +2194,14 @@ function renderLevels() {
     const slide=document.createElement('div');slide.className='level-carousel-slide';slide.style.width=100/entries.length+'%';track.append(slide);
     const wrapper=document.createElement('div');wrapper.className='weekly-card-wrap';slide.append(wrapper);
     const key=entry.id==='tutorial'?'Tutorial':release?.card?.level_key||'Forest';const customKey=isCustomKey(key);
-    const playable=!release||(release.stage==='released'&&release.launch_enabled&&(index>0||customKey));
-    const revealed=!!release?.card&&(release.stage==='revealed'||release.stage==='released');
+    const playable=!release||(canPlayRelease(release)&&(index>0||customKey));
+    const revealed=!!release?.card&&(release.stage==='revealed'||release.stage==='released'||release.early_access);
     const card=document.createElement(playable?'button':'div');card.className='level-entry'+(playable&&index===selected?' active':'')+(!playable?' upcoming-card':'');wrapper.append(card);
     const name=document.createElement('strong');name.className='weekly-name';name.textContent=release?(revealed?release.card!.title:'COMING SOON'):levels[index].name;
     const art=document.createElement('div');art.className='level-art has-cover';card.append(name,art);
     if(!release||revealed){
       const image=new Image();image.alt=name.textContent+' level cover';image.decoding='async';image.src=entry.id==='tutorial'?new URL('Levelcovers/Tutorial-v2.svg',document.baseURI).href:coverFallback(customKey?(release?.card?.title||'Space'):(release?.card?.level_key||levels[index].name));art.append(image);
-      if(release)void releaseCover(request,release).then(cover=>{if(cover)image.src=cover;});
+      if(release)void releaseCover(releaseRequest,release).then(cover=>{if(cover)image.src=cover;});
     }else{art.classList.add('upcoming-art');const mark=document.createElement('span');mark.textContent='?';art.append(mark);}
     if(!playable){
       const caption=document.createElement('div');caption.className='upcoming-caption';caption.textContent=revealed?'COMING SOON':'NEW LEVEL';card.append(caption);
@@ -2195,11 +2212,17 @@ function renderLevels() {
       continue;
     }
     if(entry.id==='tutorial'){const caption=document.createElement('div');caption.className='weekly-score';caption.textContent='Leer de basis';card.append(caption);card.onclick=()=>{try{localStorage.setItem('rollscape-tutorial-guide-v1','1');}catch{}void enterLevel(index,card);};continue;}
+    if(release?.early_access){
+      const badge=document.createElement('strong');badge.className='weekly-score';badge.style.color='#ffe49a';badge.textContent='EARLY ACCESS';card.append(badge);
+      const hint=document.createElement('small');hint.className='release-description';hint.textContent='Preview · progress is not ranked';card.append(hint);
+      card.onclick=async()=>{if(card.dataset.loading)return;card.dataset.loading='true';try{if(customKey){const build=await fetchCustomBuild(releaseRequest,key);await enterLevel(registerCustomLevel(build),card);}else await enterLevel(index,card);}catch{void pollReleases(true);}finally{delete card.dataset.loading;}};
+      continue;
+    }
     let saved=0,diamonds=0;const storageKey=customKey?key:String(index);try{saved=Number(localStorage.getItem('rollscape-best-'+storageKey))||0;diamonds=Number(localStorage.getItem('rollscape-diamonds-'+storageKey))||0;}catch{}
     const score=document.createElement('div');score.className='weekly-score';score.textContent=saved+'%';
     const gems=document.createElement('div');gems.className='weekly-diamonds';gems.innerHTML='<svg viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" d="M7 1h18l7 9-16 18L0 10z"/><path fill="none" stroke="#17465e" stroke-width="1.5" d="M0 10h32M7 1l4 9 5 18 5-18 4-9M11 10l5-9 5 9"/></svg><span>'+diamonds+'<small>'+(customKey?(customDocs.has(index)?'/'+customStats(customDocs.get(index)!.definition).gems:''):'/20')+'</small></span>';card.append(score,gems);
-    if(customKey)void fetchCustomBuild(request,key).then(build=>{const small=gems.querySelector('small');if(small)small.textContent='/'+customStats(build.definition).gems;}).catch(()=>{});
-    card.onclick=async()=>{if(!customKey){void enterLevel(index,card);return;}if(card.dataset.loading)return;card.dataset.loading='true';try{const build=await fetchCustomBuild(request,key);const i=registerCustomLevel(build);await enterLevel(i,card);}catch(e){alert(e instanceof Error?e.message:String(e));}finally{delete card.dataset.loading;}};
+    if(customKey)void fetchCustomBuild(releaseRequest,key).then(build=>{const small=gems.querySelector('small');if(small)small.textContent='/'+customStats(build.definition).gems;}).catch(()=>{});
+    card.onclick=async()=>{if(!customKey){void enterLevel(index,card);return;}if(card.dataset.loading)return;card.dataset.loading='true';try{const build=await fetchCustomBuild(releaseRequest,key);const i=registerCustomLevel(build);await enterLevel(i,card);}catch(e){alert(e instanceof Error?e.message:String(e));}finally{delete card.dataset.loading;}};
     if(!release){
       const forestTimer=document.createElement('div');forestTimer.id='forest-release-timer';forestTimer.style.cssText='display:none;align-items:center;justify-content:center;gap:8px;margin:10px auto 0;color:#bceee8;font-size:12px;font-weight:700;letter-spacing:.08em';
       const label=document.createElement('span');label.textContent='NEW LEVEL IN';const clock=document.createElement('span');clock.style.cssText='color:#ffe49a;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap';forestTimer.append(label,clock);card.append(forestTimer);
@@ -2210,7 +2233,7 @@ function renderLevels() {
       if(levelMusicButton===cd){stopLevelMusicPreview();return;}
       stopLevelMusicPreview();
       let track=forestTrack;
-      if(customKey){try{const build=await fetchCustomBuild(request,key);const url=musicUrl(build.definition.music,document.baseURI);if(!url||activeReleaseSlide!==entry.id||!cd.isConnected)return;track=url;}catch{return;}}
+      if(customKey){try{const build=await fetchCustomBuild(releaseRequest,key);const url=musicUrl(build.definition.music,document.baseURI);if(!url||activeReleaseSlide!==entry.id||!cd.isConnected)return;track=url;}catch{return;}}
       else if(release)return;
       const audio=new Audio(track);audio.volume=forestMusic.volume;
       levelMusicPreview=audio;syncMenuAudio();levelMusicButton=cd;cd.classList.add('is-playing');cd.setAttribute('aria-pressed','true');cd.setAttribute('aria-label','Stop level music');
@@ -2234,7 +2257,7 @@ window.setInterval(()=>{
   updateWeeklyClock();
   if(document.hidden)return;
   const boundary=currentReleases().some(r=>stageAt(r,releaseNow())!==r.stage);
-  if(Date.now()-lastReleasePoll>=(boundary?5000:30000))void pollReleases();
+  if(Date.now()-lastReleasePoll>=(boundary||earlyAccessRun||currentReleases().some(r=>r.early_access)?5000:15000))void pollReleases();
 },1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void pollReleases(true);});
 const library=document.querySelector<HTMLElement>('#model-list')!;

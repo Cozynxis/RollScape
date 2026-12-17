@@ -1,7 +1,7 @@
 // Shared release timing and public feed. No admin credentials are used for public reads.
 export type ReleaseStage = 'teaser'|'countdown'|'revealed'|'released';
 export type ReleaseCard = {level_key:string;title:string;description:string;has_cover:boolean;updated_at:string};
-export type PublicRelease = {id:string;teaser_at:string;countdown_at:string;reveal_at:string;release_at:string;launch_enabled:boolean;stage:ReleaseStage;card:ReleaseCard|null};
+export type PublicRelease = {id:string;teaser_at:string;countdown_at:string;reveal_at:string;release_at:string;launch_enabled:boolean;stage:ReleaseStage;early_access?:boolean;card:ReleaseCard|null};
 export type ReleaseFeed = {server_now:string;releases:PublicRelease[]};
 export type ApiRequest = (path:string,method?:string,body?:unknown,auth?:boolean)=>Promise<any>;
 export const releaseKeys=['Desert','Seaworld','Space','Halloween'] as const;
@@ -35,13 +35,14 @@ export function stageAt(r:Pick<PublicRelease,'teaser_at'|'countdown_at'|'reveal_
  return 'hidden';
 }
 let snapshot:PublicRelease[]=[];let timeOffset=0;let pending:Promise<PublicRelease[]>|null=null;let lastFetch=0;
+export function canPlayRelease(r:PublicRelease){return !!r.card&&r.launch_enabled&&(r.stage==='released'||r.early_access===true);}
 export const releaseNow=()=>Date.now()+timeOffset;
 export const currentReleases=()=>snapshot;
 export function refreshReleases(request:ApiRequest,force=false):Promise<PublicRelease[]>{
  if(pending)return pending;
  if(!force&&lastFetch&&Date.now()-lastFetch<15000)return Promise.resolve(snapshot);
  pending=(async()=>{
-   const before=Date.now();const data:ReleaseFeed=await request('/rest/v1/rpc/rollscape_release_feed','POST',{},false);
+   const before=Date.now();const data:ReleaseFeed=await request('/rest/v1/rpc/rollscape_release_feed','POST',{},true);
    if(!Array.isArray(data?.releases)||!Number.isFinite(Date.parse(data.server_now)))throw Error('Invalid release schedule');
    timeOffset=Date.parse(data.server_now)-(before+Date.now())/2;
    snapshot=data.releases;lastFetch=Date.now();return snapshot;
@@ -50,8 +51,10 @@ export function refreshReleases(request:ApiRequest,force=false):Promise<PublicRe
 const covers=new Map<string,Promise<string|null>>();
 export function releaseCover(request:ApiRequest,r:PublicRelease):Promise<string|null>{
  if(!r.card?.has_cover)return Promise.resolve(null);
+ if(r.early_access)return request('/rest/v1/level_release_cards?release_id=eq.'+encodeURIComponent(r.id)+'&select=cover','GET',undefined,true).then((rows:any[])=>validCover(rows[0]?.cover)?rows[0].cover:null).catch(()=>null);
  const key=r.id+':'+r.card.updated_at;
  let load=covers.get(key);
  if(!load){load=request('/rest/v1/level_release_cards?release_id=eq.'+encodeURIComponent(r.id)+'&select=cover','GET',undefined,false).then((rows:any[])=>validCover(rows[0]?.cover)?rows[0].cover:null).catch(()=>{covers.delete(key);return null;});covers.set(key,load);}
  return load;
 }
+
