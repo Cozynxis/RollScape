@@ -461,10 +461,27 @@ function themeBackground(index:number):string{
 const themeTint=new T.Color();
 const themeWhite=new T.Color(0xffffff);
 let debugThemeOverride:number|null=null;
+const chessThemeUpdates:((index:number)=>void)[]=[];
+function themedChess(parent:T.Group,make:(parent:T.Group,index:number)=>{root:T.Group;animate:(t:number)=>unknown}){
+ const initial=activeTheme;
+ const model=make(parent,initial);
+ const variants=new Map<number,number[]>();
+ const materials=(root:T.Group)=>{const out:T.MeshStandardMaterial[]=[];root.traverse(o=>{if(o instanceof T.Mesh&&o.material instanceof T.MeshStandardMaterial&&!out.includes(o.material))out.push(o.material);});return out;};
+ const live=materials(model.root);
+ variants.set(initial,live.map(m=>m.color.getHex()));
+ const update=(index:number)=>{
+  let colors=variants.get(index);
+  if(!colors){const temp=new T.Group();const variant=make(temp,index);const mats=materials(variant.root);colors=mats.map(m=>m.color.getHex());variants.set(index,colors);variant.root.traverse(o=>{if(o instanceof T.Mesh)o.geometry.dispose();});for(const m of mats)m.dispose();}
+  live.forEach((m,i)=>{if(colors![i]!==undefined)m.color.setHex(colors![i]);});
+ };
+ chessThemeUpdates.push(update);
+ return model;
+}
 function applyTheme(index: number) {
   if(debugThemeOverride!==null&&(state==='playing'||state==='paused'||state==='ready'))index=debugThemeOverride;
   canvas.style.transition='none';
   activeTheme = index;
+  for(const update of chessThemeUpdates)update(index);
   const theme = themes[index];
   const level = themeLevels[index];
   setTreeTheme(theme.tree);
@@ -585,7 +602,7 @@ function buildCustomCourse(d:LevelDocument){
   ufo:makeUfo,sideUfo:makeSideUfo,sideUfoRight:p=>makeSideUfo(p,true),communicationTower:makeCommunicationTower,miniCommunicationTower:makeMiniCommunicationTower,spaceTower:makeSpaceTower,satelliteDish:makeSatelliteDish,
   palm:makePalm,cactus:makeCactus,scorpion:makeScorpion,camel:p=>makeCamel(p,1),pumpkin:makePumpkin,ghost:makeGhost,dancingSkeleton:makeDancingSkeleton,skullSword:makeSkullSword,spookyTree:makeSpookyTree,gravestone:makeGravestone,witchCauldron:makeWitchCauldron,ironGate:makeIronGate,
   laserTower:makeLaserTower,themeCannon:makeThemeCannon,crusher:p=>makeCrusher(p,'drop'),roller:makeRoller,star:makeStar,sweeper:makeSweeper,overheadGate:makeOverheadGate,staticGate:makeStaticGate,trollGate:makeTrollGate,miniSpotlight:makeMiniSpotlight,lightBeam:makeLightBeam,pumpkinLaserTower:makePumpkinLaserTower,
-  snowman:makeSnowman,santaClaus:makeSantaClaus,christmasTree:makeChristmasTree,balloonGift:makeBalloonGift,christmasPresent:makeChristmasPresent,christmasBellArchway:makeChristmasBellArchway,christmasPopupGate:makeChristmasPopupGate,christmasPopupSanta:makeChristmasPopupSanta,gingerbreadMan:makeGingerbreadMan,chessRoyalArch:p=>makeChessArch(p,chessArchitecturePalette(customThemeAt(d,Math.round(-p.position.z)))),chessRoyalGuard:p=>makeChessGuard(p,false,chessArchitecturePalette(customThemeAt(d,Math.round(-p.position.z)))),chessPawnGuard:p=>makeChessGuard(p,true,chessArchitecturePalette(customThemeAt(d,Math.round(-p.position.z)))),chessPillar:p=>makeChessPillar(p,chessArchitecturePalette(customThemeAt(d,Math.round(-p.position.z)))),chessPawn:p=>makeChessPiece(p,0,customThemeAt(d,Math.round(-p.position.z))===15,chessPalette(customThemeAt(d,Math.round(-p.position.z)))),chessRook:p=>makeChessPiece(p,1,customThemeAt(d,Math.round(-p.position.z))===15,chessPalette(customThemeAt(d,Math.round(-p.position.z)))),chessKnight:p=>makeChessPiece(p,2,customThemeAt(d,Math.round(-p.position.z))===15,chessPalette(customThemeAt(d,Math.round(-p.position.z)))),chessBishop:p=>makeChessPiece(p,3,customThemeAt(d,Math.round(-p.position.z))===15,chessPalette(customThemeAt(d,Math.round(-p.position.z)))),chessQueen:p=>makeChessPiece(p,4,customThemeAt(d,Math.round(-p.position.z))===15,chessPalette(customThemeAt(d,Math.round(-p.position.z)))),chessKing:p=>makeChessPiece(p,5,customThemeAt(d,Math.round(-p.position.z))===15,chessPalette(customThemeAt(d,Math.round(-p.position.z))))
+  snowman:makeSnowman,santaClaus:makeSantaClaus,christmasTree:makeChristmasTree,balloonGift:makeBalloonGift,christmasPresent:makeChristmasPresent,christmasBellArchway:makeChristmasBellArchway,christmasPopupGate:makeChristmasPopupGate,christmasPopupSanta:makeChristmasPopupSanta,gingerbreadMan:makeGingerbreadMan,chessRoyalArch:p=>themedChess(p,(parent,index)=>makeChessArch(parent,chessArchitecturePalette(index))),chessRoyalGuard:p=>themedChess(p,(parent,index)=>makeChessGuard(parent,false,chessArchitecturePalette(index))),chessPawnGuard:p=>themedChess(p,(parent,index)=>makeChessGuard(parent,true,chessArchitecturePalette(index))),chessPillar:p=>themedChess(p,(parent,index)=>makeChessPillar(parent,chessArchitecturePalette(index))),chessPawn:p=>themedChess(p,(parent,index)=>makeChessPiece(parent,0,index===15,chessPalette(index))),chessRook:p=>themedChess(p,(parent,index)=>makeChessPiece(parent,1,index===15,chessPalette(index))),chessKnight:p=>themedChess(p,(parent,index)=>makeChessPiece(parent,2,index===15,chessPalette(index))),chessBishop:p=>themedChess(p,(parent,index)=>makeChessPiece(parent,3,index===15,chessPalette(index))),chessQueen:p=>themedChess(p,(parent,index)=>makeChessPiece(parent,4,index===15,chessPalette(index))),chessKing:p=>themedChess(p,(parent,index)=>makeChessPiece(parent,5,index===15,chessPalette(index)))
  };
  for(const [key,c] of Object.entries(d.cells)){
   const [row,lane]=key.split(':').map(Number);
@@ -609,6 +626,7 @@ function buildCustomCourse(d:LevelDocument){
 }
 function customObstacleHit(root:T.Object3D){let hit=false;root.updateWorldMatrix(true,true);const ballPoint=new T.Vector3(x,y,-distance),bounds=new T.Box3();root.traverseVisible(o=>{if(hit||!(o instanceof T.Mesh))return;const m=o.material;if(!Array.isArray(m)&&m.transparent&&m.opacity<.2)return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();if(o.geometry.boundingBox){bounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);if(bounds.distanceToPoint(ballPoint)<BALL_RADIUS*.8)hit=true;}});return hit;}
 function buildCourse() {
+  chessThemeUpdates.length=0;
   for (const child of [...course.children]) {
     course.remove(child);
     child.traverse(item => {
