@@ -15,3 +15,37 @@
 #admin-root .admin-overview-grid{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))!important;gap:12px!important}
 #admin-root .admin-mobile-toggle{display:none}
 @media(max-width:850px){#admin-root.admin-shell{grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(0,1fr)}#admin-root .admin-mobile-toggle{display:block!important;grid-row:1;grid-column:1;border:0;border-bottom:1px solid #ffffff18;background:#10212e;color:#d7e5ed;text-align:left;padding:0 16px;font-size:14px;font-weight:700;border-radius:0;margin:0}#admin-root .admin-workspace{grid-row:2;grid-column:1;padding:14px!important}#admin-root .admin-sidebar{display:none!important;position:absolute;top:48px;bottom:0;left:0;height:calc(100% - 48px);width:min(280px,90vw)!important;z-index:1000;box-shadow:10px 0 40px #0008}#admin-root.admin-menu-open .admin-sidebar{display:flex!important}}
+
+/* Shared admin page design, scoped away from the game and level editor. */
+#admin-root .admin-workspace:not([data-admin-page="Create"]){--panel:#193545;--line:#ffffff16;--muted:#a3bac7;--accent:#b9ed91;color:#e8f1f5;font-size:14px;line-height:1.5}
+#admin-root .admin-workspace:not([data-admin-page="Create"]) :is(h1,h2,h3){font-style:normal;letter-spacing:-.35px;line-height:1.25}
+#admin-root .admin-workspace:not([data-admin-page="Create"]) h2{font-size:20px;margin:20px 0 12px}
+#admin-root .admin-workspace:not([data-admin-page="Create"]) h3{font-size:15px;margin:12px 0 8px}
+#admin-root .admin-workspace:not([data-admin-page="Create"]) :is(p,small){letter-spacing:normal;overflow-wrap:anywhere}
+#admin-root .admin-workspace:not([data-admin-page="Create"]) :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),select,textarea){box-sizing:border-box;min-width:0;max-width:100%;border:1px solid #ffffff24;border-radius:8px;background:#102735;color:#e8f1f5;padding:9px 12px;font:inherit;line-height:1.4}
+#admin-root .admin-workspace:not([data-admin-page="Create"]) :is(input,select,textarea,button):focus-visible{outline:2px solid #b9ed91;outline-offset:2px}
+#admin-root .admin-workspace:not([data-admin-page="Create"]) button:not(.admin-overview-card){font-size:13px;line-height:1.3;min-height:34px;border-radius:8px;padding:8px 12px;max-width:100%;white-space:normal}
+#admin-root .admin-workspace :is(.admin-stats-header,.competitive-header){margin-bottom:20px;gap:12px;flex-wrap:wrap}
+#admin-root .admin-stat-cards{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr))!important;gap:12px!important;margin-bottom:24px}
+#admin-root .admin-stat-card{min-width:0;min-height:0!important;padding:16px!important;border-radius:12px!important;background:var(--panel)!important;border:1px solid var(--line)!important;box-shadow:none!important}
+#admin-root .admin-stat-card strong{font-size:clamp(23px,2.4vw,32px)!important;line-height:1.2}
+#admin-root .admin-stat-card small{font-size:12px!important;color:var(--muted);letter-spacing:0!important}
+#admin-root .admin-stats-table-wrap{overflow:auto!important;max-width:100%;border:1px solid var(--line);border-radius:10px}
+#admin-root .admin-stats-table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+#admin-root .admin-stats-table :is(td,th){padding:12px!important;border-bottom:1px solid var(--line);text-align:left}
+#admin-root .admin-stats-table th{background:#1b3c4a;color:#b9ed91}
+#admin-root .admin-stats-table tbody tr:hover{background:#ffffff08}
+#admin-root .admin-overview-card{min-height:115px!important;padding:16px!important;border-radius:12px!important;text-align:left;background:#193545!important;border:1px solid #ffffff16!important;box-shadow:none!important}
+#admin-root .admin-overview-card:hover{border-color:#b9ed9160!important;background:#204151!important}
+#admin-root .admin-overview-card small{font-size:12px!important;line-height:1.5;color:#a3bac7;letter-spacing:0!important}
+#admin-root :is(.competitive-toolbar,.competitive-actions,.announcement-actions,.update-actions){display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#admin-root :is(.competitive-player,.announcement-form,.announcement-history article,.badge-admin-panel,.update-list-row){min-width:0;background:#193545;border:1px solid #ffffff16;border-radius:12px;padding:16px;box-shadow:none}
+#admin-root :is(.competitive-list,.announcement-history,.badge-manager-list){display:grid;gap:10px;min-width:0}
+#admin-root .competitive-player-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#admin-root .competitive-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px}
+#admin-root .badge-admin-root{min-width:0;max-width:100%;gap:14px}
+#admin-root .badge-manager-list>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px;border-bottom:1px solid #ffffff16;min-width:0}
+#admin-root .announcement-form{display:grid;gap:12px}
+#admin-root .update-list-row{margin-bottom:10px;display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#admin-root .admin-workspace:not([data-admin-page="Create"]) img{max-width:100%}
+@media(max-width:850px){#admin-root .badge-admin-root{grid-template-columns:minmax(0,1fr)!important}#admin-root .admin-stat-cards{grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))!important}#admin-root :is(.competitive-toolbar,.announcement-actions,.update-actions)>:is(input,select){flex:1 1 150px}#admin-root .admin-workspace:not([data-admin-page="Create"]) h2{font-size:18px}}
