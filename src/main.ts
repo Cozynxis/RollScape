@@ -1471,7 +1471,24 @@ function end(win:boolean,fall=false) {
   const exit=()=>{if(createTest){exitCreateTest();return;}if(transitioning||!panel.isConnected)return;panel.remove();keys.clear();drag=false;clearEffects();clearDiamondPopups();ball.visible=true;ball.scale.setScalar(1);state='menu';menu.classList.remove('run-summary','run-ended');menu.hidden=false;switchPage('levels');};
   panel.querySelector<HTMLButtonElement>('[data-retry]')!.onclick=retry;
   panel.querySelector<HTMLButtonElement>('[data-exit]')!.onclick=exit;
-  if(checkpoint){const b=document.createElement('button');b.className='checkpoint-continue';b.textContent='Continue from checkpoint · '+Math.floor(checkpoint.distance/length*100)+'%';b.onclick=resumeCheckpoint;panel.querySelector('[data-retry]')!.before(b);b.focus();}else panel.querySelector<HTMLButtonElement>('[data-retry]')!.focus();
+  if(checkpoint){
+    const summary=panel.querySelector<HTMLElement>('.game-over-panel')!;
+    summary.hidden=true;summary.style.display='none';
+    const prompt=document.createElement('section');prompt.className='game-over-panel checkpoint-offer';prompt.setAttribute('role','dialog');prompt.setAttribute('aria-modal','true');prompt.setAttribute('aria-labelledby','checkpoint-offer-title');
+    const pct=Math.floor(checkpoint.distance/length*100);
+    prompt.innerHTML='<div class="game-over-level">CHECKPOINT REACHED</div><div class="checkpoint-emblem" aria-hidden="true">⚑</div><h2 id="checkpoint-offer-title">Continue your run?</h2><div class="game-over-percent">'+pct+'%</div><p>Return to your last checkpoint and keep playing.</p><button class="checkpoint-continue" data-continue>Continue from checkpoint</button><button data-cancel>Cancel</button>';
+    prompt.style.cssText='max-width:min(440px,92vw);box-sizing:border-box';
+    const emblem=prompt.querySelector<HTMLElement>('.checkpoint-emblem')!;emblem.style.cssText='font-size:64px;color:#ffdc91;line-height:1.2;text-shadow:0 0 24px #ffdc9155';
+    panel.append(prompt);
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(!reduced){prompt.animate([{opacity:0,transform:'translateY(22px) scale(.94)'},{opacity:1,transform:'translateY(0) scale(1)'}],{duration:280,easing:'ease-out'});emblem.animate([{transform:'scale(.7)'},{transform:'scale(1.12)'},{transform:'scale(1)'}],{duration:450,easing:'ease-out'});}
+    let choosing=false;
+    const cancel=()=>{if(choosing)return;prompt.remove();summary.hidden=false;summary.style.removeProperty('display');if(!reduced)summary.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'translateY(0)'}],{duration:200});panel.querySelector<HTMLButtonElement>('[data-retry]')!.focus();};
+    prompt.querySelector<HTMLButtonElement>('[data-cancel]')!.onclick=cancel;
+    prompt.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();cancel();}});
+    prompt.querySelector<HTMLButtonElement>('[data-continue]')!.onclick=()=>{if(choosing)return;choosing=true;prompt.querySelectorAll('button').forEach(b=>b.disabled=true);if(reduced){resumeCheckpoint();return;}const animation=prompt.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'translateY(-18px) scale(1.04)'}],{duration:240,easing:'ease-in',fill:'forwards'});animation.finished.then(()=>{if(panel.isConnected&&state==='ended')resumeCheckpoint();}).catch(()=>{});};
+    prompt.querySelector<HTMLButtonElement>('[data-continue]')!.focus();
+  }else panel.querySelector<HTMLButtonElement>('[data-retry]')!.focus();
 
 
 }
