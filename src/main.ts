@@ -2423,7 +2423,7 @@ if(createTestToken)void (async()=>{
  }catch(e){alert(e instanceof Error?e.message:String(e));exitCreateTest();}
 })();
 const requestedTool=new URLSearchParams(location.search).get('adminTool');
-if(requestedTool==='models'||requestedTool==='effects')void verifyAdmin().then(ok=>{if(!ok){location.replace(new URL('admin/',document.baseURI).href);return;}adminToolsAllowed=true;const nav=menu.querySelector('.menu-nav');if(modelsTab)nav?.append(modelsTab);if(effectsTab)nav?.append(effectsTab);const back=document.createElement('button');back.textContent='Admin';back.onclick=()=>location.assign(new URL('admin/',document.baseURI).href);nav?.append(back);if(modelsTab)modelsTab.onclick=()=>switchPage('models');if(effectsTab)effectsTab.onclick=()=>switchPage('effects');switchPage(requestedTool);});
+if(requestedTool==='models'||requestedTool==='effects')void verifyAdmin().then(ok=>{if(!ok){location.replace(new URL('admin/',document.baseURI).href);return;}adminToolsAllowed=true;const nav=menu.querySelector<HTMLElement>('.menu-nav');if(nav)nav.style.setProperty('display','none','important');const back=document.createElement('a');back.textContent='← Back to admin panel';back.href=new URL('admin/',document.baseURI).href;back.style.cssText='position:fixed;top:14px;left:14px;z-index:1000;display:inline-flex;align-items:center;padding:10px 15px;border:1px solid #ffffff30;border-radius:9px;background:#102735;color:#dcebf2;font-size:14px;font-weight:600;text-decoration:none;box-shadow:0 4px 16px #0003';menu.append(back);switchPage(requestedTool);});
 
 document.querySelector<HTMLButtonElement>('#browse-levels')!.onclick = () => switchPage('levels');
 const animationButton = document.querySelector<HTMLButtonElement>('#toggle-animation')!;
