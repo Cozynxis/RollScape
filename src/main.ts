@@ -2414,15 +2414,46 @@ if(modelsTab)modelsTab.before(settingsTab);
 let adminToolsAllowed=false;
 modelsTab?.remove();effectsTab?.remove();
 const settingsPage=document.createElement('section');settingsPage.dataset.page='settings';settingsPage.hidden=true;settingsPage.className='settings-screen';
-settingsPage.innerHTML='<div class="settings-heading"><h2>Settings</h2><p>Customize your game.</p></div><div class="settings-group"><h3>Controls</h3><label for="control-sensitivity">Mouse sensitivity <output id="control-value"></output></label><input id="control-sensitivity" type="range" min="0.4" max="2.5" step="0.05"><div class="key-guide"><span><kbd>A</kbd> <kbd>D</kbd> Move</span><span><kbd>←</kbd> <kbd>→</kbd> Move</span></div></div><div class="settings-group"><h3>Audio</h3><label for="music-volume">Music volume <output id="music-value"></output></label><input id="music-volume" type="range" min="0" max="100" step="1"></div><div class="settings-group"><h3>Graphics</h3><label for="adaptive-quality">Automatic resolution <input id="adaptive-quality" type="checkbox"></label><p>Adjusts rendering quality when performance drops.</p></div><button id="control-reset">Restore defaults</button><div class="somtoday-note"><div class="somtoday-note-title">Somtoday Mod CE</div><p>Dit spel is onderdeel van Somtoday Mod CE.</p><p>Heb je een idee of suggestie? Plaats deze dan hier in de game via het tabblad <strong>Suggesties</strong>, en niet op het ideeënbord van Somtoday Mod CE.</p></div>';
+settingsPage.innerHTML=`<div class="settings-heading"><div><h2>Settings</h2><p>Make RollScape your own.</p></div><span class="settings-saved">✓ Automatically saved</span></div><div class="settings-grid"><div class="settings-group"><h3><span aria-hidden="true">⌘</span> Controls</h3><p>Fine-tune how your ball responds.</p><label for="control-sensitivity">Mouse sensitivity <output id="control-value"></output></label><input id="control-sensitivity" type="range" min="0.4" max="2.5" step="0.05"><div class="settings-range-labels"><span>Precise</span><span>Fast</span></div><div class="key-guide"><span><kbd>A</kbd> <kbd>D</kbd> Move</span><span><kbd>←</kbd> <kbd>→</kbd> Move</span></div></div><div class="settings-group"><h3><span aria-hidden="true">♫</span> Audio</h3><p>Adjust your soundtrack volume.</p><label for="music-volume">Music volume <output id="music-value"></output></label><input id="music-volume" type="range" min="0" max="100" step="1"><div class="settings-range-labels"><span>Muted</span><span>Full volume</span></div></div><div class="settings-group settings-graphics"><h3><span aria-hidden="true">◇</span> Graphics</h3><label for="adaptive-quality"><span>Automatic resolution<small>Adjusts rendering quality when performance drops.</small></span><input id="adaptive-quality" type="checkbox" role="switch"></label></div></div><div class="settings-footer"><div><strong>Restore settings</strong><p>Return all preferences to their original values.</p></div><button id="control-reset">Restore defaults</button></div><div class="somtoday-note"><div class="somtoday-note-title">Somtoday Mod CE</div><p>Dit spel is onderdeel van Somtoday Mod CE.</p><p>Heb je een idee of suggestie? Plaats deze dan hier in de game via het tabblad <strong>Suggesties</strong>, en niet op het ideeënbord van Somtoday Mod CE.</p></div>`;
+const settingsStyle=document.createElement('style');settingsStyle.textContent=`
+.settings-screen:not([hidden]){display:block!important;width:min(960px,94vw)!important;box-sizing:border-box;padding:18px 20px 30px!important;scrollbar-width:thin;scrollbar-color:#587b86 transparent}
+.settings-screen .settings-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:22px;text-align:left}
+.settings-screen .settings-heading h2{font-size:32px;margin:0 0 4px;letter-spacing:-.8px}
+.settings-screen p{font-size:13px;line-height:1.5;color:#a8c0ce;margin:4px 0 16px}
+.settings-saved{font-size:12px;color:#b9dfad}
+.settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.settings-screen .settings-group{margin:0!important;padding:20px!important;border-radius:14px!important;background:#193747!important;border:1px solid #ffffff15!important;min-width:0;text-align:left}
+.settings-screen .settings-group h3{display:flex;align-items:center;gap:10px;font-size:17px!important;text-transform:none!important;letter-spacing:0!important;color:#e5f1f7;margin:0 0 8px}
+.settings-screen .settings-group h3 span{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#a9df811a;color:#b9ed91}
+.settings-screen .settings-group label{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px}
+.settings-screen output{background:#a9df811a;color:#b9ed91;padding:4px 9px;border-radius:6px;font-size:13px}
+.settings-screen input[type=range]{appearance:none;width:100%;height:6px;border:0;border-radius:8px;background:#355463;margin:18px 0 8px;accent-color:#b9ed91}
+.settings-screen input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:#b9ed91;border:2px solid #d5f6b9;cursor:pointer}
+.settings-screen input[type=range]::-moz-range-thumb{width:15px;height:15px;border-radius:50%;background:#b9ed91;border:2px solid #d5f6b9;cursor:pointer}
+.settings-range-labels{display:flex;justify-content:space-between;color:#91acba;font-size:11px}
+.settings-screen .key-guide{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px;font-size:12px}
+.settings-graphics{grid-column:1/-1}
+.settings-graphics label small{display:block;font-weight:400;color:#a8c0ce;font-size:12px;margin-top:4px}
+.settings-screen #adaptive-quality{appearance:none;flex:none;width:44px;height:25px;border:0;border-radius:20px;background:#46606e;position:relative;cursor:pointer;margin:0}
+.settings-screen #adaptive-quality:checked{background:#a9df81}
+.settings-screen #adaptive-quality:before{content:'';position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:white;transition:transform .18s}
+.settings-screen #adaptive-quality:checked:before{transform:translateX(19px);background:#193747}
+.settings-screen :is(input,button):focus-visible{outline:2px solid #b9ed91;outline-offset:4px}
+.settings-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:16px 0;padding:16px 0;border-bottom:1px solid #ffffff15;text-align:left}
+.settings-footer p{margin:4px 0 0}
+.settings-screen #control-reset{width:auto!important;margin:0!important;padding:10px 14px!important;border-radius:8px;background:#ffffff09;color:#dcebf2;border:1px solid #ffffff24;font-size:13px}
+.settings-screen .somtoday-note{padding:14px!important;border-radius:10px!important;text-align:left}
+.settings-screen .somtoday-note p{margin:4px 0;font-size:12px}
+@media(max-width:700px){.settings-grid{grid-template-columns:minmax(0,1fr)}.settings-screen .settings-group{padding:15px!important}.settings-footer{flex-wrap:wrap}}
+`;document.head.append(settingsStyle);
 menu.append(settingsPage);
 const suggestionsTab=document.createElement('button');suggestionsTab.dataset.tab='suggestions';suggestionsTab.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6m-5 3h4M8 15c0-2-3-3-3-7a7 7 0 0 1 14 0c0 4-3 5-3 7l-1 1H9z"/></svg><span>Suggestions</span>';settingsTab.after(suggestionsTab);
 const suggestionsPage=document.createElement('section');suggestionsPage.dataset.page='suggestions';suggestionsPage.className='community-page';suggestionsPage.hidden=true;menu.append(suggestionsPage);
 const loadSuggestions=mountSuggestions(suggestionsPage);suggestionsTab.onclick=()=>switchPage('suggestions');
 const rankTab=document.createElement('button');rankTab.dataset.tab='leaderboards';rankTab.innerHTML='<span aria-hidden="true">★</span><span>Leaderboards</span>';document.querySelector('[data-tab="levels"]')?.after(rankTab);rankTab.onclick=()=>switchPage('leaderboards');
 const rankPage=document.createElement('section');rankPage.dataset.page='leaderboards';rankPage.className='community-page';rankPage.hidden=true;menu.append(rankPage);const loadRankings=mountRankings(rankPage);
-const controlSlider=settingsPage.querySelector<HTMLInputElement>('input')!;
-const controlValue=settingsPage.querySelector('output')!;
+const controlSlider=settingsPage.querySelector<HTMLInputElement>('#control-sensitivity')!;
+const controlValue=settingsPage.querySelector('#control-value')!;
 function syncControl(){controlSlider.value=String(sensitivity);controlValue.textContent=sensitivity.toFixed(2)+'×';try{localStorage.setItem('rollscape-sensitivity',String(sensitivity));}catch{}}
 controlSlider.oninput=()=>{sensitivity=Number(controlSlider.value);syncControl();};
 const musicSlider=settingsPage.querySelector<HTMLInputElement>('#music-volume')!;
