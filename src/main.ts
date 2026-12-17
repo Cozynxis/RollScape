@@ -996,6 +996,7 @@ if(selected===4){
   // Group static and animated objects by their original track position.
 buildCourse();
 const ball=mesh(new T.SphereGeometry(BALL_RADIUS, 96, 64),ballSurface, 0, BALL_RADIUS, 0);
+const shieldRing=new T.Mesh(new T.TorusGeometry(BALL_RADIUS*1.48,.018,12,80),new T.MeshBasicMaterial({color:0xffffff,toneMapped:false}));shieldRing.visible=false;scene.add(shieldRing);
 
 scene.add(ball);
 let state:'menu'|'ready'|'playing'|'paused'|'dying'|'celebrating'|'ended'='menu',x=0,target=0,distance=0,y=BALL_RADIUS,vy=0,last=0,drag=false,px=0,prevRow=-1;
@@ -1880,8 +1881,9 @@ function frame(now:number) {
   const portalHeight=portalLaunch?.65*4*launchProgress*(1-launchProgress):0;
   shieldButton.style.display=state==='ready'&&!debugRun&&selected!==tutorialIndex?'flex':'none';
   reviveHint.hidden=!(state==='ready'&&usedCheckpoint);
-  if(performance.now()<shieldUntil&&state==='playing'){ballSurface.color.setHSL((now*.0015)%1,.85,.58);}else if(shieldActive&&(state==='ready'||state==='playing'))ballSurface.color.copy(ballMaterial.color).lerp(new T.Color(0x9deaff),.35);else ballSurface.color.copy(ballMaterial.color);
+  if(performance.now()<shieldUntil&&state==='playing'){const palette=[0xff6262,0xffd060,0x68e890,0x65baff,0xc58aff];ballSurface.color.setHex(palette[Math.floor(now/170)%palette.length]);}else ballSurface.color.copy(ballMaterial.color);
   ball.position.set(x,state==='ready'&&distance===0?.23:y+portalHeight,-distance);
+  shieldRing.visible=shieldActive&&ball.visible&&(state==='ready'||state==='playing'||state==='paused');shieldRing.position.copy(ball.position);shieldRing.rotation.set(.85,now*.002,now*.001);
   if(state==='ready'||state==='playing')ball.scale.setScalar(state==='ready'&&distance===0?.65:portalLaunch?.65+.35*launchProgress:1);
   const cameraDistance=state==='dying'||state==='ended'?deathCamera:distance;
   if(state==='menu'||state==='ready'||Math.abs(cameraDistance-cameraTrack)>2)cameraTrack=cameraDistance;
